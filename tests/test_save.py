@@ -1,5 +1,5 @@
 """Saving a recording must never hang or lose it:
-- under the real app, lolrec's standard input is a pipe from the launcher that it is always reading from; an ffmpeg that
+- under the real app, Voidrec's standard input is a pipe from the launcher that it is always reading from; an ffmpeg that
   inherits it never ends (this froze "Saving the game..." for good);
 - if the picture ends while the game is still on, it is started again and the parts are joined, keeping the timing;
 - if the video cannot be finished, the raw recording is kept."""
@@ -15,10 +15,10 @@ CHILD = "--under-launcher"
 
 
 def record_like_the_app():
-    """Runs in a child whose standard input is a pipe being read, like lolrec under its launcher."""
+    """Runs in a child whose standard input is a pipe being read, like Voidrec under its launcher."""
     sys.path.insert(0, str(PROJ))
-    from lolrec.capture import Capture
-    from lolrec.ffmpegutil import probe
+    from voidrec.capture import Capture
+    from voidrec.ffmpegutil import probe
     threading.Thread(target=lambda: os.read(0, 1024), daemon=True).start()
     time.sleep(0.5)
     # ffmpeg only looks at its standard input in jobs longer than half a second: a long game's join is one, this
@@ -43,8 +43,8 @@ def check(ok, what):
 
 def main():
     fresh_project()
-    from lolrec import capture
-    from lolrec.ffmpegutil import probe
+    from voidrec import capture
+    from voidrec.ffmpegutil import probe
 
     p = subprocess.Popen([sys.executable, __file__, CHILD], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                          stderr=subprocess.STDOUT, text=True)

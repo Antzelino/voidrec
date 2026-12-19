@@ -1,4 +1,4 @@
-"""A Windows desktop of the tests' own that is never shown on screen. Real windows (Windows' folder window, lolrec's
+"""A Windows desktop of the tests' own that is never shown on screen. Real windows (Windows' folder window, Voidrec's
 own Edge window) are opened there: they are the same windows and behave exactly as they would on screen, but they never
 pop up in front of you or catch what you are typing. (Filming a window cannot work there: Windows only draws the
 desktop on the screen, so the capture suite keeps its windows on screen, without taking the keyboard.)
@@ -39,7 +39,7 @@ class _ProcessInfo(ctypes.Structure):
 
 class HiddenDesktop:
     def __init__(self):
-        self.name = f"lolrec-test-{os.getpid()}"
+        self.name = f"voidrec-test-{os.getpid()}"
         self.handle = user32.CreateDesktopW(self.name, None, None, 0, 0x10000000, None)     # GENERIC_ALL
         if not self.handle:
             raise OSError(f"could not make a hidden desktop (error {ctypes.get_last_error()})")

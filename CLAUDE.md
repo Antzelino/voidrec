@@ -1,6 +1,6 @@
-# lolrec - notes for Claude Code
+# Voidrec - notes for Claude Code
 
-lolrec is a **local League of Legends game recorder and replay viewer** for Windows. It is developed and tested on the owner's
+Voidrec is a **local League of Legends game recorder and replay viewer** for Windows. It is developed and tested on the owner's
 **Windows 10** PC (who mostly plays ARAM Mayhem); it may be shared with other players later, so keep it general.
 It records every game by itself (no OBS: ffmpeg films the game window), logs events from League's Live Client Data API, and serves a local web viewer - all in one
 background app with a tray icon that starts with Windows.
@@ -9,28 +9,29 @@ obviously-best answer, implement it; if not, do the simplest thing and say so. T
 every point is answered (fixed, or explained why not).
 
 ## Layout
-- **Where things live**: code in `C:\Users\j-one\lolrec` (development; the exe's folder when packaged = `config.ROOT`); everything lolrec
-  creates while running is in the **data folder** `config.DATA` = `%LOCALAPPDATA%\lolrec` (`config.json`, `cache/`, `logs/`), the
-  standard Windows place; env `LOLREC_DATA` moves it (the tests set it to their throw-away copy). The same data folder serves
+- **Where things live**: code in `C:\Users\j-one\voidrec` (development; the exe's folder when packaged = `config.ROOT`); everything Voidrec
+  creates while running is in the **data folder** `config.DATA` = `%LOCALAPPDATA%\voidrec` (`config.json`, `cache/`, `logs/`), the
+  standard Windows place; env `VOIDREC_DATA` moves it (the tests set it to their throw-away copy). The same data folder serves
   the dev app and the exe (one copy only, one lock). The games/clips folders are wherever Settings says (the owner: `X:\lolrec\games`);
-  the default for a new user is `Videos\lolrec`; relative paths in config.json are relative to the data folder. No Start-menu entry
+  the default for a new user is `Videos\voidrec`; relative paths in config.json are relative to the data folder. No Start-menu entry
   is made on purpose (that is for the installer, later); the start-up (Run key) entry is.
-- **Running it**: `Start lolrec.bat` -> `app.pyw` -> `lolrec/launcher.py` (stdlib only): one copy only (lock file in `cache/`),
-  installs requirements.txt when it changed (stamp `cache/packages.ok`), then supervises the app process `lolrec/app.py`
+- **Running it**: `Start Voidrec.bat` -> `app.pyw` -> `voidrec/launcher.py` (stdlib only): one copy only (lock file in `cache/`),
+  installs requirements.txt when it changed (stamp `cache/packages.ok`), then supervises the app process `voidrec/app.py`
   (recorder thread + viewer server + tray in one process). The app restarts itself (exit code 75) ~3 s after any
-  `lolrec/*.py` / `app.pyw` / `requirements.txt` change, **only while idle** (no game, no clip export); a change to
-  `launcher.py`/`app.pyw` makes the launcher replace itself (76). Crashes are restarted with back-off. Log: `logs/lolrec.log`.
+  `voidrec/*.py` / `app.pyw` / `requirements.txt` change, **only while idle** (no game, no clip export); a change to
+  `launcher.py`/`app.pyw` makes the launcher replace itself (76). Crashes are restarted with back-off. Log: `logs/voidrec.log`.
   So after editing code there is nothing to restart by hand; `web/` is served fresh (F5).
-- `lolrec/tray.py` (ctypes Shell_NotifyIcon, no packages), `lolrec/icon.py` (icon drawn in code: tray, exe icon, favicon),
-  `lolrec/winsys.py` (Run key `HKCU\...\Run\lolrec`, message boxes, lolrec's own window = Edge/Chrome `--app` with a profile in `cache/window` of the data folder),
-  `lolrec/status.py` (recorder state -> tray + `/api/status` + the viewer's bottom-left line + notifications).
-- **Logs are how other people's problems get debugged** (`util.log`, `lolrec/diag.py`: PC description, crash hooks, the support zip).
+- `voidrec/oldname.py` - the app was called **lolrec** until Dec 2026: at start its data folder `%LOCALAPPDATA%\\lolrec` is renamed to `voidrec` (never while the old one runs) and its start-up entry removed. The owner's games folder still says lolrec.
+- `voidrec/tray.py` (ctypes Shell_NotifyIcon, no packages), `voidrec/icon.py` (icon drawn in code: tray, exe icon, favicon),
+  `voidrec/winsys.py` (Run key `HKCU\...\Run\voidrec`, message boxes, Voidrec's own window = Edge/Chrome `--app` with a profile in `cache/window` of the data folder),
+  `voidrec/status.py` (recorder state -> tray + `/api/status` + the viewer's bottom-left line + notifications).
+- **Logs are how other people's problems get debugged** (`util.log`, `voidrec/diag.py`: PC description, crash hooks, the support zip).
   Anything that waits, gives up, retries or swallows an error must say so in the log (on change, or every so often - not on every
   poll). Never log summoner names or the game's command line.
-- `lolrec/capture.py` - the built-in recorder (replaced OBS). Video: ffmpeg `gfxcapture` (Windows Graphics Capture) of the League
+- `voidrec/capture.py` - the built-in recorder (replaced OBS). Video: ffmpeg `gfxcapture` (Windows Graphics Capture) of the League
   window (found by process name with ctypes) -> hardware H.264 (NVENC -> AMF -> QSV -> libx264; the one that worked is
-  remembered in `cache/encoder.txt`) -> `video.mkv`. Sound: only the game's own - Windows 10 2004+ "process loopback" of League's process tree (`lolrec/procaudio.py`,
-  ctypes/COM, no package; the target is the owner of the filmed window), **32-bit float** -> `lolrec/soundfix.py` -> a second
+  remembered in `cache/encoder.txt`) -> `video.mkv`. Sound: only the game's own - Windows 10 2004+ "process loopback" of League's process tree (`voidrec/procaudio.py`,
+  ctypes/COM, no package; the target is the owner of the filmed window), **32-bit float** -> `voidrec/soundfix.py` -> a second
   ffmpeg -> `audio.mka`. Every piece is put where Windows' own time stamp says (the same clock as `time.monotonic()`), so a
   piece read late, lost, or after a reopening keeps its place; silence Windows does not send is filled in by the clock,
   `SOUND_FILL_BEHIND` (0.25 s) behind it. The reading thread runs at time-critical priority: at normal priority a busy PC (a
@@ -55,8 +56,8 @@ every point is answered (fixed, or explained why not).
   line counts the renewals and the gaps. A reopening costs ~0.5 ms of processor time, but **Windows leaks 2 handles every time a
   capture is started** (any flags, any thread; asking for one without starting it is clean): `app.py` restarts itself while idle
   once `HANDLE_LIMIT` have piled up. On stop both are joined into
-  `video.mp4` with `-c copy` (audio shifted by `audio_t0 - rec_start`) **while the game is on** (`lolrec/livejoin.py`, Dec 2026):
-  30 s in (`LIVE_JOIN_AFTER`) a third ffmpeg starts reading both growing files through two Windows pipes that lolrec fills
+  `video.mp4` with `-c copy` (audio shifted by `audio_t0 - rec_start`) **while the game is on** (`voidrec/livejoin.py`, Dec 2026):
+  30 s in (`LIVE_JOIN_AFTER`) a third ffmpeg starts reading both growing files through two Windows pipes that Voidrec fills
   (overlapped `_winapi` pipes; the pipe wait must be started by the thread that waits, Windows cancels a thread's I/O when it
   ends) and writes `joining.mp4`; on stop the pipes close and it is ready in ~0.2 s (~0.5% of a core, no GPU). The raw files
   stay the safety net: if the picture was restarted, the sound started/stopped, the joiner failed, or `rec_start` moved by more
@@ -80,82 +81,82 @@ every point is answered (fixed, or explained why not).
   better: Desktop Duplication (same cost), GPU priority, HEVC (4% smaller than this H.264, less compatible). The monitor must be
   awake when measuring (asleep, Windows composes at 64 Hz and the numbers flatter). ffmpeg's `out_time` counts in decoding order,
   so with B-frames `rec_start` is corrected by `REORDER_FRAMES`. Every ffmpeg/PowerShell the app starts needs its own
-  `stdin` (`DEVNULL`/`PIPE`): under the launcher lolrec's stdin is a pipe it is reading, and an ffmpeg that inherits it
+  `stdin` (`DEVNULL`/`PIPE`): under the launcher Voidrec's stdin is a pipe it is reading, and an ffmpeg that inherits it
   freezes (games stuck at "Saving..."). If the video ffmpeg ends while the game is on, a new part (`video.1.mkv`) is started
   and the parts are joined with the concat demuxer. Recordings are never deleted on failure (game folder, or
   `<library>/unfinished/<id>/`). `rec_start` (monotonic time of video second 0) comes from
   ffmpeg's `-progress` reports. Files live in `<library>/.recording/<stamp>/` meanwhile. ffmpeg runs at normal priority (it uses ~4% of one core at 1440p50 with NVENC, and below normal it can be late when the game
   kept the processor busy; libx264 stays below normal) and
-  inside a Windows job object, so it dies with lolrec. Facts learnt the hard way: `scale_d3d11` fails on this PC (so scaling is
+  inside a Windows job object, so it dies with Voidrec. Facts learnt the hard way: `scale_d3d11` fails on this PC (so scaling is
   done by gfxcapture's own `width/height`); NVENC from BGRA converts with BT.601 *limited* range but ffmpeg tags the stream as RGB,
   which browsers cannot read -> `setparams` re-tags it; off-screen windows and minimised windows cannot be captured.
-  Test modes (env `LOLREC_TEST_CAPTURE`): `fake` = a generated picture + silence (set by `tests/common.py`), `none` = no window.
-- `recorder.py` / `lolrec/watcher.py` - waits for a game (League process on the loading screen, or the API), starts a `Capture`,
-  runs a `Session` (`lolrec/session.py`), stops when the game is **left** (end screen closed), prunes old games.
+  Test modes (env `VOIDREC_TEST_CAPTURE`): `fake` = a generated picture + silence (set by `tests/common.py`), `none` = no window.
+- `recorder.py` / `voidrec/watcher.py` - waits for a game (League process on the loading screen, or the API), starts a `Capture`,
+  runs a `Session` (`voidrec/session.py`), stops when the game is **left** (end screen closed), prunes old games.
   Replays are recognised by the `.rofl` file on the game process's command line (`proc.watching_replay`, confirmed on a real
   replay); League's `/replay/playback` answers only with `EnableReplayApi=1` in game.cfg (off by default). **Never ask for
   more than `PROCESS_QUERY_LIMITED_INFORMATION` on the game** (anti-cheat; the README promises no memory is read): psutil's
   `cmdline()` asks to read memory, so it is not used.
-- `lolrec/clientresult.py` - Win/Lose from the League client's local API (its `lockfile`; match history) - **only** when the
+- `voidrec/clientresult.py` - Win/Lose from the League client's local API (its `lockfile`; match history) - **only** when the
   game closed without `GameEnd` (the owner's rule; clicking Continue early closes it within a fraction of a second). Unofficial
   Riot API: declare it when registering for release. The "Game saved" notification waits for the answer (and comes anyway
   without one). At start, games without a result are looked up once (`resultAsked` in the record: never again; not set if
-  the client never answered or another account is signed in) - the owner's rules. Never log the lockfile's password. Tests: `LOLREC_TEST_LOCKFILE`.
-- `lolrec/analyzers.py` - turns events into timeline markers (`kill`, `death`, `assist`, `multikill`, `*_other`). Adding a marker
+  the client never answered or another account is signed in) - the owner's rules. Never log the lockfile's password. Tests: `VOIDREC_TEST_LOCKFILE`.
+- `voidrec/analyzers.py` - turns events into timeline markers (`kill`, `death`, `assist`, `multikill`, `*_other`). Adding a marker
   type = one `@analyzer` function; **bump `ANALYSIS_VERSION` whenever analyzer output changes** (games are re-analyzed on start).
   Multikills come from the game's own `Multikill` events (fake games in tests must send them), never from kill timing.
-- `lolrec/names.py` - readable names for monsters/turrets/minions (`SRU_Red.8.1` -> Red Brambleback), and which of the game's
+- `voidrec/names.py` - readable names for monsters/turrets/minions (`SRU_Red.8.1` -> Red Brambleback), and which of the game's
   pictures shows them (`GAME_PICTURES`, `picture()`: turrets/minions blue = your team's, red = the enemy's, as the game
   does; the red side's last ARAM turret `Turret_TChaos_L1_P0...` is purple for both teams, as in the game).
-- `lolrec/storage.py` - library listing/summaries, retention (one rule: keep everything / latest N games / at most N GB; oldest
+- `voidrec/storage.py` - library listing/summaries, retention (one rule: keep everything / latest N games / at most N GB; oldest
   first; the newest game and clips are never deleted), delete, usage.
   Deleting **by hand** moves the video to the Recycle Bin (`winsys.recycle`) and keeps the record, marked `deleted`, so a
   restored file brings it back; automatic clean-up deletes for good. **The user's folders hold only videos**
   (`<games>/<id>.mp4`, `<clips>/<name>.mp4`); records and thumbnails are in `config.DATA/library/{games,clips}`. A record is
   shown only while its video is in the current folder (found by name, else by size = renamed). `adopt_old_games` /
   `clips.adopt_old_clips` move the pre-Dec-2026 layout (`<id>/game.json` + `video.mp4`; clip `.json`/`.jpg` beside the video).
-- `lolrec/move.py` - a new games/clips folder in Settings **moves lolrec's own videos there** (never other files). Same drive:
-  rename; another drive: copy all (`*.lolrec-move` until complete), then switch config.json, then delete the originals; a
+- `voidrec/move.py` - a new games/clips folder in Settings **moves Voidrec's own videos there** (never other files). Same drive:
+  rename; another drive: copy all (`*.voidrec-move` until complete), then switch config.json, then delete the originals; a
   failure (or a crash: journal `cache/moving.json`, `recover()` at start) undoes it before the switch. Checks room first
   (+1 GB), waits while a game is recorded or a clip made, rescans afterwards; deleting/renaming/new clips are refused while
   `storage.MOVING` is set. A game that ends after the switch is saved in the new folder (`Session._store_video`).
-- `lolrec/version.py` - the version is `0.<number of commits>` (`+` = uncommitted changes), from git when run from source,
+- `voidrec/version.py` - the version is `0.<number of commits>` (`+` = uncommitted changes), from git when run from source,
   from `version.json` that `build.py` puts into the exe. Shown in the Settings corner, the tray menu, `/api/status`, the log's first line.
 - Low disk space: `Watcher.check_space` notifies (tray) when the games drive has < 20 GB / < 3 GB free, at the recorder's start
   and after each saved game (never mid-game), once per level; the same marks as the Settings drive note.
-- `lolrec/clips.py`, `ffmpegutil.py` - frame-accurate clip export (ffmpeg bundled via imageio-ffmpeg). Balanced/Best are CRF with a
+- `voidrec/clips.py`, `ffmpegutil.py` - frame-accurate clip export (ffmpeg bundled via imageio-ffmpeg). Balanced/Best are CRF with a
   bitrate ceiling taken from that stretch of the recording; "fit under N MB" is a limit, not a goal (two-pass only if needed).
-  `run_ffmpeg` runs at below normal priority (a clip can be made while a game is played) and in lolrec's job (it ends with lolrec).
+  `run_ffmpeg` runs at below normal priority (a clip can be made while a game is played) and in Voidrec's job (it ends with Voidrec).
   "Show in folder" is `explorer /select,"<path>"` with the path always in quotes (unquoted, a comma ends it: This PC opened).
   Not `SHOpenFolderAndSelectItems`: the owner uses File Pilot for folders, and it then opens File Pilot without selecting the
   file and gives up after 20 s (E_ABORT).
-- `lolrec/filedrag.py` - dragging a clip out of the window as a real file drag (the page cancels its own `dragstart` and
+- `voidrec/filedrag.py` - dragging a clip out of the window as a real file drag (the page cancels its own `dragstart` and
   posts `/api/clips/<id>/drag`; `SHDoDragDrop` on a thread whose input is joined to the window's, while the button is held).
   Copy only, never move. Tests only log it; the real thing needs the real mouse (checked by hand).
-- `lolrec/icons.py` - champion icons from Riot Data Dragon, and turret/minion/monster pictures from Community Dragon (fan-run
+- `voidrec/icons.py` - champion icons from Riot Data Dragon, and turret/minion/monster pictures from Community Dragon (fan-run
   copy of the game's files; Data Dragon has none), cached in `cache/` by the server (the browser never contacts Riot).
   A picture on disk is served without waiting; a download waits only for one of the same picture (one slow download used to
   hold up every icon, also those on disk).
   Nothing of Riot's is kept in the repo. `py tests/check_cdragon.py` (by hand, needs the internet) checks the paths still exist.
-- `lolrec/config.py` - defaults + migration (`CONFIG_VERSION`). `config.json` (in the data folder) is the user's file: never commit or overwrite it.
+- `voidrec/config.py` - defaults + migration (`CONFIG_VERSION`). `config.json` (in the data folder) is the user's file: never commit or overwrite it.
   It holds only what differs from `DEFAULTS` (plus `library_dir`), so changed defaults reach everyone; an empty `clips_dir`
   means "inside the games folder".
-- `lolrec/server.py` + `web/` (`index.html`, `style.css`, `app.js`, vanilla JS, no build step) - the viewer on
+- `voidrec/server.py` + `web/` (`index.html`, `style.css`, `app.js`, vanilla JS, no build step) - the viewer on
   http://127.0.0.1:8765 (`viewer.py` runs it alone, for development/tests).
-  Security: Host must be localhost, mutating requests need header `X-LolRec: 1` and a matching Origin, paths go through
+  Security: Host must be localhost, mutating requests need header `X-Voidrec: 1` and a matching Origin, paths go through
   `safe_game_dir`.
-- `tools/ffmpeg-build/` - builds our own slim ffmpeg (~11 MB instead of 105 MB: only the filters/codecs/formats lolrec uses; MSYS2,
-  see its README) into `build/ffmpeg/ffmpeg.exe`; `build.py` prefers it. If lolrec starts using a new ffmpeg feature, switch it on in
-  `build.sh` and rebuild (symptom: "no such filter/decoder"). Env `LOLREC_FFMPEG=<exe>` makes the app and the tests use a particular
+- `tools/ffmpeg-build/` - builds our own slim ffmpeg (~11 MB instead of 105 MB: only the filters/codecs/formats Voidrec uses; MSYS2,
+  see its README) into `build/ffmpeg/ffmpeg.exe`; `build.py` prefers it. If Voidrec starts using a new ffmpeg feature, switch it on in
+  `build.sh` and rebuild (symptom: "no such filter/decoder"). Env `VOIDREC_FFMPEG=<exe>` makes the app and the tests use a particular
   ffmpeg. The measuring tests (signalstats) use the complete imageio one.
-- `Build lolrec.bat` - the owner's double-click build (asks to quit a running lolrec, runs `build.py`, starts the exe).
-- `build.py` - builds the portable one-file `dist/lolrec.exe` (PyInstaller `--onefile --noconsole`; Python, packages, `web/`,
-  `ffmpeg.exe` and a `lolrec.marker` inside; `requirements-build.txt`). Packaged, `config.FROZEN` is true: `ROOT` is the exe's folder (nothing is written there), `BUNDLE` (= `sys._MEIPASS`) holds `web/` and `ffmpeg.exe`; no pip step; nothing watches
-  files. The launcher's child is `lolrec.exe --run-app` (dev: `app.pyw --run-app`; `winsys.launch_command` builds every such command:
+- `Build Voidrec.bat` - the owner's double-click build (asks to quit a running Voidrec, runs `build.py`, starts the exe).
+- `build.py` - builds the portable one-file `dist/voidrec.exe` (PyInstaller `--onefile --noconsole`; Python, packages, `web/`,
+  `ffmpeg.exe` and a `voidrec.marker` inside; `requirements-build.txt`). Packaged, `config.FROZEN` is true: `ROOT` is the exe's folder (nothing is written there), `BUNDLE` (= `sys._MEIPASS`) holds `web/` and `ffmpeg.exe`; no pip step; nothing watches
+  files. The launcher's child is `voidrec.exe --run-app` (dev: `app.pyw --run-app`; `winsys.launch_command` builds every such command:
   start-up entry, child). Detached copies are started with `PYINSTALLER_RESET_ENVIRONMENT=1` (else they would
   share the unpack folder of a parent that exits). A killed exe leaves a `_MEI*` folder (~35 MB) in Temp; the launcher removes the
-  leftovers that contain `lolrec.marker` and are not in use. Never run a built exe on the real desktop from tests/scratch without
-  the `LOLREC_TEST_*` variables (it would register itself in Windows start-up and use the real data folder). Also: Windows calls the null device
+  leftovers that contain `voidrec.marker` and are not in use. Never run a built exe on the real desktop from tests/scratch without
+  the `VOIDREC_TEST_*` variables (it would register itself in Windows start-up and use the real data folder). Also: Windows calls the null device
   a console, so start the exe with a pipe (not DEVNULL) to test the double-click path.
 - `TODO.md` - things agreed with the owner but not done yet; remove an item when it is done.
 - `PLAN-native-app.md` - what is done and what is left on the way to an app that just works (tray app, own capture, own window are done; an installer is the main open item). User docs, **update them with every
@@ -168,7 +169,7 @@ every point is answered (fixed, or explained why not).
 ## Key facts
 - Video time = game time + `video.offset` (median of poll clock time minus gameTime, minus the video's `rec_start`). Recording starts on the
   loading screen, so the timeline domain starts at game second 0.
-- Opening lolrec (tray, notification) always reuses an open window (`winsys._focus_viewer_window`; Windows refuses a
+- Opening Voidrec (tray, notification) always reuses an open window (`winsys._focus_viewer_window`; Windows refuses a
   background program the foreground, so `_bring_to_front` joins the front window's input). A game that was just saved opens
   in the viewer by itself (without bringing the window up), and so does clicking its "Game saved" notification:
   `status.request_show` -> `show` in the status -> app.js `useStatus`. The page hears of every status change at once: it keeps
@@ -213,18 +214,18 @@ every point is answered (fixed, or explained why not).
 - Event rows always read: killer icon, arrow, victim icon(s), then text ("You killed Ahri", "Zed killed you", "Kai'Sa: Penta Kill").
 - Removed on purpose (do not bring back unasked): Keep, Moments tab, "multikills at least" filter, Download/Drag buttons,
   the Settings "Recording" section (always records from the loading screen; always records every game mode),
-  recorder.bat / viewer.bat / setup.bat (replaced by Start lolrec.bat and the automatic package install), OBS and
-  every OBS setting (replaced by `lolrec/capture.py`; the quality knobs are config-only: `video_fps`, `video_height`, `video_quality`, `video_bitrate_mbps`, `record_audio`),
+  recorder.bat / viewer.bat / setup.bat (replaced by Start Voidrec.bat and the automatic package install), OBS and
+  every OBS setting (replaced by `voidrec/capture.py`; the quality knobs are config-only: `video_fps`, `video_height`, `video_quality`, `video_bitrate_mbps`, `record_audio`),
   a "Pause recording" option (the whole game is always recorded so the timeline stays game time + offset), and any
   fallback capture of the whole monitor (a recording failure must be found and fixed, not hidden).
-- Packaging goal: a single small portable `lolrec.exe` with Python bundled (File Pilot is the size/simplicity example), a
+- Packaging goal: a single small portable `voidrec.exe` with Python bundled (File Pilot is the size/simplicity example), a
   minimal installer later; see `PLAN-native-app.md`.
 - The recorder looks for League's processes every 2 s (0.5 s while the client is open): a scan costs ~5 ms CPU, and the app
   runs all day. Never pop up windows during a game (message boxes only after the user acts, or for repeated crashes).
 - Settings > Viewer shows times in **ms**; config.json still stores seconds (`seek_lead_seconds`, `clip_*_seconds`).
 
 ## Testing - do this for every change, before saying it is done
-Everything runs on the owner's **Windows 10 PC** (not a Linux sandbox). Always use `py`, the Python that `Start lolrec.bat`
+Everything runs on the owner's **Windows 10 PC** (not a Linux sandbox). Always use `py`, the Python that `Start Voidrec.bat`
 starts (3.15 here); plain `python` on this PC is a different install (Microsoft Store 3.13).
 One-time setup: `py -m pip install -r requirements.txt -r requirements-dev.txt` then `py -m playwright install chromium`.
 
@@ -246,7 +247,7 @@ while it runs
 viewer's files and on what is *in* the fake library, `package` (builds and runs the exe) on its own rule (`exe_inputs` in
 `run_all.py`: startup/ffmpeg/recorder files and import lines, not the page or the library code).
 Suites run side by side, each suite (or part of one, `SUITES` in `run_all.py`) in its own "slot": a throw-away copy of the
-app in `tests/.work/proj<N>` with its own viewer and port (`LOLREC_TEST_SLOT`, see `tests/common.py`). The browser suites' fake
+app in `tests/.work/proj<N>` with its own viewer and port (`VOIDREC_TEST_SLOT`, see `tests/common.py`). The browser suites' fake
 games are made in a second by `tests/fixture.py` (the real `Session` and storage code on a fast clock, plus a test video);
 recording for real from the loading screen is `test_loading.py`. Because that video is a stand-in, two checks play what the
 recorder itself makes (keep them): `test_capture.py` in Edge (the real graphics-card encoder) and `test_app2.py` in the viewer
@@ -267,7 +268,7 @@ suspect: measure a change to how the fake picture is made with `psutil` on the f
   asking whether something is up (Windows takes 2 s to refuse a connection).
 - A suite with a fake League listens on its own port; the test config points at one where nothing listens.
 - A fake game ends when the recorder has been *shown* its end, not at a fixed time (`common.Ending`): a game that closes
-  one second after GameEnd fails whenever the recorder was a second late, which says nothing about lolrec. A game starts when
+  one second after GameEnd fails whenever the recorder was a second late, which says nothing about Voidrec. A game starts when
   the recorder first asks about it (`test_package.py`) or once the first picture exists (`test_loading.py`, `test_session.py`).
 - Every wait is for the thing, with a generous limit (nothing is lost by it when the thing happens): `until()` defaults to 20 s,
   a first picture 90 s. A speed limit in a check is only for telling "quick" from "waited out a 20 s / 60 s time-out".
@@ -280,14 +281,14 @@ test does not prove it looks right. When you fix or add something: add a check t
 in `SUITES` in `run_all.py`; cut a suite that grows much past ~10 s into parts), reproduce the bug first when you can. Use `BASE` / `PROJ`
 from `common.py`, never a fixed port or path. Do not run two copies at once (viewers on ports 29901 and up, mocks 29990-29996;
 run_all refuses to start if one is busy). A test script run by hand (`py tests/test_x.py`) uses slot 0: `tests/.work/proj`, port 8799.
-The owner's real lolrec may be running (port 8765) while you test; it restarts itself when you edit files - that is fine.
+The owner's real Voidrec may be running (port 8765) while you test; it restarts itself when you edit files - that is fine.
 Never start the real app from a test copy or a worktree without the test variables below (it would point the Windows
-start-up entry at that copy, and its config/cache/log would land in the real `%LOCALAPPDATA%\lolrec`): `common.py` sets `LOLREC_DATA` (= the slot's throw-away copy), `LOLREC_TEST_DESKTOP_LOG` (desktop actions ->
-a log file, no tray) and `LOLREC_TEST_NO_PROC` (never look at the real League processes) and `LOLREC_TEST_CAPTURE=fake` (the recorder films a generated
+start-up entry at that copy, and its config/cache/log would land in the real `%LOCALAPPDATA%\voidrec`): `common.py` sets `VOIDREC_DATA` (= the slot's throw-away copy), `VOIDREC_TEST_DESKTOP_LOG` (desktop actions ->
+a log file, no tray) and `VOIDREC_TEST_NO_PROC` (never look at the real League processes) and `VOIDREC_TEST_CAPTURE=fake` (the recorder films a generated
 picture, never this PC's screen) for everything tests start. Two suites open small real windows for a few seconds on purpose:
 `capture` (films plain Win32 test windows with the real encoder and checks the video clock with a white flash; also plays two
 -60 dB tones (inaudible) for ~2 s - one from the test process = "the game", one from an unrelated process - and checks that only the
-first is recorded, in step with the picture) and `window` (lolrec's app window and Windows' folder window).
+first is recorded, in step with the picture) and `window` (Voidrec's app window and Windows' folder window).
 **Test windows must never get in the owner's way** (they type while tests run): `window` opens its windows on a desktop of its own
 that is never shown (`tests/hidden_desktop.py`); `capture` must film on the real screen (WGC does not draw other desktops), so its
 windows open at the bottom of the stack without activation - not Tk (it always takes the keyboard), not WS_EX_TOOLWINDOW or
@@ -295,7 +296,7 @@ WS_EX_NOACTIVATE (WGC refuses those). Muting a test sound in the mixer mutes it 
 python.exe's volume: never call `waveOutSetVolume` in a test).
 Tests must never touch the owner's real desktop or data: no paths outside `tests/.work` (on Windows `/proc/x` is just `C:\proc\x`),
 no recording of the real screen or game, and "Show in folder" / "Copy file" only write to `tests/.work/desktop<N>.log`
-while `LOLREC_TEST_DESKTOP_LOG` is set (run_all sets it for each test viewer).
+while `VOIDREC_TEST_DESKTOP_LOG` is set (run_all sets it for each test viewer).
 
 Things the automated tests can NOT prove (check by hand): filming the real League window (the `capture` suite films a test
 window; League's own window could behave differently, e.g. exclusive fullscreen), League's real sound (process loopback of the real game; the test uses a stand-in process), loudness, AMD/Intel encoders (only NVENC
@@ -306,4 +307,4 @@ tray icon/menu/notifications, the real Start-menu entry and start-up entry, how 
 - Python 3, minimal dependencies (requests, flask, psutil, imageio-ffmpeg). `.bat` files use CRLF.
 - Keep `web/app.js` dependency-free; check syntax with `node --check web/app.js` after editing.
 - Don't add features the owner did not ask for; ask or note ideas at the end of a reply instead.
-- Release: zip the `lolrec` folder without `tests/.work/`, `__pycache__`, `.git`.
+- Release: zip the `voidrec` folder without `tests/.work/`, `__pycache__`, `.git`.

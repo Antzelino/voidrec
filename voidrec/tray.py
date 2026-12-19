@@ -1,7 +1,7 @@
 """The tray icon (notification area, bottom right of the taskbar), with plain Windows API calls - no extra packages.
 
 Left-click opens the viewer; right-click shows the menu. The icon's dot turns red while a game is being recorded,
-its tooltip says what lolrec is doing, and it shows Windows notifications ("Game saved", problems).
+its tooltip says what Voidrec is doing, and it shows Windows notifications ("Game saved", problems).
 All window work happens on the thread that calls run(); other threads use update()/notify(), which hand the work over."""
 from __future__ import annotations
 
@@ -150,10 +150,10 @@ class Tray:
         wc = WNDCLASSW()
         wc.lpfnWndProc = self._proc
         wc.hInstance = hinst
-        wc.lpszClassName = "lolrecTray"
+        wc.lpszClassName = "voidrecTray"
         user32.RegisterClassW(ctypes.byref(wc))   # fails harmlessly if already registered in this process
         # a hidden top-level window (not message-only: those miss "Windows is shutting down" and "Explorer restarted")
-        self.hwnd = user32.CreateWindowExW(0, "lolrecTray", "lolrec", 0, 0, 0, 0, 0, None, None, hinst, None)
+        self.hwnd = user32.CreateWindowExW(0, "voidrecTray", "Voidrec", 0, 0, 0, 0, 0, None, None, hinst, None)
         if not self.hwnd:
             raise OSError(f"could not create the tray window ({ctypes.get_last_error()})")
         self._notify_icon(NIM_ADD)

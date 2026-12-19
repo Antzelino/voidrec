@@ -1,4 +1,4 @@
-"""Run the lolrec test suites.
+"""Run the Voidrec test suites.
 
     py tests/run_all.py             # every suite - a change is not done until this has passed
     py tests/run_all.py --changed   # only what your change can have broken: a quick look while working, never the last word
@@ -6,7 +6,7 @@
     py tests/run_all.py --fresh     # also the heavy suites that a normal run skips when nothing they depend on has changed
     py tests/run_all.py -j 1        # one at a time (and -v: show the output of the suites that pass, too)
 
-Use `py`, the same Python that "Start lolrec.bat" starts (on Windows `python` can be a different install).
+Use `py`, the same Python that "Start Voidrec.bat" starts (on Windows `python` can be a different install).
 Needs:  py -m pip install -r requirements.txt -r requirements-dev.txt   and once:  py -m playwright install chromium
 
 How it is fast (keep it so when adding tests):
@@ -25,7 +25,7 @@ How it is fast (keep it so when adding tests):
   This can miss things (that rule is written by hand; an update of Windows, Edge or the graphics driver reruns nothing; a
   suite that passed by luck stays passed), which is why only a full run counts.
 Two suites use the real thing and briefly show windows: "capture" (films test windows with the real encoder) and "window"
-(lolrec's app window and the folder window).
+(Voidrec's app window and the folder window).
 Screenshots are written to tests/.work/shots - look at them after changing anything visual. Output: tests/.work/logs.
 """
 import compileall
@@ -70,7 +70,7 @@ class Suite(NamedTuple):
 SUITES = {
     "app": Suite("plain"),                    # the whole app: starts, one copy only, restarts on changes, installs packages
     "app2": Suite("plain"),                   # the whole app recording a game (never restarting during one), status in the viewer
-    "app3": Suite("plain", ("relaunch", "console")),   # a launcher replacing itself, crashes, launcher killed, Start lolrec.bat
+    "app3": Suite("plain", ("relaunch", "console")),   # a launcher replacing itself, crashes, launcher killed, Start Voidrec.bat
     "ui": Suite("browser"),                   # the big browser test, part 1: timeline, seeking, dragging, zoom, shortcuts, frame steps
     "ui2": Suite("browser"),                  # part 2: History, event rows, player controls, deleting games, settings
     "resize": Suite("browser"),               # resizable panes
@@ -82,7 +82,7 @@ SUITES = {
     "clips2": Suite("browser"),               # delete clips from the list
     "api": Suite("browser"),                  # viewer HTTP API, security guards, retention, icons, names
     "buttons": Suite("browser", ("100", "110", "125", "150", "175"), reuse=True),   # every button, measured in screen pixels
-    "window": Suite("browser", ("app", "dialog"), real=True),     # lolrec's own app window, and Windows' folder window
+    "window": Suite("browser", ("app", "dialog"), real=True),     # Voidrec's own app window, and Windows' folder window
     "capture": Suite("plain", ("video", "sound", "edges"), real=True),   # the real recorder films real test windows
     "mend": Suite("plain"),                   # tiny holes in the game's sound are smoothed over, real silences left alone
     "loading": Suite("plain"),                # recording starts on the loading screen, against a mock League, in real time
@@ -92,14 +92,14 @@ SUITES = {
     "diag": Suite("plain"),                   # the log says what happened, and the zip somebody can send
     "export": Suite("plain"),                   # clip export: no quality or size limit makes a clip much bigger than the recording
     "logic": Suite("plain"),                  # multikills as the game counts them; config.json holds only your own choices
-    "package": Suite("plain", reuse=True),                  # build.py makes lolrec.exe; it runs alone in an empty folder, records, clips
+    "package": Suite("plain", reuse=True),                  # build.py makes voidrec.exe; it runs alone in an empty folder, records, clips
     "move": Suite("plain"),                   # a new games / clips folder: the videos move there, and nothing gets lost
 }
 FIXTURE_SLOT = 99                # where fixture.py makes the fake game library
 # children print champion names etc.; make them UTF-8 whatever Python/Windows locale runs them
-ENV = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "LOLREC_TEST_NO_PROC": "1"}
-ENV.pop("LOLREC_DATA", None)               # (every suite and every test viewer gets its own slot's)
-ENV.pop("LOLREC_TEST_DESKTOP_LOG", None)   # (common.py set slot 0's here; each suite sets its own slot's)
+ENV = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "VOIDREC_TEST_NO_PROC": "1"}
+ENV.pop("VOIDREC_DATA", None)               # (every suite and every test viewer gets its own slot's)
+ENV.pop("VOIDREC_TEST_DESKTOP_LOG", None)   # (common.py set slot 0's here; each suite sets its own slot's)
 _print_lock = threading.Lock()
 
 
@@ -136,7 +136,7 @@ def snapshot() -> dict:
 
 def environment() -> str:
     """What else decides how a test comes out: this Python and the packages the tests drive."""
-    found = [sys.version, os.environ.get("LOLREC_FFMPEG", "")]
+    found = [sys.version, os.environ.get("VOIDREC_FFMPEG", "")]
     for name in ("playwright", "imageio-ffmpeg", "flask", "requests", "psutil", "pyinstaller"):
         try:
             found.append(f"{name} {metadata.version(name)}")
@@ -177,8 +177,8 @@ def digest(deps, files: dict, env: str) -> str:
 # The exe suite builds from every file, so "what it used" would be everything and it would run after any change. It is run
 # for changes to what can differ between the exe and the source: how it is built, started and finds its files, what it
 # imports, what it asks of ffmpeg (the exe carries a cut-down one), and anything printed (the exe has no console).
-EXE_WHOLE = ("build.py", "requirements.txt", "requirements-build.txt", "app.pyw", "lolrec/launcher.py", "lolrec/config.py",
-             "lolrec/winsys.py", "lolrec/ffmpegutil.py", "lolrec/capture.py", "lolrec/clips.py", "lolrec/procaudio.py",
+EXE_WHOLE = ("build.py", "requirements.txt", "requirements-build.txt", "app.pyw", "voidrec/launcher.py", "voidrec/config.py",
+             "voidrec/winsys.py", "voidrec/ffmpegutil.py", "voidrec/capture.py", "voidrec/clips.py", "voidrec/procaudio.py",
              "tests/test_package.py", "tests/common.py", "tests/run_all.py")
 EXE_LINES = re.compile(r"^\s*(import|from)\s|FROZEN|BUNDLE|\bROOT\b|_MEIPASS|__file__|sys\.(executable|argv|stdout|stderr|stdin)"
                        r"|\bprint\(|ffmpeg", re.I)
@@ -187,9 +187,9 @@ EXE_LINES = re.compile(r"^\s*(import|from)\s|FROZEN|BUNDLE|\bROOT\b|_MEIPASS|__f
 def exe_inputs(files: dict, env: str) -> str:
     text = [env, *(f"{f} {files.get(f, '(gone)')}" for f in EXE_WHOLE)]
     for f in sorted(files):
-        if f.startswith(("lolrec/", "web/")):
+        if f.startswith(("voidrec/", "web/")):
             text.append(f)                                   # (a file added or removed)
-        if f.startswith("lolrec/") and f.endswith(".py"):
+        if f.startswith("voidrec/") and f.endswith(".py"):
             lines = (ROOT / f).read_text(encoding="utf-8", errors="replace").splitlines()
             text += [ln.strip() for ln in lines if EXE_LINES.search(ln)]
     slim = ROOT / "build" / "ffmpeg" / "ffmpeg.exe"
@@ -236,7 +236,7 @@ def wait_http(url, timeout=30):
 
 
 def league_game_running() -> bool:
-    """Is a League game on? (Only the names of the programs are looked at, as lolrec itself does: lolrec/proc.py.)"""
+    """Is a League game on? (Only the names of the programs are looked at, as Voidrec itself does: voidrec/proc.py.)"""
     return any((p.info["name"] or "").lower() in {"league of legends.exe", "league of legends"} for p in psutil.process_iter(["name"]))
 
 
@@ -256,7 +256,7 @@ def traced(env: dict, out: Path) -> dict:
     """The environment that makes a test (and everything it starts) note which files it uses, into `out`."""
     out.unlink(missing_ok=True)
     path = os.pathsep.join(p for p in (str(HERE / "trace"), env.get("PYTHONPATH")) if p)
-    return {**env, "PYTHONPATH": path, "LOLREC_TEST_TRACE": str(out)}
+    return {**env, "PYTHONPATH": path, "VOIDREC_TEST_TRACE": str(out)}
 
 
 def used_files(trace: Path) -> set:
@@ -269,7 +269,7 @@ def used_files(trace: Path) -> set:
 def run_script(script, args, slot, log, env):
     """Run a test script in its slot; its output goes to `log`. Returns True if it passed."""
     with open(log, "w", encoding="utf-8") as f:
-        return subprocess.run([PY, script, *args], cwd=HERE, env={**env, "LOLREC_TEST_SLOT": str(slot)},
+        return subprocess.run([PY, script, *args], cwd=HERE, env={**env, "VOIDREC_TEST_SLOT": str(slot)},
                               stdout=f, stderr=subprocess.STDOUT).returncode == 0
 
 
@@ -328,7 +328,7 @@ def run_job(job: Job, library):
             desktop_log.unlink(missing_ok=True)   # "Show in folder" / "Copy file" are logged here, never really done
             viewer = subprocess.Popen([PY, "viewer.py"], cwd=proj, stdout=open(WORK / f"viewer{job.slot}.log", "w", encoding="utf-8"),
                                       stderr=subprocess.STDOUT,
-                                      env={**env, "LOLREC_TEST_DESKTOP_LOG": str(desktop_log), "LOLREC_DATA": str(proj)})
+                                      env={**env, "VOIDREC_TEST_DESKTOP_LOG": str(desktop_log), "VOIDREC_DATA": str(proj)})
             if not wait_http(f"http://127.0.0.1:{viewer_port(job.slot)}/api/config"):
                 log.write_text(f"the viewer did not start - see tests/.work/viewer{job.slot}.log\n", encoding="utf-8")
                 return ok, time.time() - t0, set()
@@ -439,7 +439,7 @@ def main(argv):
     LOGS.mkdir(parents=True, exist_ok=True)
     TRACES.mkdir(parents=True, exist_ok=True)
     t_start = time.time()
-    compileall.compile_dir(ROOT / "lolrec", quiet=2)     # copies of the app take this along (see common._IGNORE)
+    compileall.compile_dir(ROOT / "voidrec", quiet=2)     # copies of the app take this along (see common._IGNORE)
     files, env_key = snapshot(), environment()
     skipped, made = [], None
     fresh = "--fresh" in argv
@@ -467,7 +467,7 @@ def main(argv):
     held = []
     if any(SUITES[j.suite].real for j in jobs) and league_game_running():
         # These film the screen with the graphics card's encoder and open windows: during a game they would slow the recording
-        # of that game (and its game down), and what they measure would be the game's, not lolrec's.
+        # of that game (and its game down), and what they measure would be the game's, not Voidrec's.
         held = [j for j in jobs if SUITES[j.suite].real]
         jobs = [j for j in jobs if j not in held]
         print("A League game is on, so these are not run now (they use the graphics card's recorder and open windows, which would "

@@ -1,9 +1,9 @@
-"""lolrec's version, so that a bug report says which lolrec it came from: 0.<number of commits>.
+"""Voidrec's version, so that a bug report says which Voidrec it came from: 0.<number of commits>.
 
 Every commit is a new version with nothing to do by hand: it always goes up, and leads back to its commit. Below 1.0 while
-lolrec is early. "+" after it: run from files changed since that commit (not committed yet).
+Voidrec is early. "+" after it: run from files changed since that commit (not committed yet).
 - Running from source, git says it (once per start).
-- lolrec.exe carries its own, written into it by build.py (version.json); the people who run it have no git.
+- voidrec.exe carries its own, written into it by build.py (version.json); the people who run it have no git.
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def from_git() -> dict:
 
 
 def info() -> dict:
-    """{"version": "0.31", "commit": "8d33afc", "changed": False, "built": "2026-12-12 14:03" (lolrec.exe only)}"""
+    """{"version": "0.31", "commit": "8d33afc", "changed": False, "built": "2026-12-12 14:03" (voidrec.exe only)}"""
     global _info
     with _lock:
         if _info is None:
@@ -53,10 +53,10 @@ def version() -> str:
 
 
 def describe() -> str:
-    """One line for the log: "0.31 (lolrec.exe built 2026-12-12 14:03, commit 8d33afc)"."""
+    """One line for the log: "0.31 (voidrec.exe built 2026-12-12 14:03, commit 8d33afc)"."""
     i = info()
     if not i.get("version"):
-        return "unknown version (" + ("lolrec.exe" if FROZEN else "from source, without git") + ")"
-    where = f"lolrec.exe built {i.get('built', '?')}" if FROZEN else "from source"
+        return "unknown version (" + ("voidrec.exe" if FROZEN else "from source, without git") + ")"
+    where = f"voidrec.exe built {i.get('built', '?')}" if FROZEN else "from source"
     extra = ", with changes not committed yet" if i.get("changed") else ""
     return f"{i['version']} ({where}, commit {i.get('commit', '?')}{extra})"

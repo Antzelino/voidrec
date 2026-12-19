@@ -1,5 +1,5 @@
-"""lolrec's own window: the command that opens it is Edge/Chrome in "app" mode with a profile of its own, the tray's
-"Open lolrec" asks for it, and the real window appears, is called "LoL Recorder", and leaves nothing running when closed.
+"""Voidrec's own window: the command that opens it is Edge/Chrome in "app" mode with a profile of its own, the tray's
+"Open Voidrec" asks for it, and the real window appears, is called "Voidrec", and leaves nothing running when closed.
 (The real windows are opened for a few seconds on a desktop of the tests' own that is never on screen - see hidden_desktop.py;
 they never touch your own browser or its profile.)
 
@@ -19,7 +19,7 @@ from hidden_desktop import HiddenDesktop
 
 sys.path.insert(0, str(PROJ))
 import psutil                                         # noqa: E402
-from lolrec import winsys                             # noqa: E402
+from voidrec import winsys                             # noqa: E402
 
 res = []
 PARTS = sys.argv[1:] or ["app", "dialog"]
@@ -39,7 +39,7 @@ ok(Path(cmd[0]).name in ("msedge.exe", "chrome.exe"), f"the window is made by {P
 ok(f"--app={BASE}/" in cmd, "it opens the viewer as an app (no tabs, no address bar)")
 profile = [a for a in cmd if a.startswith("--user-data-dir=")]
 ok(profile and Path(profile[0].split("=", 1)[1]) == PROJ / "cache" / "window",
-   "with a profile of its own inside lolrec's cache folder (your own browser, its tabs and its sign-ins are not touched)")
+   "with a profile of its own inside Voidrec's cache folder (your own browser, its tabs and its sign-ins are not touched)")
 ok("--disable-background-mode" in cmd, "and it does not stay running in the background after you close it")
 
 # Edge's pop-up over selected text is switched off in that profile, keeping whatever else is in it
@@ -68,9 +68,9 @@ ok(_args() == (size, pos), "a place on a screen that is gone falls back to the d
 pf.unlink()
 winsys.prepare_window_profile()
 
-# the tray's "Open lolrec": under the tests it is only logged
+# the tray's "Open Voidrec": under the tests it is only logged
 winsys.open_viewer(BASE + "/")
-ok(f"open-viewer\t{BASE}/" in DESKTOP_LOG.read_text(encoding="utf-8"), "'Open lolrec' asks to open the viewer (only logged under the tests)")
+ok(f"open-viewer\t{BASE}/" in DESKTOP_LOG.read_text(encoding="utf-8"), "'Open Voidrec' asks to open the viewer (only logged under the tests)")
 
 PROFILE = PROJ / "cache" / "window"
 desk = HiddenDesktop()      # the real windows open there: never in front of you
@@ -104,7 +104,7 @@ def pids_named(names):
 
 
 def browser_pids():
-    """Every process of the browser that uses lolrec's window profile (Edge starts a second copy of itself, so we cannot
+    """Every process of the browser that uses Voidrec's window profile (Edge starts a second copy of itself, so we cannot
     just follow the process we started)."""
     out = set()
     for pid in pids_named({Path(cmd[0]).name.lower()}):
@@ -165,16 +165,16 @@ def app_part():
         except psutil.Error:
             pass
 
-    # "Quit lolrec": the window is closed with it (found by its profile, so no other browser window is ever touched)
+    # "Quit Voidrec": the window is closed with it (found by its profile, so no other browser window is ever touched)
     desk.start(cmd + ["--window-position=-3000,100"])
     w = wait(lambda: [x for x in tree_windows() if x[1] == winsys.PAGE_TITLE], 25, "the window")
     ok(w, "the window is open again")
     if w:
-        # the tray's "Open lolrec" / a click on a notification while the window is open: that window is used, never a second
+        # the tray's "Open Voidrec" / a click on a notification while the window is open: that window is used, never a second
         ok(winsys._focus_viewer_window() and len([x for x in tree_windows() if x[1] == winsys.PAGE_TITLE]) == 1,
-           "with the window open, opening lolrec uses that window (even where Windows does not let it come to the front)")
+           "with the window open, opening Voidrec uses that window (even where Windows does not let it come to the front)")
         n = winsys.close_app_windows()
-        ok(n >= 1, f"quitting finds lolrec's window ({n})")
+        ok(n >= 1, f"quitting finds Voidrec's window ({n})")
         gone = wait(lambda: not browser_pids(), 20, "exit")
         ok(gone, f"...and closes it (still running: {sorted(browser_pids())})")
     for pid in browser_pids():
@@ -215,7 +215,7 @@ if "dialog" in PARTS:
 
     def folder_window(button):
         """Open the folder window, press `button` (1 = Select folder, 2 = Cancel). Returns (window found, its answer)."""
-        title = f"lolrec test: choose a folder ({button})"
+        title = f"Voidrec test: choose a folder ({button})"
         answer = {}
         t = threading.Thread(target=lambda: answer.update(path=desk.run(winsys._folder_dialog, str(PROJ / "games"), title)),
                              daemon=True)

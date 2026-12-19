@@ -1,13 +1,13 @@
-"""Builds the portable lolrec: one file, dist/lolrec.exe, with its own Python, packages, ffmpeg and web viewer inside.
+"""Builds the portable Voidrec: one file, dist/voidrec.exe, with its own Python, packages, ffmpeg and web viewer inside.
 
-    py build.py                  build dist/lolrec.exe
+    py build.py                  build dist/voidrec.exe
     py build.py --ffmpeg PATH    use this ffmpeg.exe (default: build/ffmpeg/ffmpeg.exe, the slim one made by
                                  tools/ffmpeg-build, else the big one of the imageio-ffmpeg package)
 
-Needs only what lolrec needs (requirements.txt) plus PyInstaller (requirements-build.txt, installed here when missing).
+Needs only what Voidrec needs (requirements.txt) plus PyInstaller (requirements-build.txt, installed here when missing).
 The exe runs on any Windows 10/11 PC with nothing else installed and can be kept in any folder. Its settings, cache and log
-are in the lolrec folder in %LOCALAPPDATA% (the same as for a normal checkout), the games in the Videos folder unless you
-pick another one. Nothing else is installed or written, except what lolrec does by design: the start-up entry.
+are in the Voidrec folder in %LOCALAPPDATA% (the same as for a normal checkout), the games in the Videos folder unless you
+pick another one. Nothing else is installed or written, except what Voidrec does by design: the start-up entry.
 """
 from __future__ import annotations
 
@@ -23,9 +23,9 @@ HERE = Path(__file__).resolve().parent
 BUILD = HERE / "build"
 STAGE = BUILD / "stage"
 DIST = HERE / "dist"
-NAME = "lolrec"
+NAME = "voidrec"
 
-# Standard-library parts lolrec never uses (the less is inside, the smaller and the quicker to start).
+# Standard-library parts Voidrec never uses (the less is inside, the smaller and the quicker to start).
 EXCLUDE = ["tkinter", "unittest", "pydoc", "doctest", "test", "idlelib", "turtle", "lib2to3", "ensurepip", "venv",
            "setuptools", "pkg_resources", "distutils", "pip", "wheel", "sqlite3", "curses", "numpy", "playwright",
            "imageio_ffmpeg"]    # (its ffmpeg is added as ffmpeg.exe below, so the package itself is not needed)
@@ -35,7 +35,7 @@ def ensure_pyinstaller() -> None:
     try:
         import PyInstaller  # noqa: F401
     except ImportError:
-        print("Installing PyInstaller (the tool that packs lolrec into one file)...")
+        print("Installing PyInstaller (the tool that packs Voidrec into one file)...")
         subprocess.check_call([sys.executable, "-m", "pip", "install", "-r", str(HERE / "requirements-build.txt")])
 
 
@@ -57,7 +57,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     ensure_pyinstaller()
     sys.path.insert(0, str(HERE))
-    from lolrec.icon import write_ico
+    from voidrec.icon import write_ico
 
     ffmpeg = Path(args.ffmpeg) if args.ffmpeg else bundled_ffmpeg()
     if not ffmpeg.is_file():
@@ -66,12 +66,12 @@ def main(argv=None) -> int:
     shutil.rmtree(STAGE, ignore_errors=True)
     STAGE.mkdir(parents=True)
     shutil.copy2(ffmpeg, STAGE / "ffmpeg.exe")
-    write_ico(STAGE / "lolrec.ico")
-    # tells lolrec.exe which Temp folders are its own leftovers
+    write_ico(STAGE / "voidrec.ico")
+    # tells voidrec.exe which Temp folders are its own leftovers
     built = time.strftime("%Y-%m-%d %H:%M")
-    (STAGE / "lolrec.marker").write_text(f"lolrec built {built}")
-    # the version it shows in Settings and writes in its log (lolrec/version.py): its users have no git to ask
-    from lolrec.version import from_git
+    (STAGE / "voidrec.marker").write_text(f"Voidrec built {built}")
+    # the version it shows in Settings and writes in its log (voidrec/version.py): its users have no git to ask
+    from voidrec.version import from_git
     try:
         ver = from_git()
     except Exception as e:
@@ -81,15 +81,15 @@ def main(argv=None) -> int:
 
     sep = ";"
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile", "--noconsole",
-           "--name", NAME, "--icon", str(STAGE / "lolrec.ico"),
+           "--name", NAME, "--icon", str(STAGE / "voidrec.ico"),
            "--distpath", str(DIST), "--workpath", str(BUILD / "work"), "--specpath", str(BUILD),
            "--add-data", f"{HERE / 'web'}{sep}web",
            "--add-binary", f"{STAGE / 'ffmpeg.exe'}{sep}.",
-           "--add-data", f"{STAGE / 'lolrec.marker'}{sep}.",
+           "--add-data", f"{STAGE / 'voidrec.marker'}{sep}.",
            "--add-data", f"{STAGE / 'version.json'}{sep}.",
            *[a for m in EXCLUDE for a in ("--exclude-module", m)],
            str(HERE / "app.pyw")]
-    print("Building dist/lolrec.exe (a minute or two)...")
+    print("Building dist/voidrec.exe (a minute or two)...")
     if subprocess.call(cmd, cwd=str(HERE)) != 0:
         print("The build failed (see above).")
         return 1

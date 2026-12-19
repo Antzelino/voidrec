@@ -1,9 +1,9 @@
-"""The lolrec app: the recorder, the viewer's web server and the tray icon, together in one background process.
+"""The Voidrec app: the recorder, the viewer's web server and the tray icon, together in one background process.
 
-Started (and restarted when needed) by lolrec/launcher.py - you start lolrec with "Start lolrec.bat", lolrec.exe,
+Started (and restarted when needed) by voidrec/launcher.py - you start Voidrec with "Start Voidrec.bat", voidrec.exe,
 or automatically when you sign in to Windows. This process:
-- records games (lolrec/watcher.py) and serves the viewer (lolrec/server.py) at the same time;
-- shows the tray icon (lolrec/tray.py): what the recorder is doing, notifications, Open / Quit;
+- records games (voidrec/watcher.py) and serves the viewer (voidrec/server.py) at the same time;
+- shows the tray icon (voidrec/tray.py): what the recorder is doing, notifications, Open / Quit;
 - notices when its own code or requirements.txt changes (an update unzipped over it, or an edit) and restarts to use
   it - only while nothing is being recorded or exported, never in the middle of a game;
 - on Quit, finishes and saves a game that is being recorded, then exits.
@@ -33,7 +33,7 @@ CODE_SETTLE = 2.0     # wait until the files have stopped changing (an update or
 RUNNING = CACHE / "running"     # there while the app runs: found at the start = the last run did not end properly
 # Windows leaves two handles behind every time a capture of a program's sound is started, until the program that asked
 # ends, and a game's capture is started anew every 20 s (procaudio.RENEW_AFTER). So once that has piled up (after ~10 hours
-# of games), lolrec restarts itself while nothing is going on.
+# of games), Voidrec restarts itself while nothing is going on.
 HANDLE_LIMIT = 4000     # more than it had when it started
 HANDLE_CHECK = 60.0     # seconds between counting them
 
@@ -47,7 +47,7 @@ def _handles() -> int:
 
 def _code_files() -> dict:
     out = {}
-    for f in [*(ROOT / "lolrec").glob("*.py"), ROOT / "app.pyw", ROOT / "requirements.txt"]:
+    for f in [*(ROOT / "voidrec").glob("*.py"), ROOT / "app.pyw", ROOT / "requirements.txt"]:
         try:
             out[f.name] = f.stat().st_mtime_ns
         except OSError:
@@ -89,8 +89,8 @@ class App:
                 if not warned:
                     port = load_config()["viewer"]["port"]
                     log(f"The viewer cannot use port {port} ({e.strerror or e}); trying again every few seconds.")
-                    status.notify("lolrec: the viewer cannot start",
-                                  f"Another program uses port {port} (an old viewer window?). Close it; lolrec keeps trying.",
+                    status.notify("Voidrec: the viewer cannot start",
+                                  f"Another program uses port {port} (an old viewer window?). Close it; Voidrec keeps trying.",
                                   "warning")
                     warned = True
                 if self.stop.wait(5):
@@ -136,7 +136,7 @@ class App:
             if self.exit_code is not None:
                 return
             if changed and time.monotonic() - last >= CODE_SETTLE and self.idle():
-                log(f"lolrec's files changed ({', '.join(sorted(changed))}) - restarting to use them.")
+                log(f"Voidrec's files changed ({', '.join(sorted(changed))}) - restarting to use them.")
                 self.quit(EXIT_RELAUNCH if changed & LAUNCHER_FILES else EXIT_RESTART)
                 return
             if self.parent_gone and self.idle():
@@ -167,7 +167,7 @@ class App:
         threading.Thread(target=winsys.open_viewer, args=(url(),), daemon=True).start()
 
     def _notice_clicked(self) -> None:
-        """A click on the last notification: open lolrec on the game it was about."""
+        """A click on the last notification: open Voidrec on the game it was about."""
         if self._notice_game:
             status.request_show(self._notice_game)
         self.open_viewer()
@@ -192,13 +192,13 @@ class App:
 
     def _ask_quit(self) -> None:
         if status.snapshot()["state"] in ("loading", "recording", "saving"):
-            if winsys.message_box("lolrec is recording a game right now.\n\nQuit anyway? The game is saved up to this "
-                                  "moment.", "Quit lolrec", 0x4 | 0x30) != 6:
+            if winsys.message_box("Voidrec is recording a game right now.\n\nQuit anyway? The game is saved up to this "
+                                  "moment.", "Quit Voidrec", 0x4 | 0x30) != 6:
                 return
         elif move.busy():
-            if winsys.message_box("lolrec is moving your videos to the new folder right now.\n\nQuit anyway? Then "
+            if winsys.message_box("Voidrec is moving your videos to the new folder right now.\n\nQuit anyway? Then "
                                   "everything stays in the old folder; you can choose the new one again later.",
-                                  "Quit lolrec", 0x4 | 0x30) != 6:
+                                  "Quit Voidrec", 0x4 | 0x30) != 6:
                 return
         log("Quit (from the tray menu).")
         self.quit(EXIT_QUIT)
@@ -222,26 +222,26 @@ class App:
             try:
                 path = diag.save_report()
                 log(f"Saved a support report: {path}")
-                status.notify("lolrec: logs saved", f"Send this file to whoever is helping you: {path.name}")
+                status.notify("Voidrec: logs saved", f"Send this file to whoever is helping you: {path.name}")
                 clips.reveal(path)
             except Exception:
                 log("Could not save the support report:\n" + traceback.format_exc())
-                winsys.message_box(f"Could not make the file. You can send the log instead:\n{LOG_FILE}", "lolrec", 0x30)
+                winsys.message_box(f"Could not make the file. You can send the log instead:\n{LOG_FILE}", "Voidrec", 0x30)
         threading.Thread(target=work, daemon=True, name="report").start()
 
     # ---------------------------------------------------------------- tray
 
     def _menu(self):
         from .tray import SEPARATOR, MenuItem
-        return [MenuItem("Open lolrec", self.open_viewer, default=True),
+        return [MenuItem("Open Voidrec", self.open_viewer, default=True),
                 MenuItem(_describe(status.snapshot()), enabled=False),
                 SEPARATOR,
                 MenuItem("Start with Windows", self._toggle_autostart, checked=bool(load_config()["start_with_windows"])),
                 MenuItem("Open log", lambda: winsys.open_file(LOG_FILE)),
                 MenuItem("Save logs for support", self.save_report),
                 SEPARATOR,
-                MenuItem(f"v{version()}" if version() != "unknown" else "version unknown", enabled=False),     # which lolrec this is (for bug reports)
-                MenuItem("Quit lolrec", self._ask_quit)]
+                MenuItem(f"v{version()}" if version() != "unknown" else "version unknown", enabled=False),     # which Voidrec this is (for bug reports)
+                MenuItem("Quit Voidrec", self._ask_quit)]
 
     def _on_status(self, kind, data) -> None:
         if kind == "notify":
@@ -250,21 +250,21 @@ class App:
                 self.tray.notify(data["title"], data["text"], data["level"] == "warning")
         elif kind == "state" and self.tray:
             s = status.snapshot()
-            tip = "lolrec - " + _describe(s) + ("\nProblem - open lolrec for details" if s.get("warning") else "")
+            tip = "Voidrec - " + _describe(s) + ("\nProblem - open Voidrec for details" if s.get("warning") else "")
             self.tray.update(tooltip=tip, recording=s["state"] in ("loading", "recording"))
 
     def _use_tray(self) -> bool:
-        return sys.platform.startswith("win") and not os.environ.get("LOLREC_TEST_DESKTOP_LOG")
+        return sys.platform.startswith("win") and not os.environ.get("VOIDREC_TEST_DESKTOP_LOG")
 
     # ---------------------------------------------------------------- run
 
     def run(self) -> int:
         from .version import describe
-        log(f"lolrec started: version {describe()} (process {os.getpid()}, Python {sys.version.split()[0]}).")
+        log(f"Voidrec started: version {describe()} (process {os.getpid()}, Python {sys.version.split()[0]}).")
         cfg = load_config()
         try:
             if RUNNING.exists():
-                log(f"WARNING: the last run did not close properly (it started {RUNNING.read_text()}): lolrec was killed "
+                log(f"WARNING: the last run did not close properly (it started {RUNNING.read_text()}): Voidrec was killed "
                     "or crashed, or the PC lost power.")
             RUNNING.parent.mkdir(parents=True, exist_ok=True)
             RUNNING.write_text(time.strftime("%Y-%m-%d %H:%M:%S"))
@@ -277,17 +277,17 @@ class App:
         if self._use_tray():
             from . import tray
             tray.dpi_aware()
-            self.tray = tray.Tray("lolrec - starting", self._menu, self.open_viewer, self._end_session, self._notice_clicked)
+            self.tray = tray.Tray("Voidrec - starting", self._menu, self.open_viewer, self._end_session, self._notice_clicked)
         status.subscribe(self._on_status)
         threading.Thread(target=self._serve, daemon=True, name="viewer").start()
         self.recorder = threading.Thread(target=self._record, daemon=True, name="recorder")
         self.recorder.start()
-        # (in the packaged lolrec.exe there are no code files, so this only notices that the launcher has gone away)
+        # (in the packaged voidrec.exe there are no code files, so this only notices that the launcher has gone away)
         threading.Thread(target=self._watch_code, daemon=True, name="code-watch").start()
-        if os.environ.get("LOLREC_SUPERVISED"):
+        if os.environ.get("VOIDREC_SUPERVISED"):
             threading.Thread(target=self._watch_parent, daemon=True, name="parent-watch").start()
         if self.welcome:
-            status.notify("lolrec is running", "It records your League games by itself. Click this icon to see "
+            status.notify("Voidrec is running", "It records your League games by itself. Click this icon to see "
                           "them; right-click it for options.")
         if self.tray:
             try:
@@ -297,7 +297,7 @@ class App:
                 self.tray = None
         self.finished.wait()
         RUNNING.unlink(missing_ok=True)
-        log("lolrec closed." if self.exit_code == EXIT_QUIT else "lolrec is restarting.")
+        log("Voidrec closed." if self.exit_code == EXIT_QUIT else "Voidrec is restarting.")
         return self.exit_code or 0
 
 
@@ -308,14 +308,14 @@ def main(argv=None) -> None:
     logging.basicConfig(stream=sys.stdout, level=logging.WARNING, format="%(asctime)s %(name)s %(levelname)s: %(message)s")
     lock = FileLock(CHILD_LOCK)
     if not lock.acquire():
-        log("Waiting for the previous lolrec to finish...")
+        log("Waiting for the previous Voidrec to finish...")
         while not lock.acquire():
             time.sleep(1.0)
     code = 1
     try:
         code = App(open_viewer="--open" in argv, welcome="--welcome" in argv).run()
     except BaseException:
-        log("lolrec failed:\n" + traceback.format_exc())
+        log("Voidrec failed:\n" + traceback.format_exc())
     finally:
         sys.stdout.flush() if sys.stdout else None
         sys.stderr.flush() if sys.stderr else None

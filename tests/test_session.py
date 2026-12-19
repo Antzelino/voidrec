@@ -1,4 +1,4 @@
-"""End-to-end test of lolrec's Session against a mock Live Client API and the real recorder filming a generated picture
+"""End-to-end test of Voidrec's Session against a mock Live Client API and the real recorder filming a generated picture
 (no League needed)."""
 import http.server
 import json
@@ -73,17 +73,17 @@ class H(http.server.BaseHTTPRequestHandler):
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 29990), H)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 
-import lolrec.session as S
-from lolrec.capture import Capture
+import voidrec.session as S
+from voidrec.capture import Capture
 
-from lolrec.config import load_config
-from lolrec.liveclient import LiveClient
+from voidrec.config import load_config
+from voidrec.liveclient import LiveClient
 cfg = load_config()
 cfg.update(library_dir=str(PROJ / "games"), live_client_url="http://127.0.0.1:29990",
            post_game_max_seconds=60, poll_interval=0.5)
 lc = LiveClient(cfg["live_client_url"])
 stats = lc.game_stats()
-import lolrec.status as status
+import voidrec.status as status
 saving = []      # when the recorder began saving the game (it stops right after "Continue", or - if it missed that - after 20 s)
 status.subscribe(lambda kind, data: saving.append(time.time()) if kind == "state" and status.snapshot()["state"] == "saving" else None)
 cap = Capture(cfg, PROJ / "games" / ".recording" / "t1"); cap.start()

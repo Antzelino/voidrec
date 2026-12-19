@@ -6,7 +6,7 @@ FFMPEG = ffmpeg()
 import requests, time
 from playwright.sync_api import sync_playwright
 from web import settle, until, watch
-B=BASE; H={"X-LolRec":"1","Origin":B}
+B=BASE; H={"X-Voidrec":"1","Origin":B}
 res=[]
 def ok(c,m): res.append(c); print(("PASS " if c else "FAIL ")+m)
 g=requests.get(B+"/api/games").json()[0]["id"]

@@ -1,10 +1,10 @@
 """Moving the games and clips to another folder, when you choose a new one in Settings > Storage.
 
-Only lolrec's own videos are moved (the games and clips it has records of), never other files in the folder. The rules:
+Only Voidrec's own videos are moved (the games and clips it has records of), never other files in the folder. The rules:
 - Nothing may get lost. On the same drive a video is renamed into the new folder (instant). To another drive, every video
-  is first copied (as "<name>.mp4.lolrec-move", renamed when complete); only when all of them are there does lolrec switch
+  is first copied (as "<name>.mp4.voidrec-move", renamed when complete); only when all of them are there does Voidrec switch
   to the new folder and delete the originals. If something fails before that, the copies are removed again and nothing
-  has changed. If lolrec is closed in the middle, the next start undoes it (or, after the switch, finishes deleting the
+  has changed. If Voidrec is closed in the middle, the next start undoes it (or, after the switch, finishes deleting the
   originals) - see recover(). The plan is kept in <data>/cache/moving.json while it runs.
 - There must be room: the videos plus RESERVE (the next game) must fit on the new drive, checked before anything starts.
 - Never during a game: the move waits while a game is recorded or a clip is made, and looks again for videos afterwards
@@ -26,7 +26,7 @@ from .storage import CLIPS_DB, GAMES_DB, MOVING, _cache, game_record_path, iter_
 from .util import log, read_json, write_json_atomic
 
 RESERVE = 1_000_000_000          # room left over on the new drive afterwards (about one game)
-PART = ".lolrec-move"            # a copy that is not complete yet
+PART = ".voidrec-move"            # a copy that is not complete yet
 JOURNAL = DATA / "cache" / "moving.json"
 CHUNK = 4 * 1024 * 1024
 
@@ -386,7 +386,7 @@ def _delete_originals(items: list) -> int:
 
 
 def recover() -> None:
-    """At the start: a move that was cut short (lolrec closed, a power cut) is undone, or finished if it had switched."""
+    """At the start: a move that was cut short (Voidrec closed, a power cut) is undone, or finished if it had switched."""
     if not JOURNAL.is_file():
         return
     try:

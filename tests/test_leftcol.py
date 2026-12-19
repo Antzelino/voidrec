@@ -56,7 +56,7 @@ with sync_playwright() as p:
     pg.click("#tabs [data-tab=clips]"); settle(pg)
     ok(pg.evaluate("(() => { const l = document.getElementById('clist'); return l.scrollWidth <= l.clientWidth; })()"), "Clips list: no horizontal scrollbar at the minimum width")
     # persisted width is clamped to the minimum on reload
-    pg.evaluate("localStorage.setItem('lolrec.prefs', JSON.stringify({sideW: 100}))"); pg.reload(); pg.wait_for_selector("#glist .item.game"); settle(pg)
+    pg.evaluate("localStorage.setItem('voidrec.prefs', JSON.stringify({sideW: 100}))"); pg.reload(); pg.wait_for_selector("#glist .item.game"); settle(pg)
     ok(W(pg,"#side")>=d-1, f"a stored width below the minimum is raised to it: {W(pg,'#side'):.0f}")
     # --- chips order
     pg.click("#tabs [data-tab=games]")

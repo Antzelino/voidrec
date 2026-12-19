@@ -1,5 +1,5 @@
-"""Changing the games or clips folder moves lolrec's videos there (lolrec/move.py), and nothing gets lost:
-only lolrec's own videos move; on the same drive they are renamed, to another drive copied and then deleted; there must be
+"""Changing the games or clips folder moves Voidrec's videos there (voidrec/move.py), and nothing gets lost:
+only Voidrec's own videos move; on the same drive they are renamed, to another drive copied and then deleted; there must be
 room; a failure or a crash leaves every video in one of the two folders (and undoes a half-done move); it waits while a game
 is recorded, and also takes the game recorded meanwhile. "Another drive" and "free space" are stood in for here."""
 import json
@@ -12,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import PROJ, fresh_project
 
 fresh_project()
-from lolrec import config, move, status                 # noqa: E402
-from lolrec.storage import CLIPS_DB, GAMES_DB, MOVING, iter_games, save_game     # noqa: E402
+from voidrec import config, move, status                 # noqa: E402
+from voidrec.storage import CLIPS_DB, GAMES_DB, MOVING, iter_games, save_game     # noqa: E402
 
 res = []
 
@@ -76,7 +76,7 @@ ok(st["state"] == "done" and c["library_dir"] == str(B) and c["clips_dir"] == st
 ok(games_in(B) == ALL and games_in(A) == [], "all three games are in the new folder (the one without video too)")
 ok(sorted(f.name for f in B.iterdir() if f.is_file()) == ["2026-12-01_10-00-00_Ahri.mp4", "2026-12-02_10-00-00_Zed.mp4"]
    and (B / "clips" / "Ahri penta.mp4").is_file(), "the videos and the clip are there")
-ok(sorted(f.name for f in A.iterdir()) == ["holiday.mp4", "notes.txt"], f"only lolrec's own files moved; the empty clips folder is gone: {[f.name for f in A.iterdir()]}")
+ok(sorted(f.name for f in A.iterdir()) == ["holiday.mp4", "notes.txt"], f"only Voidrec's own files moved; the empty clips folder is gone: {[f.name for f in A.iterdir()]}")
 ok(not move.JOURNAL.exists(), "nothing is left of the plan")
 
 # ---------------------------------------------------------------- another drive: copied, then the originals deleted
@@ -157,9 +157,9 @@ ok(st["state"] == "done" and games_in(B) == sorted(ALL + ["2026-12-04_10-00-00_G
 ok(cfg()["clips_dir"] == str(E) and (E / "Ahri penta.mp4").is_file(), "a clips folder of your own stays where it is")
 
 # ---------------------------------------------------------------- the server refuses what would get in the way, while it moves
-from lolrec.server import app        # noqa: E402
+from voidrec.server import app        # noqa: E402
 web = app.test_client()
-H = {"X-LolRec": "1", "Host": "127.0.0.1"}
+H = {"X-Voidrec": "1", "Host": "127.0.0.1"}
 status.set_state("recording")
 move.start(cfg(), str(D), "")
 r1 = web.delete("/api/games/2026-12-04_10-00-00_Garen", headers=H)
@@ -190,7 +190,7 @@ for f in GAMES_DB.glob("*.bak"):
     f.rename(f.with_suffix(".json"))
 config.update_config({"library_dir": str(D)})
 
-# ---------------------------------------------------------------- lolrec closed in the middle: the next start tidies up
+# ---------------------------------------------------------------- Voidrec closed in the middle: the next start tidies up
 src = D / "2026-12-04_10-00-00_Garen.mp4"
 half = PROJ / "half" / src.name
 half.parent.mkdir()
@@ -210,7 +210,7 @@ move.recover()
 ok(not src.exists() and half.is_file(), "after the switch, the originals left over are deleted (their copies are complete)")
 
 # ---------------------------------------------------------------- a game whose folder was changed while it was recorded
-from lolrec import session                # noqa: E402
+from voidrec import session                # noqa: E402
 s = session.Session.__new__(session.Session)
 s.library, s.id, s.game = D, "2026-12-05_10-00-00_Ashe", {"folder": str(D)}
 config.update_config({"library_dir": str(B)})

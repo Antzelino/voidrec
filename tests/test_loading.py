@@ -45,13 +45,13 @@ def start_api_later():
     http.server.ThreadingHTTPServer(("127.0.0.1", 29991), H).serve_forever()
 
 
-import lolrec.proc as proc
-import lolrec.watcher as W
+import voidrec.proc as proc
+import voidrec.watcher as W
 # the "game process" exists until the player has clicked Continue on the end screen
 proc.game_running = lambda: not END.closed()
 proc.available = lambda: True
 
-import lolrec.capture as C
+import voidrec.capture as C
 REC = {}
 
 

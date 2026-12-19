@@ -12,19 +12,20 @@ import threading
 import webbrowser
 from pathlib import Path
 
+from . import oldname
 from .config import DATA, FROZEN, ROOT
 from .util import log, test_desktop
 
 WINDOWS = sys.platform.startswith("win")
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-RUN_VALUE = "lolrec"
+RUN_VALUE = "voidrec"
 ENTRY = ROOT / "app.pyw"
-PAGE_TITLE = "LoL Recorder"      # the viewer's <title>; used to find its browser window
+PAGE_TITLE = "Voidrec"      # the viewer's <title>; used to find its browser window
 _NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def gui_python() -> str:
-    """The windowless Python (pythonw.exe) next to the one running now: lolrec runs in the background with no console."""
+    """The windowless Python (pythonw.exe) next to the one running now: Voidrec runs in the background with no console."""
     exe = Path(sys.executable)
     if WINDOWS:
         w = exe.with_name("pythonw.exe")
@@ -45,7 +46,7 @@ def _quote(args) -> str:
 
 
 def launch_command(*args) -> list:
-    """The command that starts lolrec itself (with these arguments): lolrec.exe when packaged, else
+    """The command that starts Voidrec itself (with these arguments): voidrec.exe when packaged, else
     pythonw app.pyw. Used for the start-up entry and the launcher's child processes."""
     if FROZEN:
         return [sys.executable, *args]
@@ -71,6 +72,11 @@ def sync_autostart(enabled: bool) -> None:
                 current = winreg.QueryValueEx(k, RUN_VALUE)[0]
             except OSError:
                 current = None
+            try:
+                winreg.DeleteValue(k, oldname.OLD)     # the entry under the old name would start the old program
+                log("Removed the start-up entry of lolrec, Voidrec's old name.")
+            except OSError:
+                pass
             if enabled and current != autostart_command():
                 winreg.SetValueEx(k, RUN_VALUE, 0, winreg.REG_SZ, autostart_command())
             elif not enabled and current is not None:
@@ -81,7 +87,7 @@ def sync_autostart(enabled: bool) -> None:
 
 # ------------------------------------------------------------------ messages
 
-def message_box(text: str, title: str = "lolrec", flags: int = 0x40) -> int:
+def message_box(text: str, title: str = "Voidrec", flags: int = 0x40) -> int:
     """A Windows message box (0x40 = information icon, 0x30 = warning, 0x10 = error; + 0x4 = Yes/No buttons).
     Returns the button pressed (6 = Yes, 7 = No, 1 = OK)."""
     if test_desktop("messagebox", f"{title}: {text}"):
@@ -109,7 +115,7 @@ def recycle(path) -> None:
     """Move a file or folder to the Recycle Bin, as Explorer's Delete does. Raises OSError if it is still there after
     (e.g. it is open somewhere). A drive without a Recycle Bin: Windows asks before it deletes for good."""
     path = Path(path).resolve()
-    log_file = os.environ.get("LOLREC_TEST_DESKTOP_LOG")
+    log_file = os.environ.get("VOIDREC_TEST_DESKTOP_LOG")
     if test_desktop("recycle", path):      # tests: a folder of their own stands in for the Recycle Bin
         bin_dir = Path(log_file).with_suffix(".bin")
         bin_dir.mkdir(exist_ok=True)
@@ -143,7 +149,7 @@ def recycle(path) -> None:
 def pick_folder(start: str = "", title: str = "Choose a folder"):
     """Windows' own "select folder" window, opened at `start`. Returns the chosen folder, or None if it was closed.
     Blocks until then."""
-    log_file = os.environ.get("LOLREC_TEST_DESKTOP_LOG")
+    log_file = os.environ.get("VOIDREC_TEST_DESKTOP_LOG")
     if test_desktop("pick-folder", start):      # tests: the "chosen" folder is in a file next to the log
         answer = Path(log_file).with_suffix(".pick")
         return answer.read_text(encoding="utf-8").strip() or None if answer.is_file() else None
@@ -190,7 +196,7 @@ def _folder_dialog(start: str, title: str):
             here = here.parent if here.parent != here else None
         if here and shell32.SHCreateItemFromParsingName(str(here), None, byref(item_id), byref(first)) >= 0:
             _call(dialog, 12, (c_void_p, first))
-        # belongs to lolrec's window (or the browser tab showing it), so it opens on top of it
+        # belongs to Voidrec's window (or the browser tab showing it), so it opens on top of it
         owner = user32.GetForegroundWindow()
         text = ctypes.create_unicode_buffer(256)
         user32.GetWindowTextW(owner, text, 256)
@@ -212,7 +218,7 @@ def _folder_dialog(start: str, title: str):
         ole32.CoUninitialize()
 
 
-# ------------------------------------------------------------------ the viewer: lolrec's own window
+# ------------------------------------------------------------------ the viewer: Voidrec's own window
 
 WINDOW_PROFILE = DATA / "cache" / "window"   # the app window's own settings (size, position); separate from your browsing
 
@@ -239,7 +245,7 @@ def _find_app_browser() -> Path | None:
 
 
 def _focus_viewer_window() -> bool:
-    """If lolrec's window is already open, bring it to the front and return True. (A browser tab that shows the viewer
+    """If Voidrec's window is already open, bring it to the front and return True. (A browser tab that shows the viewer
     is left alone.)"""
     import ctypes
     from ctypes import wintypes
@@ -256,7 +262,7 @@ def _focus_viewer_window() -> bool:
         buf = ctypes.create_unicode_buffer(n + 1)
         user32.GetWindowTextW(hwnd, buf, n + 1)
         t = buf.value
-        # Only lolrec's own window (its title is exactly the page title; a browser tab would say "... - Google Chrome").
+        # Only Voidrec's own window (its title is exactly the page title; a browser tab would say "... - Google Chrome").
         if t == PAGE_TITLE:
             found.append(hwnd)
             return False
@@ -268,13 +274,13 @@ def _focus_viewer_window() -> bool:
     if user32.IsIconic(hwnd):
         user32.ShowWindow(hwnd, 9)   # SW_RESTORE
     if not _bring_to_front(hwnd):
-        log("lolrec's window is open but Windows did not let it come to the front (it flashes on the taskbar instead).")
+        log("Voidrec's window is open but Windows did not let it come to the front (it flashes on the taskbar instead).")
     return True       # it is open: never open a second one
 
 
 def _bring_to_front(hwnd) -> bool:
-    """SetForegroundWindow, which Windows refuses to a program in the background - such as lolrec after a click on its
-    notification (the click goes to Windows, not to lolrec). Joining the input of the window in front for a moment
+    """SetForegroundWindow, which Windows refuses to a program in the background - such as Voidrec after a click on its
+    notification (the click goes to Windows, not to Voidrec). Joining the input of the window in front for a moment
     makes it count as the user's own switch."""
     import ctypes
     from ctypes import wintypes
@@ -298,7 +304,7 @@ def _bring_to_front(hwnd) -> bool:
 
 
 def prepare_window_profile() -> None:
-    """Switch off Edge's pop-up over selected text, in the profile of lolrec's window only (a page cannot do that, and your
+    """Switch off Edge's pop-up over selected text, in the profile of Voidrec's window only (a page cannot do that, and your
     own Edge is not touched). Call before opening the window: a running Edge would overwrite the file."""
     path = WINDOW_PROFILE / "Default" / "Preferences"
     try:
@@ -311,7 +317,7 @@ def prepare_window_profile() -> None:
             return
         quick["show_mini_menu"] = False
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name("Preferences.lolrec")
+        tmp = path.with_name("Preferences.voidrec")
         tmp.write_text(json.dumps(prefs), encoding="utf-8")
         tmp.replace(path)
     except Exception as e:
@@ -391,7 +397,7 @@ def _default_window_rect():
 
 
 def app_window_command(url: str):
-    """The command that opens lolrec's window, or None if there is no Edge/Chrome."""
+    """The command that opens Voidrec's window, or None if there is no Edge/Chrome."""
     exe = _find_app_browser() if WINDOWS else None
     if exe is None:
         return None
@@ -405,7 +411,7 @@ def app_window_command(url: str):
 
 
 def close_viewer() -> None:
-    """Quitting lolrec: close its window too, or it stays on screen with nothing behind it."""
+    """Quitting Voidrec: close its window too, or it stays on screen with nothing behind it."""
     if test_desktop("close-viewer", ""):
         return
     if not WINDOWS:
@@ -413,11 +419,11 @@ def close_viewer() -> None:
     try:
         close_app_windows()
     except Exception as e:
-        log(f"Could not close lolrec's window ({e}).")
+        log(f"Could not close Voidrec's window ({e}).")
 
 
 def close_app_windows() -> int:
-    """Press the X of every window of the browser that uses lolrec's window profile - never your own Edge/Chrome or a
+    """Press the X of every window of the browser that uses Voidrec's window profile - never your own Edge/Chrome or a
     tab in it, which use other profiles. Returns how many there were."""
     import ctypes
     from ctypes import wintypes
@@ -450,7 +456,7 @@ def close_app_windows() -> int:
 
 
 def open_viewer(url: str) -> None:
-    """Show lolrec: bring its window to the front if it is open, else open it (a plain browser tab if this PC has no
+    """Show Voidrec: bring its window to the front if it is open, else open it (a plain browser tab if this PC has no
     Edge or Chrome)."""
     if test_desktop("open-viewer", url):
         return
@@ -463,7 +469,7 @@ def open_viewer(url: str) -> None:
     if cmd:
         prepare_window_profile()
         try:
-            subprocess.Popen(cmd, creationflags=0x00000008 | 0x00000200,   # detached: it lives on if lolrec restarts
+            subprocess.Popen(cmd, creationflags=0x00000008 | 0x00000200,   # detached: it lives on if Voidrec restarts
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return
         except OSError as e:

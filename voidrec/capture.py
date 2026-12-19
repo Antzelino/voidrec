@@ -4,14 +4,14 @@ Video: ffmpeg grabs the window with Windows' own screen-capture API (the same on
 encodes it on the graphics card (NVIDIA / AMD / Intel; the processor is the fallback), so the game barely notices.
 Our own ffmpeg build (tools/ffmpeg-build) takes only the pictures it needs from Windows; any other ffmpeg works too, but
 costs the game a few more frames. NVIDIA records at constant quality: quiet moments make small files.
-Sound: only the game's own sound - Windows' "process loopback" of League's process (lolrec/procaudio.py), so music,
+Sound: only the game's own sound - Windows' "process loopback" of League's process (voidrec/procaudio.py), so music,
 voice chat and other programs are not in the video - encoded to AAC by a second ffmpeg. Windows' capture is opened anew
-every 20 seconds (it breaks up after a while otherwise), and the tiny gap that leaves is smoothed over (lolrec/soundfix.py).
+every 20 seconds (it breaks up after a while otherwise), and the tiny gap that leaves is smoothed over (voidrec/soundfix.py).
 Both go to temporary files, which are joined into one video.mp4 (no re-encoding) while the game is on
-(lolrec/livejoin.py), so it is ready when the game is left; if that did not work, they are joined at the end (~5 s a GB).
+(voidrec/livejoin.py), so it is ready when the game is left; if that did not work, they are joined at the end (~5 s a GB).
 Video and sound are separate on purpose: whichever fails, the other is still saved.
 
-Everything ffmpeg runs in is tied to lolrec with a Windows "job": if lolrec dies, the recording stops with it.
+Everything ffmpeg runs in is tied to Voidrec with a Windows "job": if Voidrec dies, the recording stops with it.
 """
 from __future__ import annotations
 
@@ -34,8 +34,8 @@ from .util import log, scrub
 WINDOWS = sys.platform.startswith("win")
 GAME_EXE = "league of legends.exe"
 # Tests: a generated picture and silence instead of the League window and the speakers (set by tests/common.py)
-FAKE = os.environ.get("LOLREC_TEST_CAPTURE") == "fake"
-NO_WINDOW = os.environ.get("LOLREC_TEST_CAPTURE") == "none"      # ... or a game window that can never be found
+FAKE = os.environ.get("VOIDREC_TEST_CAPTURE") == "fake"
+NO_WINDOW = os.environ.get("VOIDREC_TEST_CAPTURE") == "none"      # ... or a game window that can never be found
 _NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _BELOW_NORMAL = 0x00004000   # an ffmpeg that does heavy processor work (libx264) must never take it away from the game
 _NORMAL = 0x00000020         # the others use little processor, but must be on time: below normal, a game that keeps
@@ -50,7 +50,7 @@ REORDER_FRAMES = {"h264_nvenc": 2, "libx264": 2}
 # room kept at the front of a finished video for its index (see Capture._mux)
 MOOV_PER_PACKET = 40
 MOOV_BASE = 1_000_000
-# Joining while the game is on (lolrec/livejoin.py) starts after this many seconds of picture: by then the moment of
+# Joining while the game is on (voidrec/livejoin.py) starts after this many seconds of picture: by then the moment of
 # video second 0 (rec_start) has settled. If it still moves by more than LIVE_SHIFT_TOLERANCE seconds (the sound would
 # be off by that much), the live result is not used.
 LIVE_JOIN_AFTER = 30.0
@@ -150,7 +150,7 @@ def window_pid(hwnd) -> int:
     return int(pid.value)
 
 
-# ------------------------------------------------------------------ a Windows job: ffmpeg dies with lolrec
+# ------------------------------------------------------------------ a Windows job: ffmpeg dies with Voidrec
 
 _job = None
 
@@ -190,11 +190,11 @@ def _bind_to_job(proc: subprocess.Popen) -> None:
         k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
         k32.AssignProcessToJobObject(_job, int(proc._handle))
     except Exception as e:   # only a safety net
-        log(f"(could not tie ffmpeg to lolrec: {e})")
+        log(f"(could not tie ffmpeg to Voidrec: {e})")
 
 
 def _spawn(cmd, heavy=False, **kw) -> subprocess.Popen:
-    """Start an ffmpeg (tied to lolrec); heavy = it does the encoding on the processor (lower priority than the game)."""
+    """Start an ffmpeg (tied to Voidrec); heavy = it does the encoding on the processor (lower priority than the game)."""
     p = subprocess.Popen(cmd, creationflags=_NOWIN | (_BELOW_NORMAL if heavy else _NORMAL), **kw)
     _bind_to_job(p)
     return p
@@ -646,7 +646,7 @@ class Capture:
         seconds = time.monotonic() - started if started is not None else 6 * 3600
         packets = seconds * (int(self.cfg.get("video_fps") or 30) + 100)
         for how in (["-moov_size", str(int(packets * MOOV_PER_PACKET) + MOOV_BASE)], ["-movflags", "+faststart"]):
-            # stdin: never lolrec's own. Under the launcher that is a pipe lolrec is reading from, and an ffmpeg that has
+            # stdin: never Voidrec's own. Under the launcher that is a pipe Voidrec is reading from, and an ffmpeg that has
             # it freezes for good. The time limit is far above what even a very long game needs.
             r = subprocess.run([*cmd, *how, str(self.final_file)], stdin=subprocess.DEVNULL, capture_output=True,
                                text=True, errors="replace", creationflags=_NOWIN, timeout=900)
@@ -701,7 +701,7 @@ class Capture:
                             pass
                     break
                 if "No such filter" in why:
-                    self.problem = "this ffmpeg is too old to record a window (restart lolrec to get a newer one)."
+                    self.problem = "this ffmpeg is too old to record a window (restart Voidrec to get a newer one)."
                     log(f"WARNING: no video - {why}")
                     return
                 log(f"Video encoder {enc} did not start ({why}); trying the next one...")
@@ -778,7 +778,7 @@ class Capture:
         p.wait()
         reader.join(2)
         log(f"Capture: ffmpeg (video) ended with exit code {p.returncode} after {time.monotonic() - started:.0f} s, "
-            f"{frames} frames{', stopped by lolrec' if self._stop.is_set() else ''}.")
+            f"{frames} frames{', stopped by Voidrec' if self._stop.is_set() else ''}.")
         why = " | ".join(list(err)[-3:]) if err else f"ffmpeg exited with code {p.returncode}"
         return got, re.sub(r"\s+", " ", why)[:300]
 

@@ -1,5 +1,5 @@
 """What the recorder is doing right now, for the tray icon and the viewer (both live in the same process as the
-recorder when lolrec runs as the app; a viewer started on its own has no recorder and reports state None)."""
+recorder when Voidrec runs as the app; a viewer started on its own has no recorder and reports state None)."""
 from __future__ import annotations
 
 import threading
@@ -60,7 +60,7 @@ def library_changed() -> None:
 
 
 def set_recorder(on: bool) -> None:
-    """This process runs the recorder (the lolrec app), so the viewer shows the recorder's state."""
+    """This process runs the recorder (the Voidrec app), so the viewer shows the recorder's state."""
     with _lock:
         _now["recorder"] = on
         _bump()

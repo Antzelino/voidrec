@@ -46,7 +46,7 @@ _PREFIX = re.compile(r"^(sru|srx|ha|ap|cherry)_", re.IGNORECASE)
 
 MINION_NAMES = {"siege": "Cannon minion", "super": "Super minion", "ranged": "Caster minion", "melee": "Melee minion"}
 
-# The game's own pictures (its square portraits), by lolrec's name for them -> their place in the game's files, as
+# The game's own pictures (its square portraits), by Voidrec's name for them -> their place in the game's files, as
 # Community Dragon (a fan-run copy of those files) serves them; icons.game_picture downloads and caches them.
 # Turrets and minions come in blue (your team's) and red (the enemy's): the game keeps both colours for each one and
 # shows them as seen by you. Monsters have one picture.

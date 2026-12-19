@@ -1,6 +1,6 @@
 """Shared paths for the test scripts. Everything the tests create lives in tests/.work (safe to delete).
 
-run_all.py runs several suites at the same time. Each one gets a "slot" (environment variable LOLREC_TEST_SLOT) with its
+run_all.py runs several suites at the same time. Each one gets a "slot" (environment variable VOIDREC_TEST_SLOT) with its
 own copy of the app (tests/.work/proj<slot>) and its own viewer port, so they cannot disturb each other. Slot 0 (no
 variable set) is tests/.work/proj on port 8799, for running one test script by hand."""
 import json
@@ -11,9 +11,9 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent      # the lolrec folder
+ROOT = Path(__file__).resolve().parent.parent      # the Voidrec folder
 WORK = Path(__file__).resolve().parent / ".work"
-SLOT = int(os.environ.get("LOLREC_TEST_SLOT") or 0)
+SLOT = int(os.environ.get("VOIDREC_TEST_SLOT") or 0)
 
 
 def proj_dir(slot: int) -> Path:
@@ -35,10 +35,10 @@ for d in (WORK, SHOTS):
 # running programs (League may be open while the tests run), and Explorer / clipboard / browser / notifications /
 # the Windows start-up list are only written to the desktop log; the recorder never films this PC's screen (see below). Set here so it also holds when a test
 # script is run by hand; child processes inherit it.
-os.environ["LOLREC_DATA"] = str(PROJ)               # config.json, cache/ and logs/ of everything started here live in the test copy, never in the real %LOCALAPPDATA%
-os.environ.setdefault("LOLREC_TEST_NO_PROC", "1")
-os.environ.setdefault("LOLREC_TEST_CAPTURE", "fake")    # the recorder films a generated picture, not a League window
-os.environ.setdefault("LOLREC_TEST_DESKTOP_LOG", str(DESKTOP_LOG))
+os.environ["VOIDREC_DATA"] = str(PROJ)               # config.json, cache/ and logs/ of everything started here live in the test copy, never in the real %LOCALAPPDATA%
+os.environ.setdefault("VOIDREC_TEST_NO_PROC", "1")
+os.environ.setdefault("VOIDREC_TEST_CAPTURE", "fake")    # the recorder films a generated picture, not a League window
+os.environ.setdefault("VOIDREC_TEST_DESKTOP_LOG", str(DESKTOP_LOG))
 # A folder that can never be created, on any OS: its "parent" is a regular file. (Do not use /proc/...: on Windows that
 # just means C:\proc\..., which is writable and would litter the user's drive.)
 _nf = WORK / "not-a-folder"
@@ -55,7 +55,7 @@ class Ending:
     """How a fake game ends, for the suites that play one in real time against the recorder: the game's API goes away (and the
     game process with it) `click` seconds after the recorder was SHOWN GameEnd - the player clicking "Continue" - and not a fixed
     time into the game. (A fixed time is a bet on how fast the PC is: if the recorder has not looked in time, it never sees the
-    end, and the suite fails because the PC was busy, not because of anything in lolrec.)
+    end, and the suite fails because the PC was busy, not because of anything in Voidrec.)
     The fake API calls shown(events) with the events it is about to send, and closed() before it answers anything."""
 
     def __init__(self, click: float = 0.8):
@@ -75,8 +75,8 @@ class Ending:
 
 def ffmpeg() -> str:
     """The ffmpeg the app itself uses (bundled via imageio-ffmpeg), else whatever is on PATH."""
-    if os.environ.get("LOLREC_FFMPEG"):
-        return os.environ["LOLREC_FFMPEG"]
+    if os.environ.get("VOIDREC_FFMPEG"):
+        return os.environ["VOIDREC_FFMPEG"]
     try:
         import imageio_ffmpeg
         return imageio_ffmpeg.get_ffmpeg_exe()
@@ -130,6 +130,6 @@ def project_from_library(slot: int, library: Path) -> Path:
         shutil.rmtree(proj)
     shutil.copytree(ROOT, proj, ignore=_IGNORE)
     shutil.copytree(library, proj / "games")
-    shutil.copytree(library.parent / "library", proj / "library")     # the games' data (see lolrec/storage.py)
+    shutil.copytree(library.parent / "library", proj / "library")     # the games' data (see voidrec/storage.py)
     (proj / "config.json").write_text(json.dumps(test_config(proj, viewer_port(slot))))
     return proj

@@ -1,7 +1,7 @@
-"""Starts lolrec. Double-click "Start lolrec.bat" - see lolrec/launcher.py."""
+"""Starts Voidrec. Double-click "Start Voidrec.bat" - see voidrec/launcher.py."""
 import sys
 
-from lolrec.launcher import main
+from voidrec.launcher import main
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

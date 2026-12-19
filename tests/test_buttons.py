@@ -119,7 +119,7 @@ ZOOMS = {"100": 1, "110": 1.1, "125": 1.25, "150": 1.5, "175": 1.75}
 parts = sys.argv[1:] or [*ZOOMS]
 
 with sync_playwright() as p:
-    launch = lambda **kw: p.chromium.launch(channel="msedge", **kw)   # what lolrec's own window is made of
+    launch = lambda **kw: p.chromium.launch(channel="msedge", **kw)   # what Voidrec's own window is made of
 
     # ---- looks and behaviour
     if "100" in parts:

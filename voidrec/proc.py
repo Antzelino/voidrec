@@ -14,7 +14,7 @@ except ImportError:  # optional: the recorder then falls back to watching the ga
 GAME_EXES = {"league of legends.exe", "league of legends"}
 CLIENT_EXES = {"leagueclient.exe", "leagueclientux.exe", "leagueclient", "leagueclientux"}
 # Tests never look at this PC's real processes (the owner might be playing League while they run).
-_OFF = bool(os.environ.get("LOLREC_TEST_NO_PROC"))
+_OFF = bool(os.environ.get("VOIDREC_TEST_NO_PROC"))
 
 
 def available() -> bool:
@@ -40,7 +40,7 @@ def game_running() -> bool:
 
 def _command_line(pid: int) -> str:
     """A program's command line, asked of Windows with the least access there is (PROCESS_QUERY_LIMITED_INFORMATION).
-    Not psutil's cmdline(): that first tries to read the program's memory, which lolrec must never do to the game (an
+    Not psutil's cmdline(): that first tries to read the program's memory, which Voidrec must never do to the game (an
     anti-cheat may well object). Raises OSError if Windows says no."""
     import ctypes
     from ctypes import wintypes

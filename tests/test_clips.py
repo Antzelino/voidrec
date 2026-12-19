@@ -11,7 +11,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from web import settle, until, watch
 sys.path.insert(0, str(PROJ))
-from lolrec import filedrag
+from voidrec import filedrag
 
 errors, results = [], []
 def ok(c, m):
@@ -92,14 +92,14 @@ with sync_playwright() as p:
     ok(abs(s[1] - 0.3) < 0.01 and s[2] is True, f"the clip uses your volume and mute: volume {s[1]}, muted {s[2]}")
     pg.evaluate("(() => { const v = document.getElementById('dcVideo'); v.muted = false; v.volume = 0.6; })()")
     pg.wait_for_function("Math.abs(document.getElementById('video').volume - 0.6) < 0.01 && !document.getElementById('video').muted")
-    ok(json.loads(pg.evaluate("localStorage.getItem('lolrec.prefs')"))["volume"] == 0.6, "a volume set on the clip holds for the game video, and is remembered")
+    ok(json.loads(pg.evaluate("localStorage.getItem('voidrec.prefs')"))["volume"] == 0.6, "a volume set on the clip holds for the game video, and is remembered")
     ok(V("0") is None or pg.evaluate("document.getElementById('dcVideo').readyState") >= 1, "clip plays in the dialog")
 
     # ---------- renaming a clip in the dialog
     cdir = PROJ / "games/clips"
     ok(sorted(p.suffix for p in cdir.iterdir()) == [".mp4", ".mp4"], f"the clips folder holds only the videos: {sorted(p.name for p in cdir.iterdir())}")
     ok(len(list((PROJ / "library/clips").glob("*.json"))) == 2 and len(list((PROJ / "library/clips").glob("*.jpg"))) == 2,
-       "their data and thumbnails are in lolrec's data folder")
+       "their data and thumbnails are in Voidrec's data folder")
     title = lambda: pg.inner_text("#dcTitle")
     old = title(); other = "Penta test" if old == "Small test" else "Small test"
     renamed = lambda n: pg.wait_for_function(f"document.getElementById('dcForm').hidden && document.getElementById('dcTitle').textContent === {json.dumps(n)}", timeout=15000)
@@ -118,7 +118,7 @@ with sync_playwright() as p:
     # a file renamed in Explorer is still recognised, and its new name shown
     (cdir / f"{other}.mp4").rename(cdir / "renamed outside.mp4")
     names = [c["name"] for c in requests.get(BASE + "/api/clips").json()]
-    ok(sorted(names) == sorted([old, "renamed outside"]), f"a clip renamed outside lolrec keeps its data: {names}")
+    ok(sorted(names) == sorted([old, "renamed outside"]), f"a clip renamed outside Voidrec keeps its data: {names}")
     # clips from an earlier version (.json and .jpg next to the video) are moved over
     shutil.copy(cdir / f"{old}.mp4", cdir / "old style.mp4")
     (cdir / "old style.json").write_text(json.dumps({"id": "old style", "name": "old style", "videoStart": 1, "videoEnd": 2, "duration": 1,
@@ -127,7 +127,7 @@ with sync_playwright() as p:
     names = [c["name"] for c in requests.get(BASE + "/api/clips").json()]
     ok("old style" in names and not (cdir / "old style.json").exists() and not (cdir / "old style.jpg").exists()
        and (PROJ / "library/clips/old style.jpg").exists() and (cdir / "old style.mp4").exists(), "an older clip's data moves to the data folder")
-    requests.delete(BASE + "/api/clips/old style", headers={"X-LolRec": "1", "Origin": BASE})
+    requests.delete(BASE + "/api/clips/old style", headers={"X-Voidrec": "1", "Origin": BASE})
     binned = DESKTOP_LOG.with_suffix(".bin") / "old style.mp4"
     names = [c["name"] for c in requests.get(BASE + "/api/clips").json()]
     ok(not (cdir / "old style.mp4").exists() and binned.exists() and "old style" not in names, "deleting a clip moves its video to the Recycle Bin")
@@ -136,7 +136,7 @@ with sync_playwright() as p:
     (cdir / "old style.mp4").unlink(); binned.rename(cdir / "old style.mp4")       # "Restore"
     back = [c for c in requests.get(BASE + "/api/clips").json() if c["name"] == "old style"]
     ok(bool(back) and back[0]["champion"] == "Zed" and back[0]["hasThumb"], "a restored clip comes back with its data and picture")
-    requests.delete(BASE + "/api/clips/old style", headers={"X-LolRec": "1", "Origin": BASE})
+    requests.delete(BASE + "/api/clips/old style", headers={"X-Voidrec": "1", "Origin": BASE})
     # ---------- copying says so on the button that was pressed, for a moment
     pg.evaluate("document.getElementById('toast').hidePopover()")
     quiet = lambda: not pg.evaluate("document.getElementById('toast').matches(':popover-open')")
@@ -175,7 +175,7 @@ with sync_playwright() as p:
     ok(pg.get_attribute("#dcVideo", "disablepictureinpicture") is not None, "no Picture-in-picture / Enhance buttons over a playing clip")
     pg.click("#dcDelete"); pg.click("#askOk"); until(pg, "document.querySelectorAll('#clist .clipitem').length === 1"); settle(pg)
     ok(len(pg.query_selector_all("#clist .clipitem")) == 1, "deleting a clip removes it")
-    # ---------- dragging a clip: the page stops its own drag and lolrec drags the file itself (tests only note it)
+    # ---------- dragging a clip: the page stops its own drag and Voidrec drags the file itself (tests only note it)
     with pg.expect_response(lambda r: r.url.endswith("/drag")) as answer:
         stopped = pg.evaluate("""(() => { const it = document.querySelector('#clist .clipitem');
             return !it.dispatchEvent(new DragEvent('dragstart', {bubbles: true, cancelable: true, dataTransfer: new DataTransfer()})); })()""")

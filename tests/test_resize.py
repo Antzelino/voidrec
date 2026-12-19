@@ -29,7 +29,7 @@ with sync_playwright() as p:
     ok(abs(W("#side")-w)<2, f"width is remembered after reload: {w} -> {W('#side')}")
     pg.dblclick("#sideSplit"); settle(pg); ok(W("#side")==base, "double-click resets to the default width")
     # events column beside the video: one width, dragged and remembered; the video takes what is left of the width
-    ew=lambda: W("#evcol"); vw=lambda: W("#vidcol"); evW=lambda: pg.evaluate("JSON.parse(localStorage.getItem('lolrec.prefs')||'{}').evW")
+    ew=lambda: W("#evcol"); vw=lambda: W("#vidcol"); evW=lambda: pg.evaluate("JSON.parse(localStorage.getItem('voidrec.prefs')||'{}').evW")
     start=pg.evaluate("evStart"); lo=pg.evaluate("evLo"); e0=ew(); v0=vw()
     ok(abs(e0-start)<1 and evW() is None, f"before any drag the events column has its measured starting width ({start}px), nothing stored")
     ok(pg.evaluate("(() => { const r=s=>document.querySelector(s).getBoundingClientRect(); return r('#evcol').left>=r('#stage').right && Math.abs(r('#evcol').top-r('#stage').top)<1 && Math.abs(r('#evcol').bottom-r('#transport').bottom)<1 && r('#filters').top>=r('#evcol').bottom; })()"),

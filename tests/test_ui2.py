@@ -104,7 +104,7 @@ with sync_playwright() as p:
     pg.fill("#vol", "0.3"); pg.dispatch_event("#vol", "input"); settle(pg)
     ok(abs(V("v.volume") - 0.3) < 0.01, "our volume slider sets the viewer volume")
     pg.click("#btnMute"); ok(V("v.muted") and pg.get_attribute("#btnMute", "aria-label") == "Unmute", "Mute works"); pg.click("#btnMute")
-    ok(json.loads(pg.evaluate("localStorage.getItem('lolrec.prefs')"))["volume"] == 0.3, "volume is remembered in this browser")
+    ok(json.loads(pg.evaluate("localStorage.getItem('voidrec.prefs')"))["volume"] == 0.3, "volume is remembered in this browser")
     pg.keyboard.press("m"); ok(V("v.muted"), "M toggles mute"); pg.keyboard.press("m")
     pg.fill("#vol", "1"); pg.dispatch_event("#vol", "input")
 
@@ -331,8 +331,8 @@ with sync_playwright() as p:
     ok(pg.evaluate("[...document.querySelectorAll('input:not([type=radio],[type=checkbox],[type=range],[type=search])')].every(i => i.autocomplete === 'off' && !i.spellcheck)"),
        "text boxes have no suggestions or spell-check underlines")
 
-    # ---------- a game that just finished is opened even if the list cannot be had at that moment (lolrec may be restarting)
-    # From here on the test makes every look at lolrec's status itself (loadStatus), so the page's own look every 3 s is
+    # ---------- a game that just finished is opened even if the list cannot be had at that moment (Voidrec may be restarting)
+    # From here on the test makes every look at Voidrec's status itself (loadStatus), so the page's own look every 3 s is
     # held off, as in a window that is not on the screen: one of its own in between is a look more than the test counts on
     # (on a busy PC two came while the game could not be had, and after a third failed try the page gives it up, as it should).
     pg.evaluate("Object.defineProperty(document, 'hidden', {configurable: true, get: () => true})")
@@ -360,15 +360,15 @@ with sync_playwright() as p:
     now["game_fails"] = False
     pg.evaluate("loadStatus()")
     ok(until(pg, "S.cur !== null"), "... and also when the list came but the game itself did not")
-    # lolrec restarting just after the game: its first answers have no state yet (the recorder is still starting up)
+    # Voidrec restarting just after the game: its first answers have no state yet (the recorder is still starting up)
     pg.evaluate("clearGame(); S.games = []")
     now.update(state="recording", game_fails=False)
     pg.evaluate("loadStatus()")          # a game is being recorded
     now["state"] = None
-    pg.evaluate("loadStatus()")          # lolrec has restarted: the recorder has not reported anything yet
+    pg.evaluate("loadStatus()")          # Voidrec has restarted: the recorder has not reported anything yet
     now["state"] = "waiting"
     pg.evaluate("loadStatus()")          # ... and now it says it waits for a game: the one before was over
-    ok(until(pg, "S.cur !== null"), "a finished game is opened even if lolrec restarted and had not reported a state for a moment")
+    ok(until(pg, "S.cur !== null"), "a finished game is opened even if Voidrec restarted and had not reported a state for a moment")
 
     # ---------- "Game saved - click to watch it": the open window switches to that game when the notification is clicked
     ids = pg.evaluate("S.games.map(g => g.id)")
