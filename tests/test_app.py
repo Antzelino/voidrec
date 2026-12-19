@@ -1,5 +1,5 @@
-"""The lolrec app's life cycle: starting, one copy only, restarting itself when its code or requirements.txt change,
-(A launcher that replaces itself, crashes, closing when the launcher is gone, Start lolrec.bat: test_app3.py.
+"""The Voidrec app's life cycle: starting, one copy only, restarting itself when its code or requirements.txt change,
+(A launcher that replaces itself, crashes, closing when the launcher is gone, Start Voidrec.bat: test_app3.py.
 Recording inside the app, and that it never restarts during a game: test_app2.py.)"""
 import subprocess
 import sys
@@ -20,7 +20,7 @@ try:
     time.sleep(0.3)
     spared = bystander.poll() is None
     bystander.kill()
-    ok(spared, "the tests' clean-up only ever kills the lolrec of this test copy")
+    ok(spared, "the tests' clean-up only ever kills the Voidrec of this test copy")
 
     # ---- start (like the first double-click: open the viewer, say hello)
     t = time.time()
@@ -30,16 +30,16 @@ try:
     wait(lambda: f"open-viewer\t{BASE}" in desktop(), 15, "the viewer to be opened")    # (just after the app answers)
     d = desktop()
     ok(f"open-viewer\t{BASE}" in d, "the viewer is opened in the browser once the app is up")
-    ok("notify\tlolrec is running" in d, "first start: a notification says lolrec is running")
+    ok("notify\tVoidrec is running" in d, "first start: a notification says Voidrec is running")
     ok("autostart\toff" in d, "the Windows start-up list is synced with the setting (off in the test config)")
     ok((PROJ / "cache" / "packages.ok").is_file() and not PIP_LOG.exists(),
        "packages already installed: checked once, pip is not run")
-    ok(LOG.is_file() and "lolrec started" in log_text() and f"Viewer running at http://127.0.0.1:{PORT}" in log_text(),
-       "everything is written to logs/lolrec.log")
+    ok(LOG.is_file() and "Voidrec started" in log_text() and f"Viewer running at http://127.0.0.1:{PORT}" in log_text(),
+       "everything is written to logs/voidrec.log")
     import re
-    ok(re.search(r"lolrec started: version 0\.\d+\+? \(from source, commit \w+", log_text()) is not None, "the log says which version it is")
+    ok(re.search(r"Voidrec started: version 0\.\d+\+? \(from source, commit \w+", log_text()) is not None, "the log says which version it is")
     s = status()
-    ok(s["app"] == "lolrec" and s["recorder"] is True and s["warning"] is None, f"status: {s}")
+    ok(s["app"] == "voidrec" and s["recorder"] is True and s["warning"] is None, f"status: {s}")
 
     # ---- starting it again only opens the viewer
     t = time.time()
@@ -53,20 +53,20 @@ try:
 
     # ---- an edit/update of the code: it restarts itself to use it
     t = time.time()
-    touch("lolrec/names.py")
+    touch("voidrec/names.py")
     pid2 = app_up(not_pid=pid1)
     print(f"restarted after {time.time() - t:.1f} s")
     ok("files changed (names.py) - restarting" in log_text(), "code change -> the app restarted itself")
     ok(not alive(pid1) and len(launcher_pids()) == 1, "the old app process is gone; the same launcher goes on")
-    ok(desktop().count("open-viewer") == 2 and desktop().count("lolrec is running") == 1,
+    ok(desktop().count("open-viewer") == 2 and desktop().count("Voidrec is running") == 1,
        "a restart does not open the viewer or notify again")
 
     # ---- requirements.txt changed: the packages are installed before the app starts again
-    touch("requirements.txt", "lolrec-test-missing-package>=1.0\n")
+    touch("requirements.txt", "voidrec-test-missing-package>=1.0\n")
     pid3 = app_up(not_pid=pid2)
     pip = PIP_LOG.read_text() if PIP_LOG.exists() else ""
     ok("install" in pip and "-r" in pip and "requirements.txt" in pip, f"pip was run for requirements.txt: {pip.strip()!r}")
-    ok("lolrec-test-missing-package" in log_text(), "the log says which package was missing")
+    ok("voidrec-test-missing-package" in log_text(), "the log says which package was missing")
 
     print("APP LIFE-CYCLE TESTS OK")
 finally:

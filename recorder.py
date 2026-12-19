@@ -1,4 +1,4 @@
-"""Run just the recorder (lolrec normally does this itself, see "Start lolrec.bat"). It waits for a League game,
+"""Run just the recorder (Voidrec normally does this itself, see "Start Voidrec.bat"). It waits for a League game,
 films it and logs the events.
 
     py recorder.py              normal use
@@ -7,7 +7,7 @@ films it and logs the events.
 """
 import argparse
 
-from lolrec.watcher import Watcher
+from voidrec.watcher import Watcher
 
 
 def main():

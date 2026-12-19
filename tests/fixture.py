@@ -79,7 +79,7 @@ class Clock:
 def build() -> None:
     fresh_project()
     (PROJ / "config.json").write_text(json.dumps(test_config(PROJ, PORT)))
-    # the same kind of picture and sound the recorder makes under test (see lolrec/capture.py), encoded once - but squeezed
+    # the same kind of picture and sound the recorder makes under test (see voidrec/capture.py), encoded once - but squeezed
     # harder (-crf): every browser suite copies it three times
     picture = fake_recording("library", [
         "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=30", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
@@ -87,8 +87,8 @@ def build() -> None:
         "-vf", "setparams=colorspace=smpte170m:color_primaries=bt709:color_trc=iec61966-2-1:range=tv",
         "-c:a", "aac", "-b:a", "160k"])
 
-    from lolrec import session                    # (the copy in PROJ)
-    from lolrec.config import load_config
+    from voidrec import session                    # (the copy in PROJ)
+    from voidrec.config import load_config
     clock = session.time = Clock()
     start = clock.now                             # game second 0
 

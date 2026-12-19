@@ -1,7 +1,7 @@
 #!/bin/bash
-# Builds the slim ffmpeg.exe lolrec needs (run inside MSYS2 MINGW64, after setup.sh):
+# Builds the slim ffmpeg.exe Voidrec needs (run inside MSYS2 MINGW64, after setup.sh):
 #   MSYSTEM=MINGW64 C:\msys64\usr\bin\bash.exe -lc "bash /c/.../tools/ffmpeg-build/build.sh"
-# Output: build/ffmpeg/ffmpeg.exe. Only what lolrec/capture.py, clips.py and the viewer use is switched on.
+# Output: build/ffmpeg/ffmpeg.exe. Only what voidrec/capture.py, clips.py and the viewer use is switched on.
 set -e
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 VER=9.0.2

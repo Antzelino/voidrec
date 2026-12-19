@@ -1,19 +1,19 @@
-"""Starting lolrec, and keeping it running. Standard library only: this runs before the packages are installed.
+"""Starting Voidrec, and keeping it running. Standard library only: this runs before the packages are installed.
 
-How lolrec is started (all three run app.pyw, which calls main() below):
-    Start lolrec.bat        py app.pyw              a console: checks/installs the Python packages (you see the
-                                                     progress), starts lolrec in the background, then closes itself
-    (double-click app.pyw)  pythonw app.pyw         starts lolrec in the background and opens the viewer
+How Voidrec is started (all three run app.pyw, which calls main() below):
+    Start Voidrec.bat        py app.pyw              a console: checks/installs the Python packages (you see the
+                                                     progress), starts Voidrec in the background, then closes itself
+    (double-click app.pyw)  pythonw app.pyw         starts Voidrec in the background and opens the viewer
     signing in to Windows   pythonw app.pyw --autostart
-The packaged build (build.py) is the same thing in one file: lolrec.exe, lolrec.exe --autostart; there it carries its
+The packaged build (build.py) is the same thing in one file: voidrec.exe, voidrec.exe --autostart; there it carries its
 own Python and packages (nothing is installed) and does not restart itself when files change.
-If lolrec is already running, starting it again just opens the viewer (only one copy ever runs: a lock file).
+If Voidrec is already running, starting it again just opens the viewer (only one copy ever runs: a lock file).
 
-The background part is a small supervisor that runs the actual app (lolrec/app.py) as a child process and
+The background part is a small supervisor that runs the actual app (voidrec/app.py) as a child process and
 - installs/updates the Python packages before starting it whenever requirements.txt changed (no setup step, ever);
 - starts it again when it asks for a restart (its code changed; it only asks while nothing is being recorded);
 - starts it again if it crashes, waiting longer after each crash (or until its code changes, i.e. a fix arrives);
-- keeps one log for everything: logs/lolrec.log (the previous one is kept as lolrec.old.log).
+- keeps one log for everything: logs/voidrec.log (the previous one is kept as voidrec.old.log).
 """
 from __future__ import annotations
 
@@ -32,12 +32,12 @@ from .config import DATA, FROZEN, ROOT
 from .util import scrub
 
 CACHE = DATA / "cache"
-LOCK = CACHE / "lolrec.lock"              # held by the supervisor: "lolrec is running"
-CHILD_LOCK = CACHE / "lolrec-app.lock"    # held by the app process (a new one waits until an old one has exited)
+LOCK = CACHE / "voidrec.lock"              # held by the supervisor: "Voidrec is running"
+CHILD_LOCK = CACHE / "voidrec-app.lock"    # held by the app process (a new one waits until an old one has exited)
 STAMP = CACHE / "packages.ok"             # which requirements.txt the installed packages were last checked against
 WELCOMED = CACHE / "welcomed"
 LOG_DIR = DATA / "logs"
-LOG_FILE = LOG_DIR / "lolrec.log"
+LOG_FILE = LOG_DIR / "voidrec.log"
 LOG_MAX = 5_000_000
 ENTRY = ROOT / "app.pyw"
 REQUIREMENTS = ROOT / "requirements.txt"
@@ -102,13 +102,13 @@ def viewer_url() -> str:
 
 
 def viewer_up(timeout: float) -> bool:
-    """Wait until lolrec's viewer answers (its /api/status says it is lolrec, not some other program on the port)."""
+    """Wait until Voidrec's viewer answers (its /api/status says it is Voidrec, not some other program on the port)."""
     deadline = time.monotonic() + timeout
     url = viewer_url() + "/api/status"
     while True:
         try:
             with urllib.request.urlopen(url, timeout=2) as r:
-                if json.loads(r.read().decode()).get("app") == "lolrec":
+                if json.loads(r.read().decode()).get("app") == "voidrec":
                     return True
         except Exception:
             pass
@@ -168,7 +168,7 @@ def ensure_packages(out=None) -> bool:
     """Install what requirements.txt asks for, if anything is missing. Instant when nothing changed since the last
     check. out: None = show pip's progress in this console, else a file for pip's output."""
     if FROZEN:
-        return True      # lolrec.exe carries its packages
+        return True      # voidrec.exe carries its packages
     from .winsys import console_python
     stamp = _stamp()
     try:
@@ -178,9 +178,9 @@ def ensure_packages(out=None) -> bool:
         pass
     missing = missing_packages()
     if missing:
-        msg = "Installing the Python packages lolrec needs: " + ", ".join(missing)
+        msg = "Installing the Python packages Voidrec needs: " + ", ".join(missing)
         print((time.strftime("%Y-%m-%d %H:%M:%S ") if out else "") + msg, file=out or sys.stdout, flush=True)
-        test_pip = os.environ.get("LOLREC_TEST_PIP")   # tests: a stand-in that records the call
+        test_pip = os.environ.get("VOIDREC_TEST_PIP")   # tests: a stand-in that records the call
         cmd = ([sys.executable, test_pip] if test_pip else [console_python(), "-m", "pip"]) + \
               ["install", "--disable-pip-version-check", "-r", str(REQUIREMENTS)]
         try:
@@ -200,7 +200,7 @@ def ensure_packages(out=None) -> bool:
 
 def spawn_detached(args) -> subprocess.Popen:
     """Start a process that lives on after this one (and after its console window is closed)."""
-    # (a packaged lolrec.exe that starts itself would otherwise share this copy's unpacked files, which go away with it)
+    # (a packaged voidrec.exe that starts itself would otherwise share this copy's unpacked files, which go away with it)
     kw = dict(cwd=str(ROOT), close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
               stderr=subprocess.DEVNULL, env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
     if not sys.platform.startswith("win"):
@@ -213,7 +213,7 @@ def spawn_detached(args) -> subprocess.Popen:
 
 def _code_dates() -> dict:
     out = {}
-    for f in [*(ROOT / "lolrec").glob("*.py"), ENTRY, REQUIREMENTS]:
+    for f in [*(ROOT / "voidrec").glob("*.py"), ENTRY, REQUIREMENTS]:
         try:
             out[f.name] = f.stat().st_mtime_ns
         except OSError:
@@ -236,27 +236,27 @@ class Supervisor:
             self.log.close()
         try:
             if LOG_FILE.stat().st_size > LOG_MAX:
-                os.replace(LOG_FILE, LOG_DIR / "lolrec.old.log")
+                os.replace(LOG_FILE, LOG_DIR / "voidrec.old.log")
         except OSError:
             pass
         self.log = open(LOG_FILE, "a", encoding="utf-8", errors="replace")
 
     def _alert(self, text: str) -> None:
         from .winsys import message_box
-        threading.Thread(target=message_box, args=(text, "lolrec", 0x30), daemon=True).start()
+        threading.Thread(target=message_box, args=(text, "Voidrec", 0x30), daemon=True).start()
 
     def run(self) -> int:
         from .winsys import launch_command
         self._open_log()
-        self.say(f"=== lolrec launcher (process {os.getpid()}, {sys.executable}) ===")
+        self.say(f"=== Voidrec launcher (process {os.getpid()}, {sys.executable}) ===")
         crashes = 0
         while True:
             if not ensure_packages(self.log):
                 self.say("Installing the Python packages failed (see above). Starting anyway.")
-                self._alert("lolrec could not install the Python packages it needs (no internet?), so it may not work.\n\n"
+                self._alert("Voidrec could not install the Python packages it needs (no internet?), so it may not work.\n\n"
                             f"Details: {LOG_FILE}")
             self._open_log()   # (rotates it if it got big)
-            env = {**os.environ, "LOLREC_SUPERVISED": "1", "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8",
+            env = {**os.environ, "VOIDREC_SUPERVISED": "1", "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8",
                    "PYTHONUNBUFFERED": "1"}
             started = time.monotonic()
             child = subprocess.Popen(launch_command("--run-app", *self.flags), cwd=str(ROOT), env=env,
@@ -265,7 +265,7 @@ class Supervisor:
             self.flags = []          # open the viewer / say hello only the first time
             code = child.wait()
             if code == EXIT_QUIT:
-                self.say("lolrec quit.")
+                self.say("Voidrec quit.")
                 return 0
             if code == EXIT_RESTART:
                 crashes = 0
@@ -276,11 +276,11 @@ class Supervisor:
                 return 0
             crashes = crashes + 1 if time.monotonic() - started < 300 else 1
             wait = CRASH_WAITS[min(crashes, len(CRASH_WAITS)) - 1]
-            self.say(f"lolrec stopped unexpectedly (exit code {code} = 0x{code & 0xFFFFFFFF:08X}, after "
+            self.say(f"Voidrec stopped unexpectedly (exit code {code} = 0x{code & 0xFFFFFFFF:08X}, after "
                      f"{time.monotonic() - started:.0f} s); starting it again in {wait} s "
                      "(or as soon as its code changes).")
             if crashes == 3:
-                self._alert("lolrec keeps stopping because of an error, so games may not be recorded. It keeps trying.\n\n"
+                self._alert("Voidrec keeps stopping because of an error, so games may not be recorded. It keeps trying.\n\n"
                             f"Details: {LOG_FILE}")
             dates, until = _code_dates(), time.monotonic() + wait
             while time.monotonic() < until and _code_dates() == dates:
@@ -288,8 +288,8 @@ class Supervisor:
 
 
 def forget_old_unpacks() -> None:
-    """lolrec.exe unpacks itself into a _MEI... folder in Temp and removes it when it ends. If it was killed (power cut,
-    Windows shutting down, Task Manager), that folder stays (about 35 MB). Remove such leftovers of lolrec - never one
+    """voidrec.exe unpacks itself into a _MEI... folder in Temp and removes it when it ends. If it was killed (power cut,
+    Windows shutting down, Task Manager), that folder stays (about 35 MB). Remove such leftovers of Voidrec - never one
     that is in use: Windows will not rename a folder with a running program inside."""
     if not FROZEN:
         return
@@ -298,7 +298,7 @@ def forget_old_unpacks() -> None:
     from .config import BUNDLE
     for d in Path(tempfile.gettempdir()).glob("_MEI*"):
         try:
-            if d == BUNDLE or not (d / "lolrec.marker").is_file():
+            if d == BUNDLE or not any((d / m).is_file() for m in ("voidrec.marker", "lolrec.marker")):
                 continue
             gone = d.with_name(d.name + "_gone")
             os.rename(d, gone)
@@ -318,33 +318,33 @@ def supervise(open_viewer: bool, welcome: bool = False, handover: bool = False) 
     return Supervisor(open_viewer, welcome).run()
 
 
-# ------------------------------------------------------------------ Start lolrec.bat
+# ------------------------------------------------------------------ Start Voidrec.bat
 
 def console_start() -> int:
     from .winsys import launch_command
-    print("lolrec - records your League of Legends games\n")
+    print("Voidrec - records your League of Legends games\n")
     if is_running():
-        print("lolrec is already running - opening your games...")
+        print("Voidrec is already running - opening your games...")
         if not open_running_viewer():
-            print(f"\nlolrec is running, but its viewer does not answer. See {LOG_FILE}")
+            print(f"\nVoidrec is running, but its viewer does not answer. See {LOG_FILE}")
             return 1
         return 0
-    print("Checking the Python packages lolrec needs...")
+    print("Checking the Python packages Voidrec needs...")
     if not ensure_packages(None):
         print("\nInstalling the packages failed (see the messages above). Check your internet connection and try again.")
         return 1
     welcome = not WELCOMED.exists()
     p = spawn_detached(launch_command("--supervise", "--open", *(["--welcome"] if welcome else [])))
-    print("Starting lolrec in the background...")
+    print("Starting Voidrec in the background...")
     deadline = time.monotonic() + 60
     while not viewer_up(1):
         if p.poll() is not None and not is_running() or time.monotonic() > deadline:
-            print(f"\nlolrec did not start. See {LOG_FILE}")
+            print(f"\nVoidrec did not start. See {LOG_FILE}")
             return 1
     if welcome:
         CACHE.mkdir(parents=True, exist_ok=True)
         WELCOMED.write_text("")
-    print("\nlolrec is running. It records every League game by itself and starts with Windows.")
+    print("\nVoidrec is running. It records every League game by itself and starts with Windows.")
     print("Its icon is in the taskbar corner (bottom right): click it to see your games, right-click for options.")
     time.sleep(2)
     return 0
@@ -355,13 +355,22 @@ def main(argv) -> int:
         if "--run-app" in argv:                     # the supervisor's child: the app itself
             from .app import main as run_app
             return run_app(argv)
+        from . import oldname
+        problem = oldname.adopt_data()
+        if problem:
+            if sys.stdout is not None:
+                print(problem)
+            else:
+                from .winsys import message_box
+                message_box(problem, "Voidrec", 0x30)
+            return 1
         if "--supervise" in argv:
             return supervise(open_viewer="--open" in argv, welcome="--welcome" in argv, handover="--handover" in argv)
         if "--autostart" in argv:
             return supervise(open_viewer=False)
         if sys.stdout is not None and sys.stdout.isatty():
             return console_start()
-        # A double-click on lolrec.exe or app.pyw (no console). The first time: say hello.
+        # A double-click on voidrec.exe or app.pyw (no console). The first time: say hello.
         welcome = not WELCOMED.exists()
         if welcome:
             CACHE.mkdir(parents=True, exist_ok=True)
@@ -378,9 +387,9 @@ def main(argv) -> int:
             try:
                 LOG_DIR.mkdir(parents=True, exist_ok=True)
                 with open(LOG_FILE, "a", encoding="utf-8") as f:
-                    f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + "lolrec could not start:\n" + scrub(text))
+                    f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + "Voidrec could not start:\n" + scrub(text))
                 from .winsys import message_box
-                message_box(f"lolrec could not start:\n\n{text[-800:]}", "lolrec", 0x10)
+                message_box(f"Voidrec could not start:\n\n{text[-800:]}", "Voidrec", 0x10)
             except Exception:
                 pass
         return 1

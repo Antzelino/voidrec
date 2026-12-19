@@ -4,8 +4,8 @@ The game's API says who won in its last message, "GameEnd", and closes a fractio
 soon as it can be clicked and that message is never seen. The client (the window you come back to) stays open and lists
 the finished game in your match history, so it is asked then - and only then.
 
-A game without a result that was never looked up (lolrec was closed, the client was not there) is looked up once when
-lolrec starts. "resultAsked" in a game's record says the client's history has been searched for it: never again.
+A game without a result that was never looked up (Voidrec was closed, the client was not there) is looked up once when
+Voidrec starts. "resultAsked" in a game's record says the client's history has been searched for it: never again.
 
 It is the client's own local API (127.0.0.1): its port and temporary password are in the "lockfile" in League's folder.
 Riot does not officially support it. Never log the password."""
@@ -29,12 +29,12 @@ ACCOUNT = "/lol-summoner/v1/current-summoner"
 TRIES, EVERY = 36, 5.0       # the client takes a moment to have the game: ask for up to 3 minutes
 NO_CLIENT_TRIES = 3          # ... but not for a client that is not there at all
 CATCH_UP_EVERY = 30.0        # at start: how often to look whether the client is open now
-SAME_LENGTH = 15.0           # seconds the history's length may differ from the game time lolrec last saw
-CREATED = (-600.0, 120.0)    # the game was made within this many seconds of when lolrec started logging it
+SAME_LENGTH = 15.0           # seconds the history's length may differ from the game time Voidrec last saw
+CREATED = (-600.0, 120.0)    # the game was made within this many seconds of when Voidrec started logging it
 
 
 def _lockfile():
-    test = os.environ.get("LOLREC_TEST_LOCKFILE")     # tests: a pretend client
+    test = os.environ.get("VOIDREC_TEST_LOCKFILE")     # tests: a pretend client
     if test:
         return Path(test)
     folder = proc.client_folder()
@@ -68,7 +68,7 @@ def ask_client():
 
 
 def pick(games: list, started: float, length: float):
-    """"Win" / "Lose" of the game that lolrec logged from `started` (clock time) and saw for `length` seconds, or None
+    """"Win" / "Lose" of the game that Voidrec logged from `started` (clock time) and saw for `length` seconds, or None
     if the list does not have it. Both must fit, so another game's result is never taken."""
     for g in games:
         try:
@@ -158,7 +158,7 @@ def catch_up(stop: threading.Event, every: float = CATCH_UP_EVERY):
     return t
 
 
-_looking = 0                 # lookups after a game that are still going (lolrec must not restart meanwhile)
+_looking = 0                 # lookups after a game that are still going (Voidrec must not restart meanwhile)
 _count = threading.Lock()
 
 
@@ -188,7 +188,7 @@ def _fill_in(gid: str, started: float, length: float, done, tries: int, every: f
         if answered:
             _write(gid, result)
         else:
-            log(f"No result for {gid}: the League client did not answer ({now}). Trying again when lolrec next starts.")
+            log(f"No result for {gid}: the League client did not answer ({now}). Trying again when Voidrec next starts.")
         if done:
             done(result)
     finally:

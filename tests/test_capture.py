@@ -11,7 +11,7 @@ Parts, so that run_all can run them side by side (each has its own window and re
 
 Skipped (counts as passed) on a PC without a desktop / without ffmpeg's window capture."""
 import os
-os.environ["LOLREC_TEST_CAPTURE"] = "real"      # not the generated picture that the other suites film (set before common)
+os.environ["VOIDREC_TEST_CAPTURE"] = "real"      # not the generated picture that the other suites film (set before common)
 import ctypes
 import ctypes.wintypes as wt
 import io
@@ -30,8 +30,8 @@ from common import PROJ, fresh_project
 
 PARTS = sys.argv[1:] or ["video", "sound", "edges"]
 fresh_project()
-from lolrec import capture                                    # noqa: E402  (the copy in PROJ)
-from lolrec.ffmpegutil import find_ffmpeg, probe              # noqa: E402
+from voidrec import capture                                    # noqa: E402  (the copy in PROJ)
+from voidrec.ffmpegutil import find_ffmpeg, probe              # noqa: E402
 
 results = []
 
@@ -41,7 +41,7 @@ def ok(c, m):
     print(("PASS " if c else "FAIL ") + m, flush=True)
 
 
-# (the measuring needs filters that the slim ffmpeg lolrec ships does not have: use the complete one for that)
+# (the measuring needs filters that the slim ffmpeg Voidrec ships does not have: use the complete one for that)
 full_ffmpeg = lambda: __import__("imageio_ffmpeg").get_ffmpeg_exe()
 ff = find_ffmpeg()
 filters = subprocess.run([ff, "-hide_banner", "-filters"], capture_output=True, text=True).stdout
@@ -59,7 +59,7 @@ W, H = 640, 360
 cfg = {"video_fps": 30, "video_height": 1080, "video_bitrate_mbps": 10, "loading_timeout_seconds": 20, "record_audio": True}
 enc_file = PROJ / "cache" / "encoder.txt"
 capture.LIVE_JOIN_AFTER = 0.5     # (join during the recording almost at once: these recordings last seconds, games minutes)
-from lolrec import livejoin                                   # noqa: E402
+from voidrec import livejoin                                   # noqa: E402
 
 
 u32 = ctypes.WinDLL("user32")
@@ -92,7 +92,7 @@ class _WndClass(ctypes.Structure):
                 ("lpszMenuName", wt.LPCWSTR), ("lpszClassName", wt.LPCWSTR)]
 
 
-_wc = _WndClass(lpfnWndProc=ctypes.cast(u32.DefWindowProcW, ctypes.c_void_p).value, lpszClassName="lolrecCaptureTest",
+_wc = _WndClass(lpfnWndProc=ctypes.cast(u32.DefWindowProcW, ctypes.c_void_p).value, lpszClassName="voidrecCaptureTest",
                 hbrBackground=g32.CreateSolidBrush(0))
 u32.RegisterClassW(ctypes.byref(_wc))
 STYLE, EXSTYLE = 0x00CF0000, 0    # an ordinary window (Windows will not film a "tool" or "no-activate" one); it is shown without activating it
@@ -106,7 +106,7 @@ class Window:
 
     def __init__(self, place: int):
         x = max(0, u32.GetSystemMetrics(0) - (W + 40) * (place + 1))
-        self.hwnd = u32.CreateWindowExW(EXSTYLE, "lolrecCaptureTest", "lolrec capture test (this window closes by itself)",
+        self.hwnd = u32.CreateWindowExW(EXSTYLE, "voidrecCaptureTest", "Voidrec capture test (this window closes by itself)",
                                         STYLE, x, u32.GetSystemMetrics(1) - H - 100, 100, 100, None, None, None, None)
         self.bg = BLACK
         self.resize(W, H, show=True)
@@ -307,7 +307,7 @@ if "video" in PARTS:
     # (a recording cannot show more new pictures than the test window draws: when the PC is busy the window draws less, and
     # that is the PC's, not the recorder's. What the recorder must do is keep up with what is drawn.)
     ok(rate > min(25, 0.8 * len(gaps) / sum(gaps)), f"no stutter: {rate:.1f} new pictures a second at 30 fps ({window})")
-    # and a browser can play what the graphics card made: Edge, which lolrec's own window is made of. The picture is dark
+    # and a browser can play what the graphics card made: Edge, which Voidrec's own window is made of. The picture is dark
     # just before the flash and white just after it, so jumping lands where it should.
     import base64
     from playwright.sync_api import sync_playwright
@@ -418,7 +418,7 @@ if "sound" in PARTS:
 
     # Windows' capture of one program breaks up after a while, so it is opened anew every 20 seconds: here all the time, with
     # Windows taking a quarter of a second over each new one. The tone must stay whole and as long as it was
-    from lolrec import procaudio
+    from voidrec import procaudio
 
     def tone_in(video):
         """How long the tone in the video is, how many 5 ms stretches of silence it has, and its first and last moment."""
@@ -433,7 +433,7 @@ if "sound" in PARTS:
         return (loud[-1] - loud[0]) / 48000, silent, loud[0] / 48000, (loud[-1] + 1) / 48000
 
     def record_tone(folder):
-        """Record the window while "the game" plays the tone. Also returns every piece of sound lolrec got from Windows,
+        """Record the window while "the game" plays the tone. Also returns every piece of sound Voidrec got from Windows,
         with Windows' time stamp of it."""
         got, real = [], procaudio.ProcessSound.start
 

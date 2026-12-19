@@ -2,6 +2,7 @@
 - multikills are the ones the game itself reports (its "Multikill" events), not worked out from kill times;
 - config.json holds only what differs from the defaults, so better defaults reach people who did not choose otherwise."""
 import json
+import os
 import re
 import sys
 import threading
@@ -12,8 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import PROJ, fresh_project
 
 fresh_project()
-from lolrec import analyzers, config           # noqa: E402
-from lolrec.util import read_json, write_json_atomic      # noqa: E402
+from voidrec import analyzers, config           # noqa: E402
+from voidrec.util import read_json, write_json_atomic      # noqa: E402
 
 res = []
 
@@ -78,7 +79,7 @@ config.update_config({"clips_dir": str(PROJ / "my clips")})
 config.update_config({"library_dir": lib})
 ok(config.load_config()["clips_dir"] == str(PROJ / "my clips"), "a clips folder of your own stays put")
 
-# Windows refuses to replace a file while something has it open (lolrec itself reading it, an antivirus looking at it):
+# Windows refuses to replace a file while something has it open (Voidrec itself reading it, an antivirus looking at it):
 # saving waits for that moment to pass
 for what, target, save in (("settings", path, lambda: config.update_config({"max_games": 7})),
                            ("a game's record", PROJ / "record.json", lambda: write_json_atomic(PROJ / "record.json", {"n": 7}))):
@@ -118,7 +119,7 @@ ok(not list(PROJ.glob("busy.json*.tmp")) and not list(path.parent.glob("config.j
 config.update_config({"max_games": 0})
 
 # ---------------------------------------------------------------- is it a replay?
-from lolrec import proc                        # noqa: E402
+from voidrec import proc                        # noqa: E402
 import subprocess                              # noqa: E402
 
 # the real question to Windows, about a real program started with a replay file on its command line
@@ -128,7 +129,7 @@ try:
 finally:
     child.kill()
 ok("EUW1-123.rofl" in line and "Some Folder" in line, f"a program's command line can be read: ...{line[-45:]!r}")
-ok(".cmdline(" not in (config.ROOT / "lolrec" / "proc.py").read_text(encoding="utf-8").replace("psutil's cmdline()", ""),
+ok(".cmdline(" not in (config.ROOT / "voidrec" / "proc.py").read_text(encoding="utf-8").replace("psutil's cmdline()", ""),
    "psutil's cmdline() is not used (it asks to read the program's memory)")
 
 
@@ -158,31 +159,31 @@ ok(replay(("ReplayBook.exe", "ReplayBook.exe a.rofl"), (GAME, "League of Legends
 ok(replay((GAME, None)) is None, "a command line that cannot be read is 'cannot tell', not a replay")
 
 # ---------------------------------------------------------------- a drive getting full: told once per level, before a game
-from lolrec import status as status_mod, watcher     # noqa: E402
+from voidrec import status as status_mod, watcher     # noqa: E402
 said = []
 status_mod.subscribe(lambda kind, data: said.append(data["title"]) if kind == "notify" else None)
 w, room = watcher.Watcher(), {"free": 500e9}
 watcher.free_space = lambda folder: room["free"]
-cfg = {"library_dir": "X:\\lolrec\\games"}
+cfg = {"library_dir": "X:\\voidrec\\games"}
 w.check_space(cfg)
 ok(said == [], "plenty of room: nothing is said")
 room["free"] = 12e9; w.check_space(cfg); w.check_space(cfg)
-ok(said == ["lolrec: the drive is getting full"], f"under 20 GB: one warning, not one after every game: {said}")
+ok(said == ["Voidrec: the drive is getting full"], f"under 20 GB: one warning, not one after every game: {said}")
 room["free"] = 2e9; w.check_space(cfg)
-ok(said[-1] == "lolrec: the drive is almost full" and len(said) == 2, "under 3 GB: warned again, more urgently")
+ok(said[-1] == "Voidrec: the drive is almost full" and len(said) == 2, "under 3 GB: warned again, more urgently")
 room["free"] = 10e9; w.check_space(cfg)
 ok(len(said) == 2, "a little room freed (still low): no new warning")
 room["free"] = 300e9; w.check_space(cfg); room["free"] = 15e9; w.check_space(cfg)
 ok(len(said) == 3, "room again, then low again: warned again")
 
 # ---------------------------------------------------------------- the tray menu names the version
-from lolrec import app as app_mod      # noqa: E402
+from voidrec import app as app_mod      # noqa: E402
 items = [m for m in app_mod.App()._menu() if m]
 line = [m for m in items if re.fullmatch(r"v0\.\d+\+?", m.text)]
-ok(len(line) == 1 and not line[0].enabled and items[-1].text == "Quit lolrec", f"a greyed-out version line above Quit: {[m.text for m in items]}")
+ok(len(line) == 1 and not line[0].enabled and items[-1].text == "Quit Voidrec", f"a greyed-out version line above Quit: {[m.text for m in items]}")
 
 # ---------------------------------------------------------------- the picture is recorded at the game's own size
-from lolrec import capture      # noqa: E402
+from voidrec import capture      # noqa: E402
 d = config.DEFAULTS
 ok(capture.video_size(2560, 1440, d) == (2560, 1440) and capture.video_size(1600, 900, d) == (1600, 900)
    and capture.video_size(3840, 2160, d) == (3840, 2160), "by default the recording is as big as the game window, never scaled")
@@ -211,12 +212,12 @@ status_mod.request_show("2026-12-13_01-00-00_Ahri")
 again = status_mod.snapshot()["show"]
 ok(first["id"] == "2026-12-13_01-00-00_Ahri" and first["age"] < 5 and again["n"] == first["n"] + 1,
    f"clicking it asks the viewer to show that game, each click anew: {first} {again}")
-tray_src = (PROJ / "lolrec" / "tray.py").read_text(encoding="utf-8")
+tray_src = (PROJ / "voidrec" / "tray.py").read_text(encoding="utf-8")
 ok("elif ev == NIN_BALLOONUSERCLICK:\n                    self.on_notice_click()" in tray_src,
    "the tray tells a click on a notification from a click on its icon")
 
 # ---------------------------------------------------------------- Windows' sound capture leaks handles: a restart gives them back
-from lolrec import app as app_module           # noqa: E402
+from voidrec import app as app_module           # noqa: E402
 
 
 def restart_for(piled_up, idle_after):
@@ -249,13 +250,13 @@ def restart_for(piled_up, idle_after):
 
 
 ok(restart_for(app_module.HANDLE_LIMIT + 1, idle_after=5) == [(app_module.EXIT_RESTART, 6)],
-   "enough handles left behind by the sound capture: lolrec restarts itself, and only once it is idle")
+   "enough handles left behind by the sound capture: Voidrec restarts itself, and only once it is idle")
 ok(restart_for(app_module.HANDLE_LIMIT + 1, idle_after=None) == [], "... never while a game is on")
 ok(restart_for(app_module.HANDLE_LIMIT - 1, idle_after=0) == [], "... and not for fewer")
 
 # ---------------------------------------------------------------- icons: one slow download holds up no other icon
 # (It held all of them: a picture already on disk waited until another one had come from Riot, or given up after 8 s.)
-from lolrec import icons, names as names_mod      # noqa: E402
+from voidrec import icons, names as names_mod      # noqa: E402
 
 slow_started, release = threading.Event(), threading.Event()
 PNG = b"\x89PNG\r\n\x1a\n" + bytes(40)
@@ -308,7 +309,7 @@ ok((icons.CACHE / "champion" / "Lux.png").is_file() and (icons.CACHE / "game" / 
 # ---------------------------------------------------------------- "Show in folder" with a comma in the path
 # (Explorer takes a comma as the end of the path: "X:\Videos, games\a.mp4" opened This PC, nothing selected. In quotes,
 # measured on this PC, the folder opens with the file selected - also with spaces, commas, ; = ' % ( ) in the names.)
-from lolrec import clips as clips_mod      # noqa: E402
+from voidrec import clips as clips_mod      # noqa: E402
 ok(clips_mod.reveal_command(r"X:\Videos, games\clips\Penta, finally.mp4") == r'explorer /select,"X:\Videos, games\clips\Penta, finally.mp4"',
    "Show in folder: Explorer gets the whole path in quotes, commas and all")
 
@@ -329,7 +330,7 @@ status_mod.set_state(None)
 # ---------------------------------------------------------------- Win / Lose from the League client (no "GameEnd" seen)
 import base64, http.server, os                      # noqa: E402,E401
 from datetime import datetime, timezone             # noqa: E402
-from lolrec import clientresult, storage            # noqa: E402
+from voidrec import clientresult, storage            # noqa: E402
 
 started = time.time()
 
@@ -362,7 +363,7 @@ srv = http.server.ThreadingHTTPServer(("127.0.0.1", 29993), Client)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 lock = PROJ / "lockfile"
 lock.write_text("LeagueClient:1:29993:secret-word:http")
-os.environ["LOLREC_TEST_LOCKFILE"] = str(lock)
+os.environ["VOIDREC_TEST_LOCKFILE"] = str(lock)
 record = lambda gid: read_json(storage.game_record_path(gid))
 
 
@@ -405,9 +406,38 @@ clientresult.fill_in("g5", started, 1131.0, done=told.append, tries=200, every=0
 ok(told == [None] and record("g5").get("resultAsked") is None, "result: no client = notification without it, and not noted as asked")
 waiting = clientresult.catch_up(stop, every=0.01)
 stop.set(); waiting.join(30)
-ok(not waiting.is_alive() and record("g5").get("resultAsked") is None, "at start: waits for the client until lolrec closes")
+ok(not waiting.is_alive() and record("g5").get("resultAsked") is None, "at start: waits for the client until Voidrec closes")
 logged = "".join(p.read_text(encoding="utf-8") for p in (PROJ / "logs").glob("*.log"))
 ok("secret-word" not in logged, "result: the password is never logged")
+
+# ---------------------------------------------------------------- an install from before the rename (lolrec)
+from voidrec import oldname                      # noqa: E402
+from voidrec.launcher import FileLock            # noqa: E402
+
+base = PROJ / "rename"
+old, new = base / "lolrec", base / "voidrec"
+(old / "logs").mkdir(parents=True)
+(old / "config.json").write_text('{"library_dir": "X:/games"}')
+(old / "logs" / "lolrec.log").write_text("before")
+real, env_data = oldname.DATA, os.environ.pop("VOIDREC_DATA", None)
+oldname.DATA = new
+try:
+    running = FileLock(old / "cache" / "lolrec.lock")
+    running.acquire()
+    ok("still running" in oldname.adopt_data() and old.is_dir() and not new.exists(),
+       "while the old lolrec runs, nothing moves and Voidrec says to quit it")
+    running.release()
+    ok(oldname.adopt_data() == "" and not old.exists() and (new / "config.json").read_text() == '{"library_dir": "X:/games"}',
+       "lolrec's data folder gets the new name, settings and all")
+    ok((new / "logs" / "voidrec.log").read_text() == "before", "... and so does the log")
+    old.mkdir()
+    (old / "config.json").write_text("{}")
+    ok(oldname.adopt_data() == "" and old.is_dir() and "X:/games" in (new / "config.json").read_text(),
+       "a data folder Voidrec already has is never replaced")
+finally:
+    oldname.DATA = real
+    if env_data is not None:
+        os.environ["VOIDREC_DATA"] = env_data
 
 print(f"{res.count(True)} passed, {res.count(False)} failed")
 raise SystemExit(1 if False in res else 0)

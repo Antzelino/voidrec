@@ -1,5 +1,5 @@
-"""lolrec's icon, drawn in code (no image files to ship): a dark tile with a gold ring - a "record" button in the
-viewer's colours. While a game is being recorded the dot in the middle turns red.
+"""Voidrec's icon, drawn in code (no image files to ship): a gold horned creature with one eye on a dark tile. The eye is
+half shut; while a game is being recorded it is wide open and red.
 
 Used for the tray icon, the exe's icon (build.py) and the browser tab (favicon). Standard library only."""
 from __future__ import annotations
@@ -12,6 +12,41 @@ EDGE = (0x3a, 0x3a, 0x42)
 GOLD = (0xc8, 0xaa, 0x6e)
 RED = (0xe5, 0x48, 0x4d)
 ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 256)
+
+# The creature is laid out on a 256 px tile. Its outline: a start point, then quadratic curves (control point, end point).
+HEAD_START = (36, 34)
+HEAD_CURVES = (((62, 80), (100, 82)), ((128, 74), (156, 82)), ((194, 80), (220, 34)), ((240, 98), (208, 126)),
+               ((230, 224), (128, 224)), ((26, 224), (48, 126)), ((16, 98), (36, 34)))
+
+
+def _outline(steps: int = 10) -> list:
+    """The head as a polygon."""
+    points, (x0, y0) = [], HEAD_START
+    for (cx, cy), (x1, y1) in HEAD_CURVES:
+        for i in range(1, steps + 1):
+            t = i / steps
+            points.append(((1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t * t * x1,
+                           (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t * t * y1))
+        x0, y0 = x1, y1
+    return points
+
+
+HEAD = _outline()
+# each edge ready for the distance: start, direction, 1 / length squared
+EDGES = [(ax, ay, bx - ax, by - ay, 1 / ((bx - ax) ** 2 + (by - ay) ** 2))
+         for (ax, ay), (bx, by) in zip(HEAD, HEAD[1:] + HEAD[:1])]
+
+
+def _head(x: float, y: float) -> float:
+    """Signed distance to the head, in 256ths of the tile."""
+    best, inside = 1e9, False
+    for ax, ay, dx, dy, inv in EDGES:
+        px, py = x - ax, y - ay
+        t = min(1.0, max(0.0, (px * dx + py * dy) * inv))
+        best = min(best, (px - t * dx) ** 2 + (py - t * dy) ** 2)
+        if (ay > y) != (ay + dy > y) and x < ax + dx * (y - ay) / dy:
+            inside = not inside
+    return -math.sqrt(best) if inside else math.sqrt(best)
 
 
 def _cover(d: float) -> float:
@@ -35,9 +70,7 @@ def pixels(size: int, recording: bool = False) -> list:
     s = float(size)
     c = s / 2
     half, rad = s / 2, s * 0.22                     # the tile: the whole square, rounded corners
-    ring_r, ring_w = s * 0.31, max(1.3, s * 0.085)  # gold ring
-    dot_r = s * (0.17 if recording else 0.12)
-    dot = RED if recording else GOLD
+    k = s / 256                                     # one unit of the 256 px layout, in pixels
     rows = []
     for y in range(size):
         row = []
@@ -45,12 +78,19 @@ def pixels(size: int, recording: bool = False) -> list:
             px, py = x + 0.5 - c, y + 0.5 - c
             qx, qy = abs(px) - (half - rad), abs(py) - (half - rad)
             box = math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - rad
-            dist = math.hypot(px, py)
             p = [0.0, 0.0, 0.0, 0.0]
             _over(p, EDGE, _cover(box))
             _over(p, BG, _cover(box + max(1.0, s / 32)))            # 1 px lighter edge so the tile shows on dark taskbars
-            _over(p, GOLD, _cover(abs(dist - ring_r) - ring_w / 2))
-            _over(p, dot, _cover(dist - dot_r))
+            ux, uy = (x + 0.5) / k, (y + 0.5) / k
+            _over(p, GOLD, _cover(_head(ux, uy) * k))
+            eye = (math.hypot(ux - 128, uy - 148) - 58) * k
+            if recording:                                           # wide open and red, with a glint
+                _over(p, BG, _cover(eye))
+                _over(p, RED, _cover((math.hypot(ux - 128, uy - 148) - 38) * k))
+                _over(p, BG, _cover((math.hypot(ux - 144, uy - 132) - 11) * k))
+            else:                                                   # the lid hangs over the top of the eye
+                _over(p, BG, _cover(max(eye, (133 - uy) * k)))
+                _over(p, GOLD, _cover((math.hypot(ux - 128, uy - 164) - 22) * k))
             row.append(tuple(min(255, round(v)) for v in p[:3]) + (min(255, round(p[3] * 255)),))
         rows.append(row)
     return rows

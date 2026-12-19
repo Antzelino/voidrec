@@ -1,6 +1,6 @@
 """The game library: listing, summaries, deleting, automatic clean-up.
 
-The folders you pick in Settings hold only videos: <games folder>/<id>.mp4 and <clips folder>/<name>.mp4. What lolrec
+The folders you pick in Settings hold only videos: <games folder>/<id>.mp4 and <clips folder>/<name>.mp4. What Voidrec
 knows about each one (events, players, thumbnail) is in its own data folder: <data>/library/games/<id>.json and
 <data>/library/clips/<id>.json + .jpg. A record names its video file (and its size, so that a video you renamed is
 found again). A record whose video is not in the current folder is not shown - and not deleted either: the drive may
@@ -22,7 +22,7 @@ GAMES_DB = DATA / "library" / "games"
 CLIPS_DB = DATA / "library" / "clips"
 _cache: dict = {}
 _adopting = threading.Lock()
-MOVING = threading.Event()     # the videos are being moved to new folders (lolrec/move.py): nothing may be deleted or renamed
+MOVING = threading.Event()     # the videos are being moved to new folders (voidrec/move.py): nothing may be deleted or renamed
 STALE_RECORDING_SECONDS = 300  # a game's record is re-saved every 30 s while recording
 
 
@@ -50,7 +50,7 @@ class VideoFolder:
 
     def find(self, name: str, size=None, exact=False):
         """exact: only the file of that name with that size, and no search under other names (for a video that was
-        deleted in lolrec: it is back when the Recycle Bin restores it, to its own name)."""
+        deleted in Voidrec: it is back when the Recycle Bin restores it, to its own name)."""
         if name:
             f = self.folder / name
             if f.is_file() and not (exact and size and f.stat().st_size != size):
@@ -136,7 +136,7 @@ def find_game(lib: Path, gid: str):
 
 
 def adopt_old_games(lib: Path) -> None:
-    """Games saved by earlier versions are a folder each, with game.json and video.mp4 in it. Move the data to lolrec's
+    """Games saved by earlier versions are a folder each, with game.json and video.mp4 in it. Move the data to Voidrec's
     data folder and the video to <games folder>/<id>.mp4. Safe to interrupt, and retried while a video is in use."""
     try:
         old = [d for d in lib.iterdir() if d.is_dir() and (d / "game.json").is_file()]

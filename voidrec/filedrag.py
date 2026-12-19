@@ -1,6 +1,6 @@
-"""Dragging a clip out of lolrec's window as a real Windows file drag, the same as dragging it out of a folder, so every
+"""Dragging a clip out of Voidrec's window as a real Windows file drag, the same as dragging it out of a folder, so every
 program that takes a dropped file takes it (a chat in a browser too). A web page can only drag a "download", which only
-folders accept - so the page stops its own drag and asks lolrec to carry on, while the mouse button is still held."""
+folders accept - so the page stops its own drag and asks Voidrec to carry on, while the mouse button is still held."""
 from __future__ import annotations
 
 import ctypes
@@ -97,7 +97,7 @@ def _drag(path) -> None:
 
 
 def _serve(wake) -> None:
-    """The drag thread. It stays for as long as lolrec runs: a program that was given a file may let go of it much later
+    """The drag thread. It stays for as long as Voidrec runs: a program that was given a file may let go of it much later
     (Edge: at the next drag, or when its window closes), and Windows raises an error if the thread that handed it over
     has ended by then. So it keeps answering Windows' messages between drags."""
     user32, ole = ctypes.WinDLL("user32"), ctypes.WinDLL("ole32")

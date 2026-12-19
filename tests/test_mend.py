@@ -1,4 +1,4 @@
-"""Tiny holes in the game's sound (lolrec/soundfix.py) are smoothed over from the sound around them; real silences are
+"""Tiny holes in the game's sound (voidrec/soundfix.py) are smoothed over from the sound around them; real silences are
 left alone; and what comes out is exactly as long as what went in. And the recorder puts every piece of sound where
 Windows' time stamp says it belongs, however late it gets it (capture._audio_loop). Made-up sound, no Windows audio."""
 import array
@@ -14,8 +14,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import WORK                                  # noqa: E402
-from lolrec import capture                               # noqa: E402
-from lolrec.soundfix import MAX_HOLE, MAX_OWN_HOLE, RATE, Mender      # noqa: E402
+from voidrec import capture                               # noqa: E402
+from voidrec.soundfix import MAX_HOLE, MAX_OWN_HOLE, RATE, Mender      # noqa: E402
 
 res = []
 
@@ -133,7 +133,7 @@ ok(max(behind) <= RATE // 4 + step, f"the sound is handed on at most a quarter o
 
 
 # ---- the recorder puts each piece where Windows' time stamp says. Made up as Windows hands it over: a tone in 10 ms
-# pieces, each read 12 ms after its moment - but 150 ms of it read late (lolrec was busy), and at a reopening of the
+# pieces, each read 12 ms after its moment - but 150 ms of it read late (Voidrec was busy), and at a reopening of the
 # capture 50 ms that never come and then 30 ms of silence (what Windows does). On a busy PC this put the game's sound up
 # to 0.17 s early or late, with holes too long to smooth over (found Dec 2026); here it happens every time. And at a second
 # reopening Windows is slow to start the new capture (on a busy PC it can take ~70 ms longer, Dec 2026): 90 ms that never
@@ -179,7 +179,7 @@ for i in range(int(0.4 * 100), int(1.6 * 100)):          # the tone: from 0.4 to
         piece = bytes(len(piece))                         # the new capture's first moments: silence
     read_at = moment + 0.012
     if 0.7 <= moment < 0.85:
-        read_at = 0.85 + 0.012 + (moment - 0.7) / 100     # lolrec busy: all of these read 0.15 s late, in one go
+        read_at = 0.85 + 0.012 + (moment - 0.7) / 100     # Voidrec busy: all of these read 0.15 s late, in one go
     plan.append((moment, piece, read_at))
 cap = capture.Capture({"record_audio": True}, WORK / "mend-placing")
 cap.dir.mkdir(parents=True, exist_ok=True)

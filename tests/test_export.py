@@ -9,8 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import PROJ, fake_recording, fresh_project
 
 fresh_project()
-from lolrec import clips                       # noqa: E402
-from lolrec.ffmpegutil import probe            # noqa: E402
+from voidrec import clips                       # noqa: E402
+from voidrec.ffmpegutil import probe            # noqa: E402
 
 res = []
 
@@ -20,7 +20,7 @@ def ok(c, m):
     print(("PASS " if c else "FAIL ") + m, flush=True)
 
 
-# a recording that is costly to encode again (moving picture with noise), at a modest data rate, as lolrec records
+# a recording that is costly to encode again (moving picture with noise), at a modest data rate, as Voidrec records
 src = fake_recording("noisy", ["-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=15,noise=alls=12:allf=t", "-f", "lavfi", "-i",
                                "sine=frequency=440", "-t", "5", "-c:v", "libx264", "-preset", "veryfast", "-b:v", "2500k",
                                "-maxrate", "5M", "-bufsize", "10M", "-g", "30", "-pix_fmt", "yuv420p", "-c:a", "aac"])
@@ -51,12 +51,12 @@ ok(abs(i.get("duration", 0) - LENGTH) < 0.2, f"and it has the right length ({i.g
 ok(not list((PROJ / "out").iterdir()), "no helper files are left behind")
 
 # ---- a clip may be made while a game is played: its ffmpeg runs below normal priority (the game comes first), and is tied
-# to lolrec like the recorder's (it ends if lolrec does). Its processes are looked at while a clip is made: those that do the
+# to Voidrec like the recorder's (it ends if Voidrec does). Its processes are looked at while a clip is made: those that do the
 # work (run_ffmpeg's, "-progress"; reading a video's length and size takes a moment and is left as it is).
 import ctypes                                   # noqa: E402
 import threading                                # noqa: E402
 import psutil                                   # noqa: E402
-from lolrec import capture                      # noqa: E402
+from voidrec import capture                      # noqa: E402
 
 k32 = ctypes.WinDLL("kernel32")
 k32.OpenProcess.restype = ctypes.c_void_p
@@ -65,7 +65,7 @@ k32.IsProcessInJob.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(
 k32.CloseHandle.argtypes = [ctypes.c_void_p]
 
 
-def in_lolrecs_job(pid):
+def in_voidrecs_job(pid):
     h, inside = k32.OpenProcess(0x1000, False, pid), ctypes.c_int()
     try:
         return bool(h and capture._job and k32.IsProcessInJob(h, capture._job, ctypes.byref(inside)) and inside.value)
@@ -88,8 +88,8 @@ def look():
                         other.add(c.pid)
                         continue
                     seen[c.pid] = (c.nice(), False)
-                if not seen[c.pid][1]:      # (it is tied to lolrec a moment after it has started: looked at again)
-                    seen[c.pid] = (seen[c.pid][0], in_lolrecs_job(c.pid))
+                if not seen[c.pid][1]:      # (it is tied to Voidrec a moment after it has started: looked at again)
+                    seen[c.pid] = (seen[c.pid][0], in_voidrecs_job(c.pid))
             except psutil.Error:
                 pass
         done.wait(0.02)
@@ -103,7 +103,7 @@ finally:
     done.set()
     watcher.join()
 ok(seen and all(v == (psutil.BELOW_NORMAL_PRIORITY_CLASS, True) for v in seen.values()),
-   f"making a clip: ffmpeg runs below normal priority, tied to lolrec ({len(seen)} seen: {list(seen.values())})")
+   f"making a clip: ffmpeg runs below normal priority, tied to Voidrec ({len(seen)} seen: {list(seen.values())})")
 
 print(f"{res.count(True)} passed, {res.count(False)} failed")
 raise SystemExit(1 if False in res else 0)

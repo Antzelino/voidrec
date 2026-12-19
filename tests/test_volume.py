@@ -12,7 +12,7 @@ res = []
 def ok(c, m): res.append(bool(c)); print(("PASS " if c else "FAIL ") + m)
 
 STATE = """(() => { const v = document.getElementById('video'), s = document.getElementById('vol');
-  const p = JSON.parse(localStorage.getItem('lolrec.prefs') || '{}');
+  const p = JSON.parse(localStorage.getItem('voidrec.prefs') || '{}');
   return {vol: v.volume, muted: v.muted, slider: +s.value, btn: document.getElementById('btnMute').getAttribute('aria-label'),
           pVol: p.volume, pMuted: p.muted, pLast: p.lastVolume, scrollY: window.scrollY,
           mainScroll: document.getElementById('main').scrollTop}; })()"""
@@ -78,7 +78,7 @@ with sync_playwright() as p:
 
     # 5. broken saved settings must not break the player
     for bad in ({"volume": "abc"}, {"volume": 5}, {"volume": -1}, {"volume": None, "muted": "yes"}, {"volume": 0, "muted": False, "lastVolume": "x"}):
-        pg.evaluate("v => { const p = JSON.parse(localStorage.getItem('lolrec.prefs') || '{}'); localStorage.setItem('lolrec.prefs', JSON.stringify(Object.assign(p, v))); }", bad)
+        pg.evaluate("v => { const p = JSON.parse(localStorage.getItem('voidrec.prefs') || '{}'); localStorage.setItem('voidrec.prefs', JSON.stringify(Object.assign(p, v))); }", bad)
         errs.clear(); pg.reload(); pg.wait_for_function("document.getElementById('video').readyState >= 1"); settle(pg)
         consistent(f"saved prefs {json.dumps(bad)}")
         pg.click("#btnMute"); pg.click("#btnMute") if st()["btn"] == "Unmute" else None

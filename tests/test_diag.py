@@ -1,4 +1,4 @@
-"""Debugging somebody else's PC from their log: the log says what lolrec was waiting for and what the recorder was doing,
+"""Debugging somebody else's PC from their log: the log says what Voidrec was waiting for and what the recorder was doing,
 crashes end up in it, and "Save logs for support" makes a zip without the Windows user name."""
 import contextlib
 import io
@@ -13,8 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import PROJ, fresh_project
 
 fresh_project()
-from lolrec import diag, proc, util, watcher
-from lolrec.capture import Capture
+from voidrec import diag, proc, util, watcher
+from voidrec.capture import Capture
 
 
 def ok(c, what):
@@ -85,33 +85,33 @@ with logged():
     threading.excepthook, sys.excepthook = old
 ok("CRASH in thread 'helper'" in out.getvalue() and "ZeroDivisionError" in out.getvalue(), "a crashing thread is logged")
 
-from lolrec import server
+from voidrec import server
 
 client = server.app.test_client()
 with logged():
-    r = client.post("/api/log", json={"message": "script error: boom"}, headers={"X-LolRec": "1"},
+    r = client.post("/api/log", json={"message": "script error: boom"}, headers={"X-Voidrec": "1"},
                     base_url="http://127.0.0.1")
-    client.post("/api/clips", json={"gameId": "nope"}, headers={"X-LolRec": "1"}, base_url="http://127.0.0.1")
+    client.post("/api/clips", json={"gameId": "nope"}, headers={"X-Voidrec": "1"}, base_url="http://127.0.0.1")
 ok(r.status_code == 200 and "Viewer page: script error: boom" in out.getvalue(), "errors in the viewer page are logged")
 ok("POST /api/clips was refused" in out.getvalue(), "a refused request is logged with its reason")
 
 logs = PROJ / "logs"
 logs.mkdir(exist_ok=True)
-(logs / "lolrec.log").write_text(f"something in {home}{os.sep}AppData\n", encoding="utf-8")
+(logs / "voidrec.log").write_text(f"something in {home}{os.sep}AppData\n", encoding="utf-8")
 path = diag.save_report()
 with zipfile.ZipFile(path) as z:
     names = set(z.namelist())
     report = z.read("report.txt").decode()
     everything = "".join(z.read(n).decode() for n in names)
 print(report)
-ok(names == {"report.txt", "lolrec.log"}, f"the zip holds the report and the log: {names}")
-for part in ("lolrec:", "windows:", "graphics:", "screens:", "ffmpeg: ffmpeg version", "games folder:", "Last 20 games:",
+ok(names == {"report.txt", "voidrec.log"}, f"the zip holds the report and the log: {names}")
+for part in ("Voidrec:", "windows:", "graphics:", "screens:", "ffmpeg: ffmpeg version", "games folder:", "Last 20 games:",
              "Files in unfinished:"):
     ok(part in report, f"the report has: {part}")
 ok("could not read" not in report, "every part of the report could be read")
 ok(home.lower() not in everything.lower(), "the Windows user name is not in it")
 
-from lolrec.app import App
+from voidrec.app import App
 
 ok("Save logs for support" in [getattr(m, "text", None) for m in App()._menu()], "the tray menu offers it")
 print("DIAG TEST OK")

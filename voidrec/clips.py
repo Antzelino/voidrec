@@ -46,7 +46,7 @@ def safe_name(s: str) -> str:
     return s[:80]
 
 
-# A clip is <clips folder>/<name>.mp4. Its record (<data>/library/clips/<id>.json) and thumbnail (.jpg) are in lolrec's
+# A clip is <clips folder>/<name>.mp4. Its record (<data>/library/clips/<id>.json) and thumbnail (.jpg) are in Voidrec's
 # data folder; the id stays the same when the clip is renamed.
 
 def _record(cid: str) -> Path:
@@ -73,7 +73,7 @@ def _locate(cid: str, videos: VideoFolder):
         return None
     meta["id"] = cid
     restored = meta.pop("deleted", False)
-    if mp4.name != meta.get("file") or restored:      # renamed outside lolrec / back from the Recycle Bin
+    if mp4.name != meta.get("file") or restored:      # renamed outside Voidrec / back from the Recycle Bin
         meta.update(file=mp4.name, name=mp4.stem)
         try:
             _save(meta)
@@ -92,7 +92,7 @@ def clip_files(cfg, cid: str):
 
 
 def adopt_old_clips(cfg) -> None:
-    """Clips made by earlier versions have their .json and .jpg next to them: move those to lolrec's data folder."""
+    """Clips made by earlier versions have their .json and .jpg next to them: move those to Voidrec's data folder."""
     d = clips_dir(cfg)
     for js in d.glob("*.json"):
         mp4, jpg = js.with_suffix(".mp4"), js.with_suffix(".jpg")
@@ -280,7 +280,7 @@ def start_clip(cfg, game_id, start, end, name, quality) -> str:
     if MOVING.is_set():
         raise ClipError("Your videos are being moved to the new folder - make the clip when that is done.")
     if not find_ffmpeg():
-        raise ClipError("ffmpeg was not found - restart lolrec (Quit in its tray menu, then start it again): it installs a copy automatically.")
+        raise ClipError("ffmpeg was not found - restart Voidrec (Quit in its tray menu, then start it again): it installs a copy automatically.")
     lib = library_path(cfg)
     game = find_game(lib, game_id)
     if not game:

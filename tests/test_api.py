@@ -5,7 +5,7 @@ from common import PROJ, BASE, UNWRITABLE, DESKTOP_LOG, ffmpeg
 FFMPEG = ffmpeg()
 import json, requests, shutil, time
 from pathlib import Path
-B = BASE; H = {"X-LolRec": "1"}
+B = BASE; H = {"X-Voidrec": "1"}
 lib = PROJ / "games"
 def ok(c, m): print(("PASS " if c else "FAIL ") + m); assert c, m
 
@@ -14,7 +14,7 @@ ok(len(g) == 3 and all(x["sizeBytes"] > 0 for x in g), f"3 games listed with siz
 ok(g[0]["pentas"] == 1 and g[0]["status"] == "complete", "newest game has the penta")
 
 # --- security guard
-ok(requests.delete(B + "/api/games/" + g[2]["id"]).status_code == 403, "DELETE without X-LolRec header is refused")
+ok(requests.delete(B + "/api/games/" + g[2]["id"]).status_code == 403, "DELETE without X-Voidrec header is refused")
 ok(requests.delete(B + "/api/games/" + g[2]["id"], headers={**H, "Origin": "http://evil.example"}).status_code == 403, "DELETE from a foreign Origin is refused")
 ok(requests.get(B + "/api/games", headers={"Host": "evil.example:8799"}).status_code == 403, "foreign Host header (DNS rebinding) is refused")
 ok((lib / (g[2]["id"] + ".mp4")).exists(), "nothing was deleted by the refused requests")
@@ -24,7 +24,7 @@ ok(requests.delete(B + "/api/games/..", headers=H).status_code in (404, 405), "d
 # --- what the recorder does reaches the page the moment it changes: a stream the page keeps open (it asked every 3 s)
 with requests.get(B + "/api/status/events", stream=True, timeout=(2, 30)) as r:
     first = next((json.loads(ln[6:]) for ln in r.iter_lines(decode_unicode=True) if ln.startswith("data: ")), None)
-ok(r.headers.get("Content-Type", "").startswith("text/event-stream") and first and first["app"] == "lolrec" and "seq" in first
+ok(r.headers.get("Content-Type", "").startswith("text/event-stream") and first and first["app"] == "voidrec" and "seq" in first
    and first["recorder"] is False, f"the status stream sends the status straight away (this viewer has no recorder): {first}")
 
 # --- names + icons
@@ -35,7 +35,7 @@ ok("Red Brambleback killed you" in deaths and any(l.startswith("A turret killed"
 tur = [m["data"] for m in mk if m["data"].get("killerKind") == "turret"]
 ok(tur and all(d.get("killerPicture") == "turret-red" for d in tur), f"a turret that killed my teammate is the enemy's (red picture): {tur}")
 ok([m["data"].get("killerPicture") for m in mk if m["data"].get("killer") == "Red Brambleback"] == ["monster-red"], "a monster gets its own picture")
-sys.path.insert(0, str(PROJ)); from lolrec import analyzers as _an, names as _names   # the copy in PROJ
+sys.path.insert(0, str(PROJ)); from voidrec import analyzers as _an, names as _names   # the copy in PROJ
 _g = lambda me, t="Turret_T1_C_07_A": {"me": {"index": me}, "players": [{"champion": "A", "team": "ORDER", "aliases": ["a"]}, {"champion": "B", "team": "CHAOS", "aliases": ["b"]}],
                  "events": [{"EventName": "ChampionKill", "EventID": 1, "EventTime": 5, "KillerName": t, "VictimName": "b", "Assisters": []}]}
 _c = lambda *a: [m["data"].get("killerPicture") for m in _an.kills(_g(*a), {})]
@@ -46,7 +46,7 @@ ok(_c(0, "Minion_T100L1S04N0004") == ["minion-melee-blue"] and _c(1, "SRU_ChaosM
    and _c(0, "SRU_OrderMinionSuper") == ["minion-super-blue"], "minions: their type's picture (melee if the name does not say), blue = my team's, red = the enemy's")
 ok(_c(0, "SRU_Baron12.1.1") == ["monster-baron"] and _c(1, "SRU_Dragon_Elder6.5.1") == ["monster-dragon_elder"] and _c(1, "SRU_Dragon_New3.1.1") == ["monster-dragon"]
    and _c(1, "SRU_Plant_Satchel1.1.1") == [None] and _c(1, "Something_Odd") == [None], "monsters: their own picture, an unknown drake the plain dragon, others none (a drawn symbol)")
-ok(all(v in _names.GAME_PICTURES for v in _c(0, "Minion_T100L1S04N0004") + _c(1, "SRU_Gromp13.1.1") + _c(1, "SRU_KrugMiniMini8.1.1")), "every picture chosen is one lolrec knows")
+ok(all(v in _names.GAME_PICTURES for v in _c(0, "Minion_T100L1S04N0004") + _c(1, "SRU_Gromp13.1.1") + _c(1, "SRU_KrugMiniMini8.1.1")), "every picture chosen is one Voidrec knows")
 bad = [k for k in _names.GAME_PICTURES if not (lambda r: r.status_code == 200 and r.content[:4] == b"\x89PNG")(requests.get(f"{B}/api/icon/game/{k}"))]
 ok(not bad, f"all {len(_names.GAME_PICTURES)} game pictures are served (from the local Community Dragon mock): {bad}")
 ok(requests.get(B + "/api/icon/game/turret-green").status_code == 404 and requests.get(B + "/api/icon/game/..%2F..%2Fconfig").status_code == 404, "unknown picture -> 404")
@@ -151,7 +151,7 @@ other = PROJ / "other games"
 
 
 def save_folders(**folders):
-    """Save new folders; the videos in them are moved there (lolrec/move.py, tested in test_move.py): wait until done."""
+    """Save new folders; the videos in them are moved there (voidrec/move.py, tested in test_move.py): wait until done."""
     r = requests.post(B + "/api/settings", headers=H, json=folders)
     assert r.status_code == 200, r.text
     t = time.time()
@@ -171,7 +171,7 @@ ok(video(newest).is_file() and not (other / f"{newest}.mp4").exists(), "...and t
 save_folders(clips_dir="")
 ok(requests.get(B + "/api/storage").json()["clipsDir"] == str(lib / "clips"), "emptying the field goes back to following")
 
-# --- the games folder holds only videos; data lives in lolrec's data folder
+# --- the games folder holds only videos; data lives in Voidrec's data folder
 ok(sorted(p.name for p in lib.iterdir() if p.is_file()) == [f"{newest}.mp4"], f"only the video is in the games folder: {[p.name for p in lib.iterdir()]}")
 def rename(src, dst):     # (the test viewer may hold the video for a moment after serving it)
     for _ in range(50):

@@ -1,4 +1,4 @@
-"""Running the whole lolrec app (launcher + recorder + viewer, as "Start lolrec.bat" does) in a test
+"""Running the whole Voidrec app (launcher + recorder + viewer, as "Start Voidrec.bat" does) in a test
 slot. There is no tray icon under the tests, and every desktop action (opening the browser, notifications, the Windows
 start-up list) is only written to the slot's desktop log (see common.py)."""
 import json
@@ -13,7 +13,7 @@ import requests
 
 from common import BASE, DESKTOP_LOG, PORT, PROJ, SLOT, WORK, fresh_project, test_config
 
-LOG = PROJ / "logs" / "lolrec.log"
+LOG = PROJ / "logs" / "voidrec.log"
 PIP_LOG = WORK / f"fakepip{SLOT}.log"
 FAKE_PIP = WORK / f"fakepip{SLOT}.py"
 T0 = time.time()
@@ -22,7 +22,7 @@ T0 = time.time()
 def ok(c, m):
     print(("PASS " if c else "FAIL ") + m, flush=True)
     if not c:
-        print("---- end of logs/lolrec.log ----\n" + log_text()[-3000:])
+        print("---- end of logs/voidrec.log ----\n" + log_text()[-3000:])
         raise AssertionError(m)
 
 
@@ -46,11 +46,11 @@ def setup(**cfg):
     (PROJ / "config.json").write_text(json.dumps(test_config(PROJ, PORT) | cfg))
     DESKTOP_LOG.unlink(missing_ok=True)
     PIP_LOG.unlink(missing_ok=True)
-    FAKE_PIP.write_text("import sys, os\nwith open(os.environ['LOLREC_TEST_PIP_LOG'], 'a') as f: f.write(' '.join(sys.argv[1:]) + '\\n')\n")
+    FAKE_PIP.write_text("import sys, os\nwith open(os.environ['VOIDREC_TEST_PIP_LOG'], 'a') as f: f.write(' '.join(sys.argv[1:]) + '\\n')\n")
 
 
-ENV = {**os.environ, "LOLREC_TEST_DESKTOP_LOG": str(DESKTOP_LOG), "LOLREC_TEST_NO_PROC": "1",
-       "LOLREC_TEST_PIP": str(FAKE_PIP), "LOLREC_TEST_PIP_LOG": str(PIP_LOG)}
+ENV = {**os.environ, "VOIDREC_TEST_DESKTOP_LOG": str(DESKTOP_LOG), "VOIDREC_TEST_NO_PROC": "1",
+       "VOIDREC_TEST_PIP": str(FAKE_PIP), "VOIDREC_TEST_PIP_LOG": str(PIP_LOG)}
 
 
 def start(*args) -> subprocess.Popen:
@@ -86,7 +86,7 @@ def app_up(timeout=30, not_pid=None):
 
 
 def launcher_pids() -> list:
-    return [int(p) for p in re.findall(r"=== lolrec launcher \(process (\d+)", log_text())]
+    return [int(p) for p in re.findall(r"=== Voidrec launcher \(process (\d+)", log_text())]
 
 
 def touch(rel: str, extra: str = "\n") -> None:
@@ -96,7 +96,7 @@ def touch(rel: str, extra: str = "\n") -> None:
 
 
 def ours(p: psutil.Process) -> bool:
-    """Is it a lolrec of this test copy? The process numbers used here come from the log and outlive their programs, and
+    """Is it a Voidrec of this test copy? The process numbers used here come from the log and outlive their programs, and
     Windows soon gives an ended program's number to another one: anything of anybody's."""
     return os.path.normcase(p.cwd()) == os.path.normcase(str(PROJ)) and any("app.pyw" in a for a in p.cmdline())
 
@@ -111,7 +111,7 @@ def kill(pid) -> None:
 
 
 def alive(pid) -> bool:
-    """Is this lolrec of the test copy still running?"""
+    """Is this Voidrec of the test copy still running?"""
     try:
         p = psutil.Process(pid)
         return p.status() != psutil.STATUS_ZOMBIE and ours(p)

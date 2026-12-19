@@ -1,4 +1,4 @@
-"""Configuration: defaults + config.json in lolrec's data folder (created on first run).
+"""Configuration: defaults + config.json in Voidrec's data folder (created on first run).
 
 config.json holds only what differs from the defaults (plus where the games go), so that a better default in a later
 version reaches everybody who did not choose something else."""
@@ -13,21 +13,21 @@ from pathlib import Path
 
 from .util import read_text, write_text_atomic
 
-FROZEN =bool(getattr(sys, "frozen", False))   # the packaged lolrec.exe (see build.py), not "py app.pyw"
-# The program's own folder: next to lolrec.exe when packaged, the project folder in a checkout.
+FROZEN =bool(getattr(sys, "frozen", False))   # the packaged voidrec.exe (see build.py), not "py app.pyw"
+# The program's own folder: next to voidrec.exe when packaged, the project folder in a checkout.
 ROOT = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent.parent
 # Read-only files that ship inside the package (web/, ffmpeg.exe); in a normal checkout they are in ROOT.
 BUNDLE = Path(getattr(sys, "_MEIPASS", ROOT))
 
 
 def _data_dir() -> Path:
-    """Where lolrec keeps what it creates while it runs: config.json, cache/ (champion icons, locks, the app window's
-    profile) and logs/. The standard place on Windows for that: the lolrec folder in %LOCALAPPDATA% (Local, not Roaming: it holds paths
-    and caches that belong to this PC). The environment variable LOLREC_DATA picks another folder (the tests use it)."""
-    custom = os.environ.get("LOLREC_DATA")
+    """Where Voidrec keeps what it creates while it runs: config.json, cache/ (champion icons, locks, the app window's
+    profile) and logs/. The standard place on Windows for that: the Voidrec folder in %LOCALAPPDATA% (Local, not Roaming: it holds paths
+    and caches that belong to this PC). The environment variable VOIDREC_DATA picks another folder (the tests use it)."""
+    custom = os.environ.get("VOIDREC_DATA")
     if custom:
         return Path(custom)
-    return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "lolrec"
+    return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "voidrec"
 
 
 DATA = _data_dir()
@@ -36,8 +36,8 @@ CONFIG_PATH = DATA / "config.json"
 CONFIG_VERSION = 6   # bump when a default changes in a way that existing config files must pick up
 
 DEFAULTS = {
-    # Where recordings + game data are stored (relative paths are relative to lolrec's data folder).
-    "library_dir": str(Path.home() / "Videos" / "lolrec"),
+    # Where recordings + game data are stored (relative paths are relative to Voidrec's data folder).
+    "library_dir": str(Path.home() / "Videos" / "voidrec"),
     # Where finished clips go. Empty = a "clips" folder inside library_dir.
     "clips_dir": "",
     # Automatic clean-up after every recorded game. 0 = no limit. Oldest games go first, never the newest.
@@ -56,7 +56,7 @@ DEFAULTS = {
     "video_quality": 30,           # lower = better picture and bigger files (about 2 GB per hour at 30, 1080p)
     "video_bitrate_mbps": 10,      # the most a busy moment may use at 1080p (a bigger picture gets more, by its size)
     "record_audio": True,          # also record the game's own sound (not music, voice chat or other programs)
-    # Start lolrec in the background when you sign in to Windows (the Windows start-up list is kept in sync with this).
+    # Start Voidrec in the background when you sign in to Windows (the Windows start-up list is kept in sync with this).
     "start_with_windows": True,
     "poll_interval": 1.0,
     # Give up if a game process is running but the game never starts (seconds).
@@ -72,7 +72,7 @@ DEFAULTS = {
     # When you click a marker, start playback this many seconds before it.
     "seek_lead_seconds": 3,
     # Where champion icons come from (Riot's public Data Dragon). They are downloaded once and cached
-    # in the "cache" folder in lolrec's data folder; the viewer shows initials if they cannot be fetched.
+    # in the "cache" folder in Voidrec's data folder; the viewer shows initials if they cannot be fetched.
     "ddragon_url": "https://ddragon.leagueoflegends.com",
     # Turret, minion and monster pictures (the game's own, which Data Dragon does not have) come from Community Dragon,
     # a fan-run copy of the game's files; cached the same way, a small drawn symbol is shown if they cannot be fetched.
@@ -153,7 +153,7 @@ def _migrate() -> None:
     # v3: recording always starts on the loading screen and every game mode is recorded - no longer settings
     raw.pop("start_on_loading_screen", None)
     raw.pop("record_modes", None)
-    # v4: lolrec records by itself - OBS is no longer used, so its settings go
+    # v4: Voidrec records by itself - OBS is no longer used, so its settings go
     for k in ("obs", "obs_autostart", "obs_path", "remux_mkv_to_mp4"):
         raw.pop(k, None)
     # v5: much smaller recordings, at 30 pictures a second instead of 60

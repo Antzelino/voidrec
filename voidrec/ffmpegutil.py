@@ -19,13 +19,13 @@ _PROGRESS_KEYS = {"frame", "fps", "bitrate", "total_size", "dup_frames", "drop_f
 
 
 def find_ffmpeg():
-    """The ffmpeg inside the packaged lolrec.exe; else the one of the imageio-ffmpeg package (a recent one: recording
+    """The ffmpeg inside the packaged voidrec.exe; else the one of the imageio-ffmpeg package (a recent one: recording
     needs it); else one on PATH."""
     global _cached
     if _cached:
         return _cached
     packaged = BUNDLE / "ffmpeg.exe"
-    own = os.environ.get("LOLREC_FFMPEG")      # a particular ffmpeg.exe (trying a new build of it)
+    own = os.environ.get("VOIDREC_FFMPEG")      # a particular ffmpeg.exe (trying a new build of it)
     if own and os.path.isfile(own):
         path = own
     elif FROZEN and packaged.is_file():
@@ -45,7 +45,7 @@ def probe(path) -> dict:
     ff = find_ffmpeg()
     if not ff:
         return {}
-    # stdin here and below: see Capture._mux - an ffmpeg that inherits lolrec's standard input can freeze
+    # stdin here and below: see Capture._mux - an ffmpeg that inherits Voidrec's standard input can freeze
     r = subprocess.run([ff, "-hide_banner", "-nostdin", "-i", str(path)], stdin=subprocess.DEVNULL, capture_output=True,
                        text=True, errors="replace", creationflags=_NOWIN, timeout=60)
     text = r.stderr or ""
@@ -64,12 +64,12 @@ def probe(path) -> dict:
 
 
 def run_ffmpeg(args, total_seconds=None, on_progress=None) -> None:
-    """Run ffmpeg (below normal priority, and tied to lolrec: it ends if lolrec does); call on_progress(0..1) while it
+    """Run ffmpeg (below normal priority, and tied to Voidrec: it ends if Voidrec does); call on_progress(0..1) while it
     encodes. Raises RuntimeError with ffmpeg's message."""
     from .capture import _bind_to_job      # (capture imports this module)
     ff = find_ffmpeg()
     if not ff:
-        raise RuntimeError("ffmpeg was not found - restart lolrec (Quit in its tray menu, then start it again): it installs a copy automatically.")
+        raise RuntimeError("ffmpeg was not found - restart Voidrec (Quit in its tray menu, then start it again): it installs a copy automatically.")
     cmd = [ff, "-hide_banner", "-loglevel", "error", "-nostdin", "-progress", "pipe:1", "-nostats", *args]
     p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                          errors="replace", creationflags=_NOWIN | _BELOW_NORMAL)

@@ -7,7 +7,7 @@ and newer). Only ctypes - there is no ready-made Python package for it, so the f
     s.stop()             # in silence). when: the moment of the piece's first frame, as time.monotonic() tells time.
 
 when is Windows' own time stamp of the piece (None if it gave none): the place a piece belongs is known exactly, however
-late it is read - after the capture was opened anew, after a piece was lost, when lolrec was busy (see capture._audio_loop).
+late it is read - after the capture was opened anew, after a piece was lost, when Voidrec was busy (see capture._audio_loop).
 The thread that reads runs at the highest priority short of real time. It does very little, but Windows keeps only 0.2 s
 of sound for it: at normal priority, on a busy PC (the tests running in parallel, Dec 2026), it read pieces up to 0.2 s
 late, now and then too late, and a capture opened anew while it waited left a hole too long to smooth over.
@@ -282,7 +282,7 @@ class ProcessSound:
         """Replace the running capture by a new one, losing as little sound as possible, and return it (None: we are being
         stopped). Windows can take a while to get the new one ready, so it is asked first and the old one is read until it is.
         Only then comes the switch - Windows will not start the new one before the old one is gone - a few calls, for which
-        lolrec's other threads are made to hand over quickly: waiting for them made the gap ten times as long. The new
+        Voidrec's other threads are made to hand over quickly: waiting for them made the gap ten times as long. The new
         capture's first pieces say by their time stamps how long the switch took (and Windows hands over ~30 ms of silence
         first): the recorder puts them in their place, and the gap is smoothed over (soundfix), also when Windows was slow
         to start the new one (.reopened says when this went on). Windows will not even get the new one ready (Initialize)

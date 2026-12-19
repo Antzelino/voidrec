@@ -1,6 +1,6 @@
-"""Logs one game's events while the built-in recorder (lolrec/capture.py, already filming) captures the video.
+"""Logs one game's events while the built-in recorder (voidrec/capture.py, already filming) captures the video.
 
-Result: <games folder>/<timestamp>_<champion>.mp4, and its events in lolrec's data folder (see lolrec/storage.py).
+Result: <games folder>/<timestamp>_<champion>.mp4, and its events in Voidrec's data folder (see voidrec/storage.py).
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def count_scores(players: list, events: list) -> None:
 class Session:
     def __init__(self, cfg: dict, lc, capture: Capture = None, stop=None):
         """capture: the recorder that is already filming this game (None = events only, no video).
-        stop: a threading.Event; when it is set (lolrec is quitting) the game is saved as far as it was recorded."""
+        stop: a threading.Event; when it is set (Voidrec is quitting) the game is saved as far as it was recorded."""
         self.cfg = cfg
         self.stop = stop
         self.lc = lc
@@ -162,7 +162,7 @@ class Session:
         last_alive = time.monotonic()
         while True:
             if self.stop is not None and self.stop.is_set():
-                log("lolrec is closing - saving the game as far as it was recorded.")
+                log("Voidrec is closing - saving the game as far as it was recorded.")
                 return
             t0 = time.monotonic()
             try:
@@ -214,7 +214,7 @@ class Session:
                     self._warned = True
                     log(f"WARNING: no video - {why}")
                     status.warn(f"No video for this game: {why}")
-                    status.notify("lolrec: recording without video",
+                    status.notify("Voidrec: recording without video",
                                   f"Events are still logged, but there is no video: {why}", "warning")
             if ended_at is None and not proc_seen and proc.available() and now - last_proc >= 5.0:
                 last_proc = now
@@ -298,7 +298,7 @@ class Session:
         self.game["analysisVersion"] = ANALYSIS_VERSION
         self._save("complete")
         self._report()
-        # only without a "GameEnd" (and not when lolrec itself is closing: the game is not over then)
+        # only without a "GameEnd" (and not when Voidrec itself is closing: the game is not over then)
         if self.result is None and not (self.stop is not None and self.stop.is_set()):
             clientresult.fill_in(self.id, started.timestamp(), self.game_time, done=self._notify)
         else:
@@ -313,7 +313,7 @@ class Session:
 
     def _store_video(self, src: Path) -> Path:
         now = self._games_folder()
-        if now and not same_folder(now, self.library):   # changed in Settings while the game was on (lolrec/move.py)
+        if now and not same_folder(now, self.library):   # changed in Settings while the game was on (voidrec/move.py)
             log(f"The games folder was changed during the game: saving it in {now}.")
             self.library = Path(now)
             self.library.mkdir(parents=True, exist_ok=True)

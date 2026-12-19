@@ -21,11 +21,11 @@ from .util import Changes, log, short_error
 SCAN_CLIENT_OPEN = 0.5
 SCAN_IDLE = 2.0
 CLIENT_CHECK = 5.0
-# "still here" lines in the log, so that a quiet stretch shows what lolrec was seeing (seconds)
+# "still here" lines in the log, so that a quiet stretch shows what Voidrec was seeing (seconds)
 ALIVE_CLIENT_OPEN = 300.0
 ALIVE_IDLE = 1800.0
 STILL_WAITING = 30.0          # during a wait that should be short (loading screen, the last game closing)
-PAUSED = 15.0                 # a short wait that took this much longer: the PC slept, or lolrec was held up
+PAUSED = 15.0                 # a short wait that took this much longer: the PC slept, or Voidrec was held up
 
 
 def processes() -> str:
@@ -47,11 +47,11 @@ def free_space(folder) -> float | None:
 
 
 class Stopped(Exception):
-    """lolrec is quitting (or restarting): leave the loop, saving whatever is being recorded."""
+    """Voidrec is quitting (or restarting): leave the loop, saving whatever is being recorded."""
 
 
 def keep_unfinished(library: Path) -> None:
-    """Recordings that were never saved (lolrec was killed, a power cut): move them to <library>/unfinished."""
+    """Recordings that were never saved (Voidrec was killed, a power cut): move them to <library>/unfinished."""
     for d in (library / ".recording").glob("*"):
         try:
             (d / livejoin.NAME).unlink(missing_ok=True)      # (half joined: no use without the end of it)
@@ -80,7 +80,7 @@ class Watcher:
             raise Stopped
         took = time.time() - before
         if took > seconds + PAUSED:
-            log(f"lolrec was paused for {took:.0f} s (the PC was asleep, or too busy to run it).")
+            log(f"Voidrec was paused for {took:.0f} s (the PC was asleep, or too busy to run it).")
 
     # ------------------------------------------------------------ waiting
 
@@ -193,11 +193,11 @@ class Watcher:
         drive = os.path.splitdrive(str(cfg["library_dir"]))[0] or "the drive"
         hours = free / 2e9
         if level == "full":
-            status.notify("lolrec: the drive is almost full",
+            status.notify("Voidrec: the drive is almost full",
                           f"Only {free / 1e9:.1f} GB left on {drive} - the next game may not fit. Delete old games, or "
                           "set a clean-up limit in Settings.", "warning")
         else:
-            status.notify("lolrec: the drive is getting full",
+            status.notify("Voidrec: the drive is getting full",
                           f"{free / 1e9:.0f} GB left on {drive} (about {hours:.0f} hours of games). Delete old games, or "
                           "set a clean-up limit in Settings.", "warning")
 
@@ -237,9 +237,9 @@ class Watcher:
             session.run(stats)
             return session
         except (Stopped, KeyboardInterrupt):
-            log("lolrec is stopping while a game is open.")
+            log("Voidrec is stopping while a game is open.")
             if stats is None:   # still on the loading screen: nothing worth keeping
-                self._discard(cap, "lolrec was closed before the game started")
+                self._discard(cap, "Voidrec was closed before the game started")
             raise
         except BaseException:   # a bug: never leave ffmpeg filming in the background (but delete nothing)
             log("Recording this game failed:\n" + traceback.format_exc().rstrip())

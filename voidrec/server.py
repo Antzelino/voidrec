@@ -1,6 +1,6 @@
 """The viewer's web server: browse recorded games, watch them with a filterable event timeline, make clips, settings.
 
-Runs inside the lolrec app (lolrec/app.py), next to the recorder; `py viewer.py` runs it on its own.
+Runs inside the Voidrec app (voidrec/app.py), next to the recorder; `py viewer.py` runs it on its own.
 """
 import json
 import logging
@@ -16,13 +16,13 @@ from flask import Flask, Response, abort, jsonify, request, send_file, send_from
 from werkzeug.exceptions import HTTPException
 from werkzeug.serving import ThreadedWSGIServer
 
-from lolrec import clips as clipmod
-from lolrec import filedrag, icon, icons, move, status, version, winsys
-from lolrec.config import BUNDLE, DATA, load_config, update_config
-from lolrec.ffmpegutil import find_ffmpeg, probe
-from lolrec.storage import (MOVING, delete_game, find_game, iter_games, library_path, plan_prune, prune, same_folder,
+from voidrec import clips as clipmod
+from voidrec import filedrag, icon, icons, move, status, version, winsys
+from voidrec.config import BUNDLE, DATA, load_config, update_config
+from voidrec.ffmpegutil import find_ffmpeg, probe
+from voidrec.storage import (MOVING, delete_game, find_game, iter_games, library_path, plan_prune, prune, same_folder,
                             save_game, summarize, upgrade_games, usage)
-from lolrec.util import log
+from voidrec.util import log
 
 WEB = BUNDLE / "web"
 app = Flask(__name__, static_folder=str(WEB), static_url_path="/static")
@@ -49,7 +49,7 @@ def guard():
     if request.host.rsplit(":", 1)[0] not in hosts and request.host not in hosts:
         abort(403)
     if request.method not in ("GET", "HEAD", "OPTIONS"):
-        if request.headers.get("X-LolRec") != "1":
+        if request.headers.get("X-Voidrec") != "1":
             abort(403)
         origin = request.headers.get("Origin")
         if origin and origin.split("://", 1)[-1] not in {request.host}:
@@ -99,7 +99,7 @@ def favicon():
 
 
 def _status_now() -> dict:
-    return status.snapshot() | {"app": "lolrec", "pid": os.getpid(), "version": version.version()}
+    return status.snapshot() | {"app": "voidrec", "pid": os.getpid(), "version": version.version()}
 
 
 @app.get("/api/status")
@@ -369,7 +369,7 @@ def _check_writable_dir(path_str, what):
         p = DATA / p
     try:
         p.mkdir(parents=True, exist_ok=True)
-        probe_file = p / ".lolrec-write-test"
+        probe_file = p / ".voidrec-write-test"
         probe_file.write_text("x")
         probe_file.unlink()
     except OSError as e:
@@ -520,7 +520,7 @@ def main():
     try:
         srv = make_server(c)
     except OSError as e:
-        print(f"Cannot use port {c['viewer']['port']} ({e.strerror or e}). Is lolrec already running? Open {url(c)}")
+        print(f"Cannot use port {c['viewer']['port']} ({e.strerror or e}). Is Voidrec already running? Open {url(c)}")
         sys.exit(1)
     print(f"Viewer running at {url(c)}  (Ctrl+C to quit)")
     if c["viewer"].get("open_browser", True):

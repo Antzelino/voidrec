@@ -1,4 +1,4 @@
-"""What is needed to debug somebody else's PC from their log alone: what PC and which lolrec it is, every crash, and
+"""What is needed to debug somebody else's PC from their log alone: what PC and which Voidrec it is, every crash, and
 one zip file with everything that they can send ("Save logs for support" in the tray menu).
 
 Nothing here may include summoner names, chat, or the game's command line (it holds login tokens)."""
@@ -23,7 +23,7 @@ WINDOWS = sys.platform.startswith("win")
 
 
 def version() -> str:
-    """Which lolrec this is: its version number, and where it comes from (lolrec.exe and when it was built, or a checkout)."""
+    """Which Voidrec this is: its version number, and where it comes from (voidrec.exe and when it was built, or a checkout)."""
     from .version import describe
     return describe()
 
@@ -122,10 +122,10 @@ def changed_settings(cfg: dict) -> dict:
 
 
 def system_lines() -> list:
-    """Everything about this PC and this lolrec that can matter. Each part may fail without taking the others along."""
+    """Everything about this PC and this Voidrec that can matter. Each part may fail without taking the others along."""
     cfg = load_config()
     parts = {
-        "lolrec": version,
+        "Voidrec": version,
         "program": lambda: f"{sys.executable} (Python {sys.version.split()[0]})",
         "windows": _windows_version,
         "processor": lambda: f"{_registry(r'HARDWARE\DESCRIPTION\System\CentralProcessor\0', 'ProcessorNameString') or platform.processor()}"
@@ -184,7 +184,7 @@ def _folder_lines(folder: Path) -> list:
 def _report_text() -> str:
     from .storage import iter_games, library_path, summarize
     cfg = load_config()
-    lines = [f"lolrec report, {time.strftime('%Y-%m-%d %H:%M:%S %z')}", "", "This PC:", *system_lines(), "",
+    lines = [f"Voidrec report, {time.strftime('%Y-%m-%d %H:%M:%S %z')}", "", "This PC:", *system_lines(), "",
              f"Now: {status.snapshot()}", "", "League programs running:"]
     lines += [f"  {p}" for p in proc.league_processes()] or ["  (none)"]
     lib = Path(cfg["library_dir"])
@@ -203,11 +203,11 @@ def _report_text() -> str:
 
 
 def save_report() -> Path:
-    """lolrec-logs-<time>.zip with the logs and a description of this PC, in the data folder's "reports" folder."""
+    """voidrec-logs-<time>.zip with the logs and a description of this PC, in the data folder's "reports" folder."""
     from .launcher import LOG_DIR
     out_dir = DATA / "reports"
     out_dir.mkdir(parents=True, exist_ok=True)
-    out = out_dir / f"lolrec-logs-{time.strftime('%Y-%m-%d_%H-%M-%S')}.zip"
+    out = out_dir / f"voidrec-logs-{time.strftime('%Y-%m-%d_%H-%M-%S')}.zip"
     try:
         report = _report_text()
     except Exception:

@@ -25,7 +25,7 @@ def scrub(text: str) -> str:
 
 
 def log(msg: str) -> None:
-    """One entry in lolrec's log (the app's output goes to logs/lolrec.log, see lolrec/launcher.py)."""
+    """One entry in Voidrec's log (the app's output goes to logs/voidrec.log, see voidrec/launcher.py)."""
     now = time.time()
     line = f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(now))}.{int(now * 1000) % 1000:03d} {scrub(str(msg))}\n"
     out = sys.stdout
@@ -66,10 +66,10 @@ def short_error(e: BaseException) -> str:
 
 
 def test_desktop(action: str, detail) -> bool:
-    """Under the test runner (env LOLREC_TEST_DESKTOP_LOG = a file), write what would have happened on the desktop
+    """Under the test runner (env VOIDREC_TEST_DESKTOP_LOG = a file), write what would have happened on the desktop
     (Explorer, clipboard, browser, notifications, the Windows start-up list...) to that file instead of
     doing it, so running the tests never touches the owner's real PC. Returns True when it was only logged."""
-    path = os.environ.get("LOLREC_TEST_DESKTOP_LOG")
+    path = os.environ.get("VOIDREC_TEST_DESKTOP_LOG")
     if not path:
         return False
     with open(path, "a", encoding="utf-8") as f:

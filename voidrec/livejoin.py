@@ -2,7 +2,7 @@
 is left (joining afterwards copies the whole recording: ~5 s per GB on a hard disk).
 
 The recorders write video.mkv and audio.mka exactly as before; those stay the safety net. A third ffmpeg (the joiner)
-reads both as they grow - lolrec copies the new bytes into two Windows pipes - and writes joining.mp4. When the recorders
+reads both as they grow - Voidrec copies the new bytes into two Windows pipes - and writes joining.mp4. When the recorders
 end, the pipes are closed, the joiner writes the index and is done. Only copying, no re-encoding: measured ~0.5% of one
 processor core at 22 Mbit/s, and as much extra writing to the disk as the recording itself. No graphics card.
 Capture decides whether the result is used (see Capture._live_usable); if not, it is joined at the end as before.
@@ -105,7 +105,7 @@ class LiveJoin:
         self.shift = shift
         self.started = time.monotonic()
         self._cancel = threading.Event()
-        tag = f"lolrec-{os.getpid()}-{int(time.time() * 1000) % 10**9}"
+        tag = f"Voidrec-{os.getpid()}-{int(time.time() * 1000) % 10**9}"
         self._feeders = [_Feeder(Path(video), video_writer, tag + "-v", self._cancel)]
         if audio is not None:
             self._feeders.append(_Feeder(Path(audio), audio_writer, tag + "-a", self._cancel))
@@ -117,7 +117,7 @@ class LiveJoin:
                 str(self.file)]
         self.errors = deque(maxlen=5)
         try:
-            # (stdin: never lolrec's own, see Capture._mux)
+            # (stdin: never Voidrec's own, see Capture._mux)
             self.proc = _spawn(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         except OSError:
             self._close_pipes()

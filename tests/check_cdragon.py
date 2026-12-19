@@ -1,5 +1,5 @@
-"""By hand, not part of run_all (it needs the internet): does Community Dragon really have every game picture lolrec asks
-for (lolrec/names.py GAME_PICTURES)? The tests use a stand-in site. Run it after changing that list, or when pictures
+"""By hand, not part of run_all (it needs the internet): does Community Dragon really have every game picture Voidrec asks
+for (voidrec/names.py GAME_PICTURES)? The tests use a stand-in site. Run it after changing that list, or when pictures
 stop showing up after a League patch (Riot moves files now and then).
 
     py tests/check_cdragon.py
@@ -10,8 +10,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import requests
 
-from lolrec.config import DEFAULTS
-from lolrec.names import GAME_PICTURES
+from voidrec.config import DEFAULTS
+from voidrec.names import GAME_PICTURES
 
 base = DEFAULTS["cdragon_url"].rstrip("/")
 bad = []

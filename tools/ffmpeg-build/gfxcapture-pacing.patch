@@ -1,4 +1,4 @@
-lolrec: gfxcapture takes only as many pictures from Windows as max_framerate needs.
+Voidrec: gfxcapture takes only as many pictures from Windows as max_framerate needs.
 
 Windows 10 has no "minimum update interval" for a capture, so it hands over one picture per screen refresh (144 a second on
 a 144 Hz screen) and the stock filter copies and converts every one. This costs the game frames. With this patch the
@@ -12,7 +12,7 @@ kept until shortly before the next picture is due, so Windows does not even copy
      SizeInt32 cap_size { 0, 0 };
      RECT client_area_offsets { 0, 0, 0, 0 };
 +
-+    // lolrec pacing: with "hold", the one buffer of the pool is kept until shortly before the next picture is due, so
++    // Voidrec pacing: with "hold", the one buffer of the pool is kept until shortly before the next picture is due, so
 +    // Windows copies no more pictures than are used
 +    int pool_size { CAPTURE_POOL_SIZE };
 +    bool hold { false };
@@ -25,7 +25,7 @@ kept until shortly before the next picture is due, so Windows does not even copy
      int64_t first_pts { 0 };
      int64_t last_pts { 0 };
 +
-+    // lolrec pacing (see process_frame_if_exists); times are in 100 ns
++    // Voidrec pacing (see process_frame_if_exists); times are in 100 ns
 +    int64_t pace_start { 0 };       // when the first picture was taken
 +    int64_t pace_slot { -1 };       // the last picture handed on, counted in 1/max_framerate from pace_start
 +    int64_t pace_early { 100000 };  // how long before the next one is due Windows is given the buffer back
@@ -106,10 +106,10 @@ kept until shortly before the next picture is due, so Windows does not even copy
 +        std::unique_ptr<GfxCaptureContextWgc> &wgctx = ctx->wgc;
 +        const AVRational timespan = AVRational{1, TIMESPAN_RES};
 +
-+        wgctx->held.Reset();   // lolrec pacing: give the buffer back, so Windows copies the next picture into it
++        wgctx->held.Reset();   // Voidrec pacing: give the buffer back, so Windows copies the next picture into it
  
 -        CHECK_HR_RET(capture_frame->get_SystemRelativeTime(&frame_time));
-+        // lolrec pacing: without it Windows hands out a picture for every screen refresh, and all of them are converted
++        // Voidrec pacing: without it Windows hands out a picture for every screen refresh, and all of them are converted
 +        // although max_framerate (and "-r") keep only some. Use the first picture of each 1/max_framerate and release
 +        // the others untouched.
 +        for (;;) {
@@ -156,7 +156,7 @@ kept until shortly before the next picture is due, so Windows does not even copy
      return ff_filter_frame(outlink, frame);
  }
  
-+// lolrec pacing: while the pool's buffer is held, sleep until shortly before the next picture is due
++// Voidrec pacing: while the pool's buffer is held, sleep until shortly before the next picture is due
 +static void pace_wait(AVFilterContext *avctx)
 +{
 +    GfxCaptureContext *cctx = CCTX(avctx->priv);

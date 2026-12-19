@@ -4,9 +4,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import PROJ, fresh_project
 import http.server, json, threading, time
 fresh_project()
-import lolrec.watcher as W, lolrec.proc as proc
-from lolrec.config import load_config
-from lolrec.liveclient import LiveClient
+import voidrec.watcher as W, voidrec.proc as proc
+from voidrec.config import load_config
+from voidrec.liveclient import LiveClient
 
 MODE = {"mode": "ARAM", "replay": False}
 class H(http.server.BaseHTTPRequestHandler):
@@ -65,7 +65,7 @@ dead = LiveClient("http://127.0.0.1:29993")
 t = time.time(); r = w._record_one(cfg3, dead, None, True)
 ok(r is None and caps[-1].discarded and time.time() - t < 25, f"process vanished before the game started -> discarded after {time.time()-t:.1f}s")
 ok(len(starts) == 3, "each of the three cases started a recording")
-# quitting lolrec in the middle of a game: the recorder stops quickly and saves the game as far as it got
+# quitting Voidrec in the middle of a game: the recorder stops quickly and saves the game as far as it got
 import threading
 stop = threading.Event()
 w2 = W.Watcher(stop=stop)

@@ -1,6 +1,6 @@
-"""The lolrec app recording a game: the recorder and the viewer in one process, its status line in the viewer, the
+"""The Voidrec app recording a game: the recorder and the viewer in one process, its status line in the viewer, the
 notifications, and that a code change during a game waits until the game is saved. Also the Start with Windows
-setting. The recorder films a generated picture here (LOLREC_TEST_CAPTURE=fake, see common.py)."""
+setting. The recorder films a generated picture here (VOIDREC_TEST_CAPTURE=fake, see common.py)."""
 import http.server
 import json
 import sys
@@ -19,7 +19,7 @@ API_PORT = 29995
 setup(live_client_url=f"http://127.0.0.1:{API_PORT}", post_game_max_seconds=3, poll_interval=0.5, lost_grace_seconds=6)
 
 # ---- a mock League game: starts when the server starts; its end is set once the code has been changed mid-game, so that
-# the game outlasts the moment a restart would otherwise come (2 s of quiet files, see lolrec/app.py)
+# the game outlasts the moment a restart would otherwise come (2 s of quiet files, see voidrec/app.py)
 GAME = {"t0": None, "end": None}
 END = Ending(click=1.0)     # the game closes a second after the recorder was shown its end (see common.Ending)
 ev = lambda i, t, n, **k: {"EventID": i, "EventName": n, "EventTime": t, **k}
@@ -63,8 +63,8 @@ def play_game():
 
 
 def shows(pg, text, timeout=30000):
-    """Wait until the viewer's status line says `text`. The page is not asked to look: lolrec tells it of every change
-    the moment it happens (it used to ask every 3 s, and nothing asks any more), also after lolrec has restarted."""
+    """Wait until the viewer's status line says `text`. The page is not asked to look: Voidrec tells it of every change
+    the moment it happens (it used to ask every 3 s, and nothing asks any more), also after Voidrec has restarted."""
     pg.wait_for_function("t => document.querySelector('#recText').textContent.includes(t)", arg=text, polling=150,
                          timeout=timeout)
 
@@ -79,7 +79,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch()
         pg = b.new_page(viewport={"width": 1500, "height": 1000})
-        asked = []      # the page asking for the status (it did every 3 s: now lolrec tells it, see shows())
+        asked = []      # the page asking for the status (it did every 3 s: now Voidrec tells it, see shows())
         pg.on("request", lambda r: asked.append(r.url) if r.url.endswith("/api/status") else None)
         pg.goto(BASE)
         pg.wait_for_function("document.querySelector('#recText').textContent.includes('waiting for a game')")
@@ -98,7 +98,7 @@ try:
         foot(pg, "app_status_recording.png")
 
         # ---- the code changes mid-game: the app must not restart until the game is saved
-        touch("lolrec/names.py")
+        touch("voidrec/names.py")
         GAME["end"] = time.time() - GAME["t0"] + AFTER_CHANGE
         seen = []
         while (st := status()) and st["state"] in ("recording", "saving", "loading"):
@@ -142,7 +142,7 @@ try:
         cfg = json.loads((PROJ / "config.json").read_text())
         ok(cfg.get("start_with_windows", True) is True, "saved to config.json (true is the default, so it is not written out)")
         ok("autostart\ton" in desktop() and "app.pyw --autostart" in desktop().split("autostart\ton")[-1].splitlines()[0],
-           "turning on Start with Windows adds lolrec to the Windows start-up list")
+           "turning on Start with Windows adds Voidrec to the Windows start-up list")
         pg.locator("#dlgSettings").screenshot(path=str(SHOTS / "app_settings.png"))
         pg.uncheck("#stAutostart"); pg.click("#stSave")
         pg.wait_for_function("document.querySelector('#stMsg').textContent === 'Saved.'")

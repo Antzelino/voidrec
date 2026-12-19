@@ -11,7 +11,7 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function api(path, opts = {}) {
-  const o = {...opts, headers: {"X-LolRec": "1", ...(opts.headers || {})}};
+  const o = {...opts, headers: {"X-Voidrec": "1", ...(opts.headers || {})}};
   if (o.body && typeof o.body !== "string") { o.body = JSON.stringify(o.body); o.headers["Content-Type"] = "application/json"; }
   const r = await fetch(path, o);
   let data = null; try { data = await r.json(); } catch {}
@@ -19,7 +19,7 @@ async function api(path, opts = {}) {
   return data;
 }
 
-// what goes wrong in this page is written to lolrec's log (the same message once)
+// what goes wrong in this page is written to Voidrec's log (the same message once)
 const reported = new Set();
 function report(message) {
   if (reported.has(message) || reported.size >= 20) return;
@@ -67,7 +67,7 @@ function fmtBytes(n) {
 }
 
 /* ============================================================ preferences (this browser only) */
-const PREF_KEY = "lolrec.prefs";
+const PREF_KEY = "voidrec.prefs";
 const prefs = Object.assign({showOthers: false, hidden: [], quality: "balanced", custom: 15,
   sideW: 320, volume: 1, muted: false}, (() => {
   try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; } })());
@@ -198,7 +198,7 @@ async function loadGames() {
   }
   const id = S.cur && S.cur.id;
   document.querySelectorAll("#glist .item").forEach(e => e.classList.toggle("sel", e.dataset.id === id));
-  // the header says what the row says (a game's result can arrive later, see lolrec/clientresult.py)
+  // the header says what the row says (a game's result can arrive later, see voidrec/clientresult.py)
   if (id && S.games.some(g => g.id === id)) renderHeader(came.includes(id));
   document.querySelectorAll("#glist .item").forEach(e => { if (came.includes(e.dataset.id)) fadeIn(e.querySelector(".res")); });
 }
@@ -229,9 +229,9 @@ async function loadStorage() {
 
 async function refreshLists() { await loadGames(); await loadStorage(); }
 
-/* ============================================================ recorder status (when lolrec runs with its recorder)
-   lolrec sends it the moment it changes (an event stream that the browser keeps open, and opens again by itself after
-   lolrec restarts); loadStatus() looks once (when the window comes to the front). One at a time, in the order they came. */
+/* ============================================================ recorder status (when Voidrec runs with its recorder)
+   Voidrec sends it the moment it changes (an event stream that the browser keeps open, and opens again by itself after
+   Voidrec restarts); loadStatus() looks once (when the window comes to the front). One at a time, in the order they came. */
 let recWas = null, openTries = 0, libSeen = 0, shownN = null, showTries = 0, showing = false, statusQueue = Promise.resolve();
 const gotStatus = s => (statusQueue = statusQueue.then(() => useStatus(s)).catch(() => {}));
 async function loadStatus() { let s; try { s = await api("/api/status"); } catch { return; } return gotStatus(s); }
@@ -263,7 +263,7 @@ async function useStatus(s) {
           if (done) [...document.querySelectorAll("#glist .item")].find(e => e.dataset.id === id)?.scrollIntoView({block: "nearest"});
         }
       }
-      if (done || ++showTries >= 3) { shownN = ask; showTries = 0; }   // (lolrec may be restarting: else again at the next look)
+      if (done || ++showTries >= 3) { shownN = ask; showTries = 0; }   // (Voidrec may be restarting: else again at the next look)
     } finally { showing = false; }
   }
   // a game's record changed in the background (its Win / Lose arrived): the list and the header show it at once
@@ -282,14 +282,14 @@ async function useStatus(s) {
   }
   // a game just finished: show it in the list right away (and open it if nothing else is open)
   if (recWas && recWas !== "waiting" && st === "waiting") {
-    try { await refreshLists(); } catch { return; }   // (lolrec may be restarting: try again at the next look)
+    try { await refreshLists(); } catch { return; }   // (Voidrec may be restarting: try again at the next look)
     if (!S.cur && S.games.length) {
       await openGame(S.games[0].id);
       if (!S.cur && ++openTries < 3) return;          // (the same for the game itself, but not for ever)
     }
   }
   openTries = 0;
-  if (st) recWas = st;     // (no state = lolrec has just restarted and its recorder has not reported yet: what it was doing before still counts)
+  if (st) recWas = st;     // (no state = Voidrec has just restarted and its recorder has not reported yet: what it was doing before still counts)
 }
 
 function unloadVideo() { video.pause(); video.removeAttribute("src"); video.load(); }
@@ -318,7 +318,7 @@ async function deleteGame(id) {
 
 function clearGame() {
   S.cur = null; S.shown = []; S.clip = null;
-  $("#title").textContent = "No games yet"; $("#meta").textContent = "Play a game while lolrec is running; it shows up here when it ends."; $("#meta").title = "";
+  $("#title").textContent = "No games yet"; $("#meta").textContent = "Play a game while Voidrec is running; it shows up here when it ends."; $("#meta").title = "";
   $("#gameActions").hidden = true; $("#clipPanel").hidden = true; $("#titleIcon").innerHTML = "";
   $("#lanes").innerHTML = ""; $("#ruler").innerHTML = ""; $("#mlist2").innerHTML = ""; $("#chips").innerHTML = ""; $("#mcount").textContent = "";
   $("#ovlayer").innerHTML = ""; $("#clock").textContent = "";
@@ -389,7 +389,7 @@ video.addEventListener("error", () => {
   const err = video.error || {};
   report(`video did not play: ${video.getAttribute("src")} (error ${err.code}: ${err.message})`);
   const nv = $("#novideo"); nv.hidden = false; video.style.display = "none";
-  nv.textContent = "This video file could not be played. It may be damaged (for example if lolrec or Windows stopped while it was being recorded).";
+  nv.textContent = "This video file could not be played. It may be damaged (for example if Voidrec or Windows stopped while it was being recorded).";
   syncControls();
 });
 
@@ -812,7 +812,7 @@ function stepFrame(dir) {
 }
 
 /* The playhead, the highlighted event and the clock follow the video: at every frame while something moves (the video
-   plays or jumps, the timeline is dragged), else a few times a second. (At every frame all the time, lolrec's window cost
+   plays or jumps, the timeline is dragged), else a few times a second. (At every frame all the time, Voidrec's window cost
    about 1.5% of a processor core just being on screen - next to a game, on a second monitor.) */
 let tickFrame = 0, tickTimer = 0;
 function nextTick(moving) {
@@ -844,7 +844,7 @@ function tick() {
 /* ============================================================ behave like an app, not a web page
    Switched off: the browser's right-click menu, its shortcuts (print, save, find, view source, back/forward...),
    dragging things around and dropping files in. Kept: selecting text, copy/paste, zoom, F5. (Edge's pop-up over selected
-   text is a setting of the window's own profile: see lolrec/winsys.py. Ctrl+N/T/W cannot be blocked by a page.) */
+   text is a setting of the window's own profile: see voidrec/winsys.py. Ctrl+N/T/W cannot be blocked by a page.) */
 document.addEventListener("contextmenu", e => e.preventDefault());
 // clips are meant to be dragged out (onto Discord, a folder); nothing else is
 document.addEventListener("dragstart", e => { const el = e.target.closest ? e.target : e.target.parentElement; if (!el.closest(".clipitem[draggable=true]")) e.preventDefault(); });
@@ -950,7 +950,7 @@ function renderClipPanel(keepInputs = false) {
   $("#cpLen").textContent = `${(S.clip.b - S.clip.a).toFixed(2)} s`;
   const busy = S.lastJob && (S.lastJob.state === "queued" || S.lastJob.state === "running");
   $("#cpCreate").disabled = !S.cfg.ffmpeg || !!busy;
-  if (!S.cfg.ffmpeg) { $("#cpStatus").hidden = false; $("#cpMsg").textContent = "ffmpeg is missing - restart lolrec (it installs it)."; }
+  if (!S.cfg.ffmpeg) { $("#cpStatus").hidden = false; $("#cpMsg").textContent = "ffmpeg is missing - restart Voidrec (it installs it)."; }
 }
 for (const [id, which] of [["#cpA", "a"], ["#cpB", "b"]]) {
   $(id).addEventListener("change", e => {
@@ -1072,7 +1072,7 @@ $("#clist").onclick = e => {
   const quality = String(c.quality || ""), named = quality.startsWith("size:") ? `Fit under ${quality.slice(5)} MB` : quality === "best" ? "Best" : quality === "balanced" ? "Balanced" : quality;
   endRename(); $("#dcTitle").textContent = c.name; $("#dcMeta").textContent = [fmtClock(Math.floor(c.duration)), fmtBytes(c.bytes), named].filter(Boolean).join(" · ");
   video.pause(); previewEnd = null;                                       // the game video does not play on behind the clip
-  clipVideo.volume = video.volume; clipVideo.muted = video.muted;          // one volume for lolrec
+  clipVideo.volume = video.volume; clipVideo.muted = video.muted;          // one volume for Voidrec
   clipVideo.src = `/api/clips/${enc(c.id)}/video`;
   $("#dlgClip").showModal();
 };
@@ -1112,7 +1112,7 @@ $("#dcForm").onsubmit = async e => {
   }
 };
 // drag a clip into a chat, a folder, anywhere that takes a file. A page can only drag a download (which only folders
-// take), so it stops its own drag and lolrec carries on with the file itself, while the button is still held.
+// take), so it stops its own drag and Voidrec carries on with the file itself, while the button is still held.
 $("#clist").addEventListener("dragstart", e => {
   const it = e.target.closest(".item[data-i]"), c = it && clipsCache[+it.dataset.i];
   e.preventDefault();
@@ -1153,10 +1153,10 @@ function stFill(s) {
   $("#stBefore").value = toMs(s.clip_before_seconds); $("#stAfter").value = toMs(s.clip_after_seconds); $("#stLead").value = toMs(s.seek_lead_seconds);
   stUsage = s.usage; stDrive0 = ((s.drives && s.drives.games && s.drives.games.drive) || "").toLowerCase();
   showDrives(s.drives); stPlan = null;
-  const v = s.version || {};       // which lolrec this is (for bug reports), quietly in the corner
+  const v = s.version || {};       // which Voidrec this is (for bug reports), quietly in the corner
   $("#stVersion").textContent = v.version ? `v${v.version}` : "version unknown";
   $("#stVersion").title = v.version ? [v.commit && `commit ${v.commit}`, v.built && `built ${v.built}`, v.changed && "with changes not committed yet"].filter(Boolean).join(", ") : "";
-  $("#stFfmpeg").textContent = s.ffmpeg ? "" : "ffmpeg was not found - clips cannot be made. Restart lolrec (Quit in its tray menu, then start it again): it installs it.";
+  $("#stFfmpeg").textContent = s.ffmpeg ? "" : "ffmpeg was not found - clips cannot be made. Restart Voidrec (Quit in its tray menu, then start it again): it installs it.";
   if (moveRunning(s.move)) {    // a move is on its way: the fields show where to, and wait for it
     const m = s.move, follows = m.clipsDir.toLowerCase() === (m.library.replace(/[\\/]+$/, "") + "\\clips").toLowerCase();
     $("#stLib").value = m.library; $("#stClips").value = follows ? "" : m.clipsDir;
@@ -1190,7 +1190,7 @@ $("#dlgSettings").addEventListener("input", e => {
 $("#dlgSettings").addEventListener("change", stSync);
 
 /* ------------------------------------------------ the folders: free space by each one, and moving what is in them
-   Changing a folder moves lolrec's games / clips there when you save (lolrec/move.py). While you type, the note under the
+   Changing a folder moves Voidrec's games / clips there when you save (voidrec/move.py). While you type, the note under the
    fields says what would move and whether it fits; while it moves, how far it is (here and under the list on the left). */
 const near = d => d.free < 20e9, full = d => d.free < 3e9;      // (a game takes about 2 GB an hour)
 function driveNote(el, d, show = true) {
@@ -1247,7 +1247,7 @@ function showMove(m) {
   box.classList.remove("bad"); bar.hidden = true;
   if (running) {
     const what = nWhat(m.games, m.clips);
-    if (m.state === "waiting") text.textContent = `Waiting for the game to end (or the clip to be made), then lolrec moves your ${what} to the new folder.`;
+    if (m.state === "waiting") text.textContent = `Waiting for the game to end (or the clip to be made), then Voidrec moves your ${what} to the new folder.`;
     else {
       text.textContent = `Moving ${what} to the new folder... ${fmtBytes(m.done)} of ${fmtBytes(m.bytes)}`;
       bar.hidden = false; bar.firstElementChild.style.width = clamp(m.bytes ? m.done / m.bytes * 100 : 0, 0, 100) + "%";
@@ -1299,7 +1299,7 @@ async function afterMove(m) {
   if (S.games.some(g => g.id === id)) await openGame(id); else if (S.games.length) await openGame(S.games[0].id); else clearGame();
 }
 
-// "Browse...": Windows' own folder window (opened by lolrec on this PC - a web page cannot get a folder's path itself)
+// "Browse...": Windows' own folder window (opened by Voidrec on this PC - a web page cannot get a folder's path itself)
 async function pickFolder(what) {
   const field = $(what === "clips" ? "#stClips" : "#stLib"), buttons = [$("#stLibPick"), $("#stClipsPick")];
   buttons.forEach(b => b.disabled = true);
@@ -1398,7 +1398,7 @@ $("#stSave").onclick = async () => {
 /* ============================================================ resizable panes
    Left column: drag the thin bar between it and the main area. Events column: drag the handle between the video and
    Events. The video always takes whatever width is left (and the top part whatever height is left), so the window never
-   needs a scrollbar. Both widths are remembered in this browser (lolrec's window keeps its profile in the data folder). */
+   needs a scrollbar. Both widths are remembered in this browser (Voidrec's window keeps its profile in the data folder). */
 const rootEl = document.documentElement;
 const sideMax = () => Math.min(560, Math.round(innerWidth * 0.5));
 let sideLo = 240;   // the narrowest the column may be: the width at which its widest row still fits completely
