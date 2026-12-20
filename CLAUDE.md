@@ -22,7 +22,9 @@ every point is answered (fixed, or explained why not).
   `launcher.py`/`app.pyw` makes the launcher replace itself (76). Crashes are restarted with back-off. Log: `logs/voidrec.log`.
   So after editing code there is nothing to restart by hand; `web/` is served fresh (F5).
 - `voidrec/oldname.py` - the app was called **lolrec** until Dec 2026: at start its data folder `%LOCALAPPDATA%\\lolrec` is renamed to `voidrec` (never while the old one runs) and its start-up entry removed. The owner's games folder still says lolrec.
-- `voidrec/tray.py` (ctypes Shell_NotifyIcon, no packages), `voidrec/icon.py` (icon drawn in code: tray, exe icon, favicon),
+- `voidrec/tray.py` (ctypes Shell_NotifyIcon, no packages; also `WindowIcon`, once a second, for Voidrec's window: 16/32 px
+  icons for the title and old-style Alt+Tab, and for the taskbar (24 px) an `.ico` of every size named in the window's
+  `AppUserModel` settings - one 32 px icon shrunk into 24 was blurry, one 24 px icon stretched in Alt+Tab too), `voidrec/icon.py` (icon drawn in code: tray, exe icon, favicon),
   `voidrec/winsys.py` (Run key `HKCU\...\Run\voidrec`, message boxes, Voidrec's own window = Edge/Chrome `--app` with a profile in `cache/window` of the data folder),
   `voidrec/status.py` (recorder state -> tray + `/api/status` + the viewer's bottom-left line + notifications).
 - **Logs are how other people's problems get debugged** (`util.log`, `voidrec/diag.py`: PC description, crash hooks, the support zip).
