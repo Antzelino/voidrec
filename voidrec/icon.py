@@ -136,11 +136,11 @@ def favicon() -> bytes:
     return _cache["fav"]
 
 
-def write_ico(path) -> None:
+def write_ico(path, sizes=ICO_SIZES) -> None:
     """Save the icon as a .ico file (for the exe's icon, see build.py), if it is not there yet."""
     from pathlib import Path
     path = Path(path)
-    data = ico()
+    data = ico(sizes=sizes)
     if path.is_file() and path.read_bytes() == data:
         return
     path.parent.mkdir(parents=True, exist_ok=True)

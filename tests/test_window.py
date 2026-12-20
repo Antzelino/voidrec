@@ -145,6 +145,68 @@ def wait(cond, secs, what):
     return None
 
 
+def taskbar_icon(hwnd):
+    """Alt+Tab gets the logo at 32 px, the taskbar a file with every size (one 32 px icon squeezed into its 24 was blurry)."""
+    from voidrec import tray
+
+    class Info(ctypes.Structure):
+        _fields_ = [("fIcon", wintypes.BOOL), ("x", wintypes.DWORD), ("y", wintypes.DWORD),
+                    ("mask", wintypes.HBITMAP), ("color", wintypes.HBITMAP)]
+
+    class Bitmap(ctypes.Structure):
+        _fields_ = [("type", ctypes.c_long), ("width", ctypes.c_long), ("height", ctypes.c_long), ("stride", ctypes.c_long),
+                    ("planes", wintypes.WORD), ("bits", wintypes.WORD), ("data", ctypes.c_void_p)]
+    gdi = ctypes.WinDLL("gdi32")
+    gdi.GetObjectW.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p]
+    gdi.DeleteObject.argtypes = [wintypes.HANDLE]
+    info_of = ctypes.WinDLL("user32").GetIconInfo
+    info_of.argtypes = [wintypes.HICON, ctypes.POINTER(Info)]
+
+    def width(h):
+        i, b = Info(), Bitmap()
+        if not info_of(h, ctypes.byref(i)):
+            return 0
+        gdi.GetObjectW(i.color, ctypes.sizeof(b), ctypes.byref(b))
+        gdi.DeleteObject(i.color)
+        gdi.DeleteObject(i.mask)
+        return b.width
+
+    icons = tray.WindowIcon()
+    scale = (tray.user32.GetDpiForWindow(hwnd) or 96) / 96
+
+    def held():     # (Edge sets its own icon once more while the page loads: the app looks again every second)
+        icons.apply()                    # (finds the window itself, on the tests' desktop only)
+        time.sleep(0.3)
+        mine = icons._icons.get((1, round(32 * scale)))
+        return mine if mine and tray._ask(hwnd, tray.WM_GETICON, 1) == mine else None
+    big = wait(held, 10, "the window's icon")
+    small = tray._ask(hwnd, tray.WM_GETICON, 0)
+    ok(big and width(big) == round(32 * scale) and width(small) == round(16 * scale),
+       f"the window holds the logo at Alt+Tab's size: {width(big or 0)} px, small {width(small)} px")
+
+    def setting(pid):
+        from voidrec.procaudio import _guid, _release
+        store = ctypes.c_void_p()
+        tray.shell32.SHGetPropertyStoreForWindow(hwnd, ctypes.byref(_guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99")),
+                                                 ctypes.byref(store))
+        try:
+            return tray._window_property(store, pid)
+        finally:
+            _release(store)
+    file = icons.icon_file()
+    data = file.read_bytes()
+    sizes = {data[6 + 16 * n] or 256 for n in range(data[4])}
+    ok(setting(3) == f"{file},0" and setting(5) == icons.APP_ID and {24, 30, 36} <= sizes,
+       f"the taskbar is pointed at a file with its sizes: {setting(3)} {sorted(sizes)}")
+    ok("app.pyw" in (setting(2) or "") and setting(4) == "Voidrec", f"pinned, it would start Voidrec: {setting(2)}")
+    icons.apply()
+    ok(tray._ask(hwnd, tray.WM_GETICON, 1) == big, "looking again changes nothing")
+    tray.user32.SendMessageTimeoutW(hwnd, tray.WM_SETICON, 1, 0, 0x2, 500, ctypes.byref(ctypes.c_size_t()))
+    icons.apply()
+    ok(tray._ask(hwnd, tray.WM_GETICON, 1) == big, "an icon the window lost is put back")
+    icons.close()
+
+
 def app_part():
     # the real window (on the hidden desktop, and off to the side there too)
     desk.start(cmd + ["--window-position=-3000,100"])
@@ -156,6 +218,7 @@ def app_part():
             except (PermissionError, ValueError): return None
         kept = (wait(prefs, 10, "Edge's settings file") or [{}])[0].get("edge_quick_search", {}).get("show_mini_menu")
         ok(kept is False, f"the real window starts with the setting in place ({kept})")
+        taskbar_icon(w[0][0])
         user32.PostMessageW(w[0][0], 0x0010, 0, 0)       # WM_CLOSE: what the X button does
         gone = wait(lambda: not browser_pids(), 20, "exit")
         ok(gone, f"closing the window ends it completely (still running: {sorted(browser_pids())})")
