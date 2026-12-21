@@ -1315,6 +1315,10 @@ $("#stClipsPick").onclick = () => pickFolder("clips");
 async function openSettings() {
   let s; try { s = await api("/api/settings"); } catch (e) { return toast(e.message, true); }
   stFill(s);
+  await loadInstall();
+  $("#stInstallRow").hidden = !(inst && inst.installable);
+  $("#stInstalled").hidden = !(inst && inst.installed);
+  if (inst && inst.installed) $("#stInstalled").textContent = `Voidrec is installed in ${inst.dir}. To remove it, use Windows' Settings > Apps.`;
   $("#stMsg").textContent = ""; $("#stPlan").hidden = true;
   $("#dlgSettings").showModal(); showCleanupPlan();
   if (moveRunning(s.move)) followMove();
@@ -1380,6 +1384,34 @@ $("#stSave").onclick = async () => {
     if (moves && S.cur) await openGame(S.cur.id);
   }
 };
+
+/* ============================================================ installing (the welcome card, and Settings > Startup)
+   voidrec.exe is its own installer (voidrec/install.py): "Install" copies it to a standard place and makes the shortcuts that
+   were ticked; "Keep running from here" is remembered, and the card is not shown again (Settings still offers it). */
+let inst = null;
+async function loadInstall() { try { inst = await api("/api/install"); } catch { inst = null; } return inst; }
+function openInstall() {
+  if (!inst || !inst.installable) return;
+  const name = (inst.from || "").split(/[\\/]/).filter(Boolean).pop() || inst.from;
+  $("#instDeleteText").textContent = `Delete this copy (in "${name}") afterwards`;
+  $("#instWhere").textContent = `Installed in ${inst.dir}`;
+  $("#instMsg").hidden = true; $("#instGo").disabled = $("#instKeep").disabled = false;
+  if ($("#dlgSettings").open) $("#dlgSettings").close();
+  $("#dlgInstall").showModal();
+}
+$("#instKeep").onclick = async () => { $("#dlgInstall").close(); try { await api("/api/install/decline", {method: "POST"}); } catch {} };
+$("#instGo").onclick = async () => {
+  const msg = $("#instMsg"); msg.hidden = true; $("#instGo").disabled = $("#instKeep").disabled = true;
+  try {
+    await api("/api/install", {method: "POST", body: {startup: $("#instStartup").checked, startMenu: $("#instMenu").checked,
+      desktop: $("#instDesktop").checked, deleteOriginal: $("#instDelete").checked}});
+    msg.classList.remove("bad"); msg.textContent = "Installed. Voidrec is reopening from its new place..."; msg.hidden = false;
+  } catch (e) { msg.classList.add("bad"); msg.textContent = e.message; msg.hidden = false; $("#instGo").disabled = $("#instKeep").disabled = false; }
+};
+$("#dlgInstall").addEventListener("cancel", e => e.preventDefault());    // (Esc must not count as an answer: use the buttons)
+$("#stInstall").onclick = async () => { await loadInstall(); openInstall(); };
+// the first time this copy is opened: ask, unless a game is being recorded (then the next time the window opens)
+loadInstall().then(i => { if (i && i.offer && !i.busy) openInstall(); });
 /* ============================================================ start */
 (async () => {
   try { S.cfg = Object.assign(S.cfg, await api("/api/config")); } catch {}

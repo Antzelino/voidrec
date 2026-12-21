@@ -80,6 +80,15 @@ Use `py` (the Python `Start Voidrec.bat` uses). The tests drive the viewer in a 
 notifications, change Windows start-up, or film your screen, except two suites that open small windows of their own for a few
 seconds (to test the recorder for real, and Voidrec's window).
 
+## Installing
+
+`voidrec/install.py`: the exe is its own installer (per user: `%LOCALAPPDATA%\Programs\Voidrec\voidrec.exe`, Start menu /
+desktop `Voidrec.lnk` made through PowerShell, an `HKCU` Uninstall entry that runs `voidrec.exe --uninstall`, the existing Run
+key for start-up). The welcome card and Settings button are `#dlgInstall` in `web/`; the server side is `/api/install`
+(`GET` state, `POST` install, `/decline`) and `/api/quit` (the uninstaller asks a running Voidrec to close). Installing copies
+the exe, then ~1 s later starts the installed copy with `--supervise --open --handover` and quits itself. `test_install.py`
+runs it all with `VOIDREC_INSTALL_DIR`, `VOIDREC_TEST_INSTALLABLE` and `VOIDREC_TEST_EXE`; only the file copy is real.
+
 ## Building the exe
 
 `py build.py` (what `Build Voidrec.bat` runs) builds `dist/voidrec.exe` with PyInstaller (installed from `requirements-build.txt`

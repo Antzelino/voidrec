@@ -256,13 +256,13 @@ dialog { will-change: transform; }
 #dcName { flex: 1; min-width: 0; }
 #dcMsg:not(:empty) { color: #ee8a85; padding: 0 14px 8px; }
 #dcMeta { padding: 8px 14px; }
-.st-grid { padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 140px); overflow: auto; }   /* (140: title bar, Save bar, a margin) */
+.st-grid, .inst-grid { padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 140px); overflow: auto; }   /* (140: title bar, Save bar, a margin) */
 .st-grid input.wide { width: 100%; }
 .st-folder { display: flex; gap: 6px; align-items: flex-end; }   /* a folder: its field and "Browse..." */
 .st-folder input { flex: 1; min-width: 0; }
-.st-grid label { flex-wrap: wrap; color: var(--text); }
-.st-grid label.chk { min-height: 24px; }   /* rows with and without a number box are the same height */
-.st-grid input[type=radio], .st-grid input[type=checkbox] { margin: 0; }   /* flush with the headings and boxes above */
+.st-grid label, .inst-grid label { flex-wrap: wrap; color: var(--text); }
+.st-grid label.chk, .inst-grid label.chk { min-height: 24px; }   /* rows with and without a number box are the same height */
+.st-grid input[type=radio], .st-grid input[type=checkbox], .inst-grid input[type=checkbox] { margin: 0; }   /* flush with the headings and boxes above */
 #stPlan .btn { display: flex; width: max-content; margin-top: 8px; }
 .st-grid input[type=number] { width: 66px; }     /* five digits plus the up/down arrows */
 .st-line { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }   /* one sentence: no extra gap between its parts */

@@ -65,6 +65,10 @@ def sync_autostart(enabled: bool) -> None:
         return
     if not WINDOWS:
         return
+    from . import install
+    if enabled and install.other_copy_installed():
+        log("Start with Windows: this copy runs beside an installed one, which keeps the start-up entry.")
+        return
     import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:

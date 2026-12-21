@@ -173,7 +173,10 @@ try:
     desk = DESKTOP_LOG.read_text(encoding="utf-8")
     exe = str(RUN / "voidrec.exe")
     ok(f"{exe} --autostart" in desk, "the start-up entry points at the exe")
-    ok("shortcut" not in desk and "voidrec.lnk" not in desk, "it adds no Start-menu entry (that is for an installer)")
+    ok("shortcut" not in desk and "voidrec.lnk" not in desk, "it adds no Start-menu entry (only the installer does)")
+    inst = requests.get(BASE + "/api/install").json()
+    ok(inst["installable"] and inst["offer"] and not inst["installed"] and inst["dir"].lower().endswith(r"programs\voidrec"),
+       f"a packaged exe that is not installed offers to be (and would go to Programs\\Voidrec): {inst}")
     ok((DATA_RUN / "cache" / "welcomed").is_file() and (DATA_RUN / "logs" / "voidrec.log").is_file(),
        "its cache and log are in the data folder (%LOCALAPPDATA%/voidrec)")
     ok("open-viewer" in desk, "the first start opens the viewer")

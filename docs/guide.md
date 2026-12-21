@@ -168,9 +168,25 @@ Double-click `Build Voidrec.bat` (after `Start Voidrec.bat` has run once). It ma
 running, it asks you to quit it first. The exe is one file of about 19 MB with Python, every package and ffmpeg inside, so it
 runs on any Windows 10/11 PC with nothing installed. Put it in any folder and double-click it.
 
-It uses the same settings and games as the other Voidrec, and starts with Windows. To update it, quit Voidrec, replace the file
-and start it. While running it unpacks about 35 MB into your Temp folder and removes that when it ends. Some antivirus programs
+It uses the same settings and games as the other Voidrec. To update it, quit Voidrec, replace the file and start it. While running it unpacks about 35 MB into your Temp folder and removes that when it ends. Some antivirus programs
 distrust single-file programs made this way; if yours blocks it, allow it.
+
+## Installing
+
+`voidrec.exe` is its own installer, so there is nothing else to download. The first time you open a copy that is not installed,
+a card asks: **Install**, or **Keep running from here** (it works from any folder, nothing is changed on your PC, and the card
+does not come back; *Settings > Startup > Install Voidrec...* offers it again). Installing is per user and needs no
+administrator rights. It:
+
+- copies the program to `%LOCALAPPDATA%\Programs\Voidrec`;
+- makes a Start menu shortcut and, if you tick it, a desktop shortcut;
+- turns *Start with Windows* on, if you leave it ticked (it is off for a copy you only run);
+- adds Voidrec to Windows' *Settings > Apps*, which is where you remove it again;
+- optionally deletes the copy you started the installer from, then reopens Voidrec from its new place.
+
+It can't be done while a game is being recorded. *Start with Windows* is also in the tray menu and in Settings.
+To remove it: *Settings > Apps > Voidrec > Uninstall*. It asks whether to also delete Voidrec's settings and its list of games;
+your video files and clips are never touched.
 
 ## Problems
 

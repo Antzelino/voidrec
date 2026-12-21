@@ -126,6 +126,16 @@ every point is answered (fixed, or explained why not).
   from `version.json` that `build.py` puts into the exe. Shown in the Settings corner, the tray menu, `/api/status`, the log's first line.
 - Low disk space: `Watcher.check_space` notifies (tray) when the games drive has < 20 GB / < 3 GB free, at the recorder's start
   and after each saved game (never mid-game), once per level; the same marks as the Settings drive note.
+- `voidrec/install.py` - the exe is its own installer (Dec 2026; owner's picks: no separate setup, per user, *Start with Windows* off
+  unless chosen). First open of a copy that is not installed -> `#dlgInstall` card (Install / Keep running from here, remembered in
+  `cache/install.declined`); Settings > Startup has "Install Voidrec...". Install = copy to `%LOCALAPPDATA%\Programs\Voidrec`,
+  `Voidrec.lnk` Start menu (+ desktop) made with PowerShell/WScript.Shell, HKCU Uninstall entry (`voidrec.exe --uninstall`),
+  `start_with_windows`, optional delete of the downloaded copy (`cmd` loop), then `--supervise --open --handover` of the installed
+  copy and quit. `--uninstall` asks (Yes/No; then delete settings? default No), asks a running Voidrec to quit via `/api/quit`, removes
+  it all, never the games/clips folders. `start_with_windows` default is now False (CONFIG_VERSION 7 keeps True for existing
+  configs); `winsys.sync_autostart` leaves the Run key alone while a portable copy runs beside an installed one. Tests:
+  `test_install.py` (real copy into `VOIDREC_INSTALL_DIR`, the rest to the desktop log). **Not provable by tests, check by hand:**
+  real shortcuts, the Apps & features entry, the hand-over, uninstall of the real installed exe.
 - `voidrec/clips.py`, `ffmpegutil.py` - frame-accurate clip export (ffmpeg bundled via imageio-ffmpeg). Balanced/Best are CRF with a
   bitrate ceiling taken from that stretch of the recording; "fit under N MB" is a limit, not a goal (two-pass only if needed).
   `run_ffmpeg` runs at below normal priority (a clip can be made while a game is played) and in Voidrec's job (it ends with Voidrec).

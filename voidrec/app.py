@@ -20,7 +20,7 @@ import traceback
 
 import psutil
 
-from . import clientresult, clips, diag, move, proc, status, winsys
+from . import clientresult, clips, diag, install, move, proc, status, winsys
 from .config import ROOT, load_config, update_config
 from .launcher import CACHE, CHILD_LOCK, EXIT_QUIT, EXIT_RELAUNCH, EXIT_RESTART, LOG_FILE, FileLock
 from .util import log, test_desktop
@@ -272,6 +272,7 @@ class App:
             pass
         threading.Thread(target=diag.log_system, daemon=True, name="system-info").start()
         move.recover()          # a move of the videos that was cut short last time
+        install.quit_hook = self.quit      # (installing hands over to the installed copy; the uninstaller asks us to quit)
         winsys.sync_autostart(cfg["start_with_windows"])
         status.set_recorder(True)
         if self._use_tray():
