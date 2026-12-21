@@ -17,7 +17,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.serving import ThreadedWSGIServer
 
 from voidrec import clips as clipmod
-from voidrec import filedrag, icon, icons, move, status, version, winsys
+from voidrec import filedrag, icon, icons, install, move, status, version, winsys
 from voidrec.config import BUNDLE, DATA, load_config, update_config
 from voidrec.ffmpegutil import find_ffmpeg, probe
 from voidrec.storage import (MOVING, delete_game, find_game, iter_games, library_path, plan_prune, prune, same_folder,
@@ -480,6 +480,45 @@ def api_settings_set():
     if upd.get("start_with_windows", before) != before:
         winsys.sync_autostart(upd["start_with_windows"])
     return api_settings_get()
+
+
+# ---------------------------------------------------------------- installing
+
+@app.get("/api/install")
+def api_install_get():
+    """Can this copy be installed, and should the welcome card be shown (a copy that was not installed or declined)."""
+    return jsonify(install.state() | {"busy": status.snapshot()["state"] in ("loading", "recording", "saving")})
+
+
+@app.post("/api/install")
+def api_install_set():
+    b = request.get_json(silent=True) or {}
+    opts = {k: b.get(k) for k in ("startup", "startMenu", "desktop", "deleteOriginal")}
+    if not all(isinstance(v, bool) for v in opts.values()):
+        return err("the install options must be true or false")
+    if status.snapshot()["state"] in ("loading", "recording", "saving") or clipmod.busy() or move.busy():
+        return err("Voidrec is busy with a game, a clip or a move of your videos. Install when it is done.", 409)
+    try:
+        install.perform(opts["startup"], opts["startMenu"], opts["desktop"], opts["deleteOriginal"])
+    except install.InstallError as e:
+        return err(str(e), 500)
+    return jsonify({"ok": True})
+
+
+@app.post("/api/install/decline")
+def api_install_decline():
+    install.decline()
+    return jsonify({"ok": True})
+
+
+@app.post("/api/quit")
+def api_quit():
+    """Close Voidrec (the uninstaller asks for it, as does nothing else)."""
+    if not install.quit_hook:
+        return err("this viewer runs without the app", 409)
+    log("Quit (asked by the uninstaller).")
+    threading.Timer(0.5, install.quit_hook).start()
+    return jsonify({"ok": True})
 
 
 # ---------------------------------------------------------------- running the server

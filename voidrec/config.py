@@ -33,7 +33,7 @@ def _data_dir() -> Path:
 DATA = _data_dir()
 CONFIG_PATH = DATA / "config.json"
 
-CONFIG_VERSION = 6   # bump when a default changes in a way that existing config files must pick up
+CONFIG_VERSION = 7   # bump when a default changes in a way that existing config files must pick up
 
 DEFAULTS = {
     # Where recordings + game data are stored (relative paths are relative to Voidrec's data folder).
@@ -57,7 +57,8 @@ DEFAULTS = {
     "video_bitrate_mbps": 10,      # the most a busy moment may use at 1080p (a bigger picture gets more, by its size)
     "record_audio": True,          # also record the game's own sound (not music, voice chat or other programs)
     # Start Voidrec in the background when you sign in to Windows (the Windows start-up list is kept in sync with this).
-    "start_with_windows": True,
+    # Off until the user chooses it (the welcome card or Settings).
+    "start_with_windows": False,
     "poll_interval": 1.0,
     # Give up if a game process is running but the game never starts (seconds).
     "loading_timeout_seconds": 900,
@@ -161,6 +162,8 @@ def _migrate() -> None:
         raw["video_fps"] = 30
     # v6: multikills are the game's own; earlier versions wrote every default into the file
     raw.pop("multikill_window", None)
+    # v7: starting with Windows is now something the user chooses (off for a new user); those who have it keep it
+    raw.setdefault("start_with_windows", True)
     raw = _only_changes(raw)
     raw["config_version"] = CONFIG_VERSION
     _write(raw)

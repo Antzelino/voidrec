@@ -189,6 +189,8 @@
 
     <h3>Startup</h3>
     <label class="chk"><input type="checkbox" id="stAutostart"> Start with Windows</label>
+    <div class="st-line" id="stInstallRow" hidden><button type="button" class="btn sm" id="stInstall"><span class="t">Install Voidrec...</span></button><span class="sub">Puts it in a standard place on this PC, with the shortcuts you choose.</span></div>
+    <div class="sub" id="stInstalled" hidden></div>
 
     <h3>Viewer</h3>
     <label>When I click an event, jump to <input autocomplete="off" id="stLead" type="number" min="0" max="99999" step="100"> ms before it</label>
@@ -203,6 +205,24 @@
     <span class="grow"></span>
     <span id="stMsg" class="sub"></span>
     <button class="btn primary" id="stSave" disabled><span class="t">Save</span></button>
+  </div>
+</dialog>
+
+<!-- the first time a copy that is not installed is opened (and Settings > Startup > Install): install, or keep running from here -->
+<dialog id="dlgInstall" aria-labelledby="instTitle">
+  <div class="dlg-head"><b id="instTitle">Install Voidrec</b></div>
+  <div class="inst-grid">
+    <div>Voidrec is already recording your League games. You can keep running it from here, or install it in a standard place on this PC.</div>
+    <label class="chk"><input type="checkbox" id="instStartup" checked> Start with Windows</label>
+    <label class="chk"><input type="checkbox" id="instMenu" checked> Start menu shortcut</label>
+    <label class="chk"><input type="checkbox" id="instDesktop"> Desktop shortcut</label>
+    <label class="chk"><input type="checkbox" id="instDelete" checked> <span id="instDeleteText">Delete this copy afterwards</span></label>
+    <div class="sub" id="instWhere"></div>
+    <div id="instMsg" class="notice bad" hidden></div>
+  </div>
+  <div class="dlg-foot"><span class="grow"></span>
+    <button class="btn" id="instKeep"><span class="t">Keep running from here</span></button>
+    <button class="btn primary" id="instGo"><span class="t">Install</span></button>
   </div>
 </dialog>
 

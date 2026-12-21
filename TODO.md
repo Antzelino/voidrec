@@ -46,9 +46,9 @@ Things agreed on but not done yet.
     app itself (e.g. the corner of Settings) or on a future website.
   - Ask whether showing Riot's champion pictures (Data Dragon) and the game's own pictures (Community Dragon) is fine for this use.
 
-- **An installer, then updates.** A minimal installer around `voidrec.exe` (per user, no admin rights): Start-menu entry,
-  start with Windows, an uninstaller. It must never touch the games folder or `%LOCALAPPDATA%\voidrec`. After that, a check
-  for updates when Voidrec starts (against the GitHub releases, first item). See `PLAN-native-app.md`, item 1.
+- **Updates.** A check for updates when Voidrec starts (against the GitHub releases, first item); an installed copy replaces
+  itself by renaming the running exe aside. See `PLAN-native-app.md`, item 1. (The installer is built: check it by hand on the
+  real PC first - shortcuts, Apps & features, the hand-over, `--uninstall`.)
 
 - **Voice chat in the recording.** Today the recording has only League's own sound. Riot's voice chat is played by another
   program; a second "process loopback" of that program could be mixed in, as an option. See `PLAN-native-app.md`, item 2.

@@ -95,9 +95,13 @@ def states(pg):
     pg.click("#mlist2 .mrow [data-cut]"); pg.wait_for_selector("#clipPanel:not([hidden])")
     yield "clip panel"
     pg.click("#btnSettings"); pg.wait_for_selector("#dlgSettings[open]"); settle(pg)
+    pg.evaluate("document.getElementById('stInstallRow').hidden = false")     # (only a copy that can be installed shows it)
     yield "settings"
     pg.evaluate("document.querySelector('#dlgSettings .st-grid').scrollTop = 9999")
     yield "settings, scrolled down"
+    pg.evaluate("inst = {installable: true, dir: 'C:\\\\Programs\\\\Voidrec', from: 'C:\\\\Downloads'}; openInstall()")
+    yield "install card"
+    pg.evaluate("document.getElementById('dlgInstall').close(); document.getElementById('dlgSettings').showModal()")
     pg.evaluate(OPEN_ASK); pg.wait_for_selector("#dlgAsk[open]")
     yield "confirm box"
     pg.evaluate("document.getElementById('dlgAsk').close(); document.getElementById('dlgClip').showModal()")

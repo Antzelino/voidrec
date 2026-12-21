@@ -71,6 +71,7 @@ SUITES = {
     "app": Suite("plain"),                    # the whole app: starts, one copy only, restarts on changes, installs packages
     "app2": Suite("plain"),                   # the whole app recording a game (never restarting during one), status in the viewer
     "app3": Suite("plain", ("relaunch", "console")),   # a launcher replacing itself, crashes, launcher killed, Start Voidrec.bat
+    "install": Suite("plain"),                # installing and uninstalling: the welcome card, Settings, shortcuts, --uninstall
     "ui": Suite("browser"),                   # the big browser test, part 1: timeline, seeking, dragging, zoom, shortcuts, frame steps
     "ui2": Suite("browser"),                  # part 2: History, event rows, player controls, deleting games, settings
     "resize": Suite("browser"),               # resizable panes

@@ -314,7 +314,14 @@ def supervise(open_viewer: bool, welcome: bool = False, handover: bool = False) 
         if open_viewer:
             open_running_viewer()
         return 0
-    forget_old_unpacks()
+    if handover:
+        # The old copy has let go of the lock but its own exe is still removing its unpack folder: tidying up now would
+        # rename that folder under it and Windows would show "Failed to remove temporary directory" (seen after Install).
+        t = threading.Timer(90.0, forget_old_unpacks)
+        t.daemon = True
+        t.start()
+    else:
+        forget_old_unpacks()
     return Supervisor(open_viewer, welcome).run()
 
 
@@ -355,6 +362,9 @@ def main(argv) -> int:
         if "--run-app" in argv:                     # the supervisor's child: the app itself
             from .app import main as run_app
             return run_app(argv)
+        if "--uninstall" in argv:                   # Windows' Apps & features
+            from .install import uninstall
+            return uninstall()
         from . import oldname
         problem = oldname.adopt_data()
         if problem:

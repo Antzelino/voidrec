@@ -38,7 +38,8 @@ That's it. From now on Voidrec starts with Windows, and every game you play is r
 **To update**, unzip the new version over the old folder. Your games and settings are kept (they're stored elsewhere).
 
 **Prefer a single file?** Double-click `Build Voidrec.bat` to make a portable `voidrec.exe` (about 19 MB, with Python and
-everything else inside). It runs on any Windows 10/11 PC with nothing installed.
+everything else inside). It runs on any Windows 10/11 PC with nothing installed, from any folder - or choose **Install** the
+first time you open it: it puts itself in a standard place, with a Start menu entry (and a desktop one if you like).
 
 ## Using it
 

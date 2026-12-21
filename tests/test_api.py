@@ -78,7 +78,7 @@ cf.write_text(json.dumps({**old_cfg, "config_version": 2, "video_fps": 60, "star
                                  "multikill_window": 10.0, "clips_dir": str(lib / "clips"), "clip_after_seconds": 6}), encoding="utf-8")
 requests.get(B + "/api/settings")
 new_cfg = json.loads(cf.read_text(encoding="utf-8"))
-ok(new_cfg["config_version"] == 6 and "video_fps" not in new_cfg and "start_on_loading_screen" not in new_cfg and "record_modes" not in new_cfg
+ok(new_cfg["config_version"] == 7 and "video_fps" not in new_cfg and "start_on_loading_screen" not in new_cfg and "record_modes" not in new_cfg
    and not {"obs", "obs_autostart", "remux_mkv_to_mp4"} & set(new_cfg)
    and "multikill_window" not in new_cfg and "clips_dir" not in new_cfg and "clip_before_seconds" not in new_cfg
    and new_cfg["clip_after_seconds"] == 6 and new_cfg["library_dir"] == old_cfg["library_dir"],
