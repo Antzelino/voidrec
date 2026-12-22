@@ -136,6 +136,15 @@ every point is answered (fixed, or explained why not).
   configs); `winsys.sync_autostart` leaves the Run key alone while a portable copy runs beside an installed one. Tests:
   `test_install.py` (real copy into `VOIDREC_INSTALL_DIR`, the rest to the desktop log). **Not provable by tests, check by hand:**
   real shortcuts, the Apps & features entry, the hand-over, uninstall of the real installed exe.
+- `voidrec/update.py` - voidrec.exe updates itself from the repo's Releases (never from source; never anything during a game;
+  under the tests only with `VOIDREC_TEST_UPDATE_URL`, a 127.0.0.1 stand-in). The app looks after start and daily; a click
+  downloads `voidrec.new.exe` beside the exe, checks size + SHA-256, runs `--selfcheck`, exits 77; the launcher renames exe ->
+  `.old`, new -> exe, starts it; `.old` goes after 5 minutes of running, comes back after 3 crashes before that. **In the
+  launcher, everything a swap needs is imported before the first rename** (a one-file exe cannot import after its file moved;
+  `test_package.py` catches it). Never rely on killing a one-file exe (that ends only its bootloader): rename it aside.
+  Releases: `.github/workflows/release.yml`, run by hand, makes a draft; the owner publishes. It downloads the slim ffmpeg
+  from a pre-release named in `.github/ffmpeg-release.json` (change both after rebuilding it) and installs
+  `.github/constraints.txt` (keep in step with this PC's packages). Steps: `docs/developing.md`, "Releasing".
 - `voidrec/clips.py`, `ffmpegutil.py` - frame-accurate clip export (ffmpeg bundled via imageio-ffmpeg). Balanced/Best are CRF with a
   bitrate ceiling taken from that stretch of the recording; "fit under N MB" is a limit, not a goal (two-pass only if needed).
   `run_ffmpeg` runs at below normal priority (a clip can be made while a game is played) and in Voidrec's job (it ends with Voidrec).
@@ -319,4 +328,5 @@ tray icon/menu/notifications, the real Start-menu entry and start-up entry, how 
 - Python 3, minimal dependencies (requests, flask, psutil, imageio-ffmpeg). `.bat` files use CRLF.
 - Keep `web/app.js` dependency-free; check syntax with `node --check web/app.js` after editing.
 - Don't add features the owner did not ask for; ask or note ideas at the end of a reply instead.
-- Release: zip the `voidrec` folder without `tests/.work/`, `__pycache__`, `.git`.
+- Release: `voidrec.exe` through the Release workflow (see `voidrec/update.py` above); the source can be zipped without
+  `tests/.work/`, `__pycache__`, `.git`.

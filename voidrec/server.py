@@ -17,7 +17,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.serving import ThreadedWSGIServer
 
 from voidrec import clips as clipmod
-from voidrec import filedrag, icon, icons, install, move, status, version, winsys
+from voidrec import filedrag, icon, icons, install, move, status, update, version, winsys
 from voidrec.config import BUNDLE, DATA, load_config, update_config
 from voidrec.ffmpegutil import find_ffmpeg, probe
 from voidrec.storage import (MOVING, delete_game, find_game, iter_games, library_path, plan_prune, prune, same_folder,
@@ -496,7 +496,7 @@ def api_install_set():
     opts = {k: b.get(k) for k in ("startup", "startMenu", "desktop", "deleteOriginal")}
     if not all(isinstance(v, bool) for v in opts.values()):
         return err("the install options must be true or false")
-    if status.snapshot()["state"] in ("loading", "recording", "saving") or clipmod.busy() or move.busy():
+    if status.snapshot()["state"] in ("loading", "recording", "saving") or clipmod.busy() or move.busy() or update.busy():
         return err("Voidrec is busy with a game, a clip or a move of your videos. Install when it is done.", 409)
     try:
         install.perform(opts["startup"], opts["startMenu"], opts["desktop"], opts["deleteOriginal"])
@@ -508,6 +508,33 @@ def api_install_set():
 @app.post("/api/install/decline")
 def api_install_decline():
     install.decline()
+    return jsonify({"ok": True})
+
+
+# ---------------------------------------------------------------- updating
+
+@app.post("/api/update")
+def api_update():
+    reason = update.start()
+    if reason:
+        return err(reason, 409)
+    return jsonify({"ok": True})
+
+
+@app.post("/api/update/apply")
+def api_update_apply():
+    """The launcher has downloaded a newer version itself (after crashes) and asks the app to make way."""
+    if not update.quit_hook or not update.PENDING.is_file():
+        return err("there is nothing to apply", 409)
+    if update.game_on() or (update.idle_hook and not update.idle_hook()):
+        return err("busy", 409)
+    threading.Timer(0.5, update.quit_hook).start()
+    return jsonify({"ok": True})
+
+
+@app.post("/api/update/page")
+def api_update_page():
+    update.open_releases()
     return jsonify({"ok": True})
 
 

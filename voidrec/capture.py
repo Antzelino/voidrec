@@ -293,7 +293,7 @@ def _video_command(ff, win, enc, cfg, out: Path, size):
 def _read_encoder_choice(path: Path):
     try:
         e = path.read_text(encoding="utf-8").strip()
-        return e if e in ENCODERS else None
+        return e if e in ENCODERS and e != "libx264" else None    # (an old file may hold it: see where it is written)
     except OSError:
         return None
 
@@ -693,7 +693,9 @@ class Capture:
                 started = time.monotonic()
                 got, why = self._run_video(ff, win, enc, out, size)
                 if got:
-                    if self.encoder_file and not FAKE and enc != "h264_nvenc_basic":   # (try the full one next time)
+                    # (not remembered: "basic", so the full one is tried next time; and the processor's libx264, or one bad
+                    # graphics driver would keep the card unused for ever, also after it was fixed)
+                    if self.encoder_file and not FAKE and enc not in ("h264_nvenc_basic", "libx264"):
                         try:
                             self.encoder_file.parent.mkdir(parents=True, exist_ok=True)
                             self.encoder_file.write_text(enc, encoding="utf-8")

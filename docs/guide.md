@@ -46,7 +46,7 @@ Point at it to see what Voidrec is doing.
 
 - **Click** it to open Voidrec's window, or bring it to the front.
 - **Right-click** it for the menu: *Open Voidrec*, what it is doing, *Start with Windows*, *Open log*, *Save logs for support*,
-  the version and *Quit Voidrec*. Quitting during a game asks first, and saves the game as far as it got.
+  the version and *Quit Voidrec*, plus *Update to v...* when there is a newer one. Quitting during a game asks first, and saves the game as far as it got.
 
 **When the games drive is getting full** (under 20 GB free, about 10 hours of games), a notification says so, and again under
 3 GB. This only happens between games, never during one.
@@ -156,7 +156,23 @@ its events. Automatic clean-up deletes for good, since it is there to free space
 
 ## Updating
 
-Unzip the new version over the old folder. You can leave Voidrec running: it restarts itself with the new files (never during a
+**voidrec.exe updates itself** (installed or portable). Shortly after it starts, and then once a day, it asks GitHub whether
+there is a newer release. If there is, a line above the recorder status says so, the tray menu gets *Update to v...*, and a
+notification tells you once. Nothing is downloaded until you press **Update**. Voidrec then downloads the new version, checks
+that the file is exactly the released one, tries it out, puts it where the old exe is and restarts; the window reloads by
+itself. It takes well under a minute on a normal connection.
+
+- Never during a game: the button is greyed out, and an update is dropped if a game starts while it downloads.
+- Your games, clips and settings are not touched.
+- If the download or the try-out fails, you keep the version you have, and the line says why, with *Try again* and *Download
+  page* (to get the new voidrec.exe yourself: quit Voidrec, replace the file, start it).
+- If the new version starts but keeps stopping within its first five minutes, Voidrec puts the previous one back by itself.
+  The previous exe stays beside the new one (`voidrec.exe.old`) until then.
+- If Voidrec keeps stopping later on and a newer release exists, the message about it offers to update.
+
+Settings' bottom corner shows your version and whether it is the newest.
+
+**Run from the source folder** (`Start Voidrec.bat`), Voidrec does not look for updates. Unzip the new version over the old folder. You can leave Voidrec running: it restarts itself with the new files (never during a
 game), and installs any new packages first. Your games and settings are not in the folder, so they are kept.
 
 Versions from before December 2026 kept a folder per game. Voidrec converts them by itself on its first start. If your old
@@ -168,7 +184,8 @@ Double-click `Build Voidrec.bat` (after `Start Voidrec.bat` has run once). It ma
 running, it asks you to quit it first. The exe is one file of about 19 MB with Python, every package and ffmpeg inside, so it
 runs on any Windows 10/11 PC with nothing installed. Put it in any folder and double-click it.
 
-It uses the same settings and games as the other Voidrec. To update it, quit Voidrec, replace the file and start it. While running it unpacks about 35 MB into your Temp folder and removes that when it ends. Some antivirus programs
+It uses the same settings and games as the other Voidrec. It updates itself from the releases (see *Updating*), which needs it
+to be in a folder it can write to. While running it unpacks about 35 MB into your Temp folder and removes that when it ends. Some antivirus programs
 distrust single-file programs made this way; if yours blocks it, allow it.
 
 ## Installing

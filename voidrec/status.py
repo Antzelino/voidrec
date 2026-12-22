@@ -11,7 +11,7 @@ _lock = threading.Lock()
 _changed = threading.Condition(_lock)    # the viewer's page waits on this (see wait_change): it hears of a change at once
 _seq = 0                                 # goes up with every change the page shows
 _listeners: list = []
-_now = {"state": None, "champion": None, "mode": None, "since": None, "warning": None, "recorder": False, "library": 0}
+_now = {"state": None, "champion": None, "mode": None, "since": None, "warning": None, "recorder": False, "library": 0, "update": None}
 
 # state: None (no recorder in this process) | "waiting" | "loading" (game process seen, recording the loading
 # screen) | "recording" (the game is running) | "saving" (game over, storing the video)
@@ -57,6 +57,17 @@ def library_changed() -> None:
     with _lock:
         _now["library"] += 1
         _bump()
+
+
+def set_update(value) -> None:
+    """What is known about a newer version (voidrec/update.py): None, or {"state": "current" | "available" |
+    "downloading" | "checking" | "restarting" | "failed", "version", "percent", "error"}."""
+    with _lock:
+        if _now["update"] == value:
+            return
+        _now["update"] = value
+        _bump()
+    _emit("state", None)
 
 
 def set_recorder(on: bool) -> None:

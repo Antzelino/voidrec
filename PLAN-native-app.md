@@ -26,7 +26,7 @@ click away. No other program to babysit, no console windows, no "run this, then 
 ### 1. Ready to share: an installer, then updates
 - Not tested on this PC: the slim ffmpeg's AMD (AMF) and Intel (QSV) encoders (they are built in; only NVENC could be tried).
 - One-file unpacks ~35 MB into Temp on every start (was 124 MB): fine for now.
-- **Installer: built (Dec 2026), to be checked by hand on the real PC.** No separate setup program: `voidrec.exe` is its own
+- **Installer: built and checked by hand on the owner's PC (Dec 2026).** No separate setup program: `voidrec.exe` is its own
   installer (File Pilot style). Run from anywhere it is portable and changes nothing. The first time a copy that is not
   installed is opened, a card in the viewer asks **Install** or **Keep running from here** (remembered; Settings > Startup
   offers it again). Install (per user, no admin): copies the exe to `%LOCALAPPDATA%\Programs\Voidrec`, Start menu shortcut
@@ -35,8 +35,10 @@ click away. No other program to babysit, no console windows, no "run this, then 
   over and the old one quits. Refused while a game is recorded. Uninstall removes all of that, asks whether to also delete
   settings + library records (default no), and never touches the games/clips folders. A portable run beside an installed copy
   leaves the start-up entry to the installed one. Code: `voidrec/install.py`, tests: `test_install.py`.
-  Open: not signed (SmartScreen/antivirus), no update path yet.
-- Updates: an update check on start against a releases page comes after the installer, not before.
+  Open: not signed (SmartScreen/antivirus).
+- **Updates: built (Dec 2026), not yet used with a real release** (see `TODO.md`). voidrec.exe looks on the GitHub Releases page
+  after its start and daily; one click downloads, checks, tries and swaps the exe, and a new version that keeps stopping is put
+  back (`voidrec/update.py`). Releases are made by hand with a GitHub workflow that leaves a draft (`docs/developing.md`).
 - Known caveat: single-file PyInstaller programs are sometimes flagged by antivirus software; code-signing would fix that.
 
 ### 2. Voice chat in the recording (only if wanted)

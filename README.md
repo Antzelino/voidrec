@@ -36,9 +36,11 @@ That's it. From now on Voidrec starts with Windows, and every game you play is r
 *Practice Tool* and quit: a "Game saved" notification should pop up.
 
 **To update**, unzip the new version over the old folder. Your games and settings are kept (they're stored elsewhere).
+`voidrec.exe` (below) updates itself: it says when there is a newer version, and one click on **Update** does the rest.
 
-**Prefer a single file?** Double-click `Build Voidrec.bat` to make a portable `voidrec.exe` (about 19 MB, with Python and
-everything else inside). It runs on any Windows 10/11 PC with nothing installed, from any folder - or choose **Install** the
+**Prefer a single file?** Get `voidrec.exe` from the [Releases page](https://github.com/Antzelino/voidrec/releases) (once
+there is a release there; no Python needed), or double-click `Build Voidrec.bat` to make it yourself (about 19 MB, with Python
+and everything else inside). It runs on any Windows 10/11 PC with nothing installed, from any folder - or choose **Install** the
 first time you open it: it puts itself in a standard place, with a Start menu entry (and a desktop one if you like).
 
 ## Using it
@@ -74,8 +76,10 @@ In `Videos\voidrec` unless you choose another folder in Settings > Storage. Chan
 Deleting a game in Voidrec moves its video to the Recycle Bin.
 
 **Does it upload anything?**
-No. Everything stays on your PC. Apart from the packages it installs the first time, Voidrec only downloads champion and
-monster pictures for the viewer.
+No. Your games stay on your PC. Apart from the packages it installs the first time, Voidrec only downloads champion and
+monster pictures for the viewer, and `voidrec.exe` asks GitHub once a day whether there is a newer version (GitHub sees your
+internet address, as for any download; nothing about you or your games is sent). A new version is downloaded only when you
+press *Update*.
 
 **Something went wrong.**
 Right-click the tray icon > *Save logs for support*. It makes one zip with the logs and a description of your PC (no videos,

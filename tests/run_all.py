@@ -72,6 +72,7 @@ SUITES = {
     "app2": Suite("plain"),                   # the whole app recording a game (never restarting during one), status in the viewer
     "app3": Suite("plain", ("relaunch", "console")),   # a launcher replacing itself, crashes, launcher killed, Start Voidrec.bat
     "install": Suite("plain"),                # installing and uninstalling: the welcome card, Settings, shortcuts, --uninstall
+    "update": Suite("plain", ("check", "swap")),      # finding, downloading and putting in place a newer voidrec.exe; going back
     "ui": Suite("browser"),                   # the big browser test, part 1: timeline, seeking, dragging, zoom, shortcuts, frame steps
     "ui2": Suite("browser"),                  # part 2: History, event rows, player controls, deleting games, settings
     "resize": Suite("browser"),               # resizable panes
@@ -179,7 +180,7 @@ def digest(deps, files: dict, env: str) -> str:
 # for changes to what can differ between the exe and the source: how it is built, started and finds its files, what it
 # imports, what it asks of ffmpeg (the exe carries a cut-down one), and anything printed (the exe has no console).
 EXE_WHOLE = ("build.py", "requirements.txt", "requirements-build.txt", "app.pyw", "voidrec/launcher.py", "voidrec/config.py",
-             "voidrec/winsys.py", "voidrec/ffmpegutil.py", "voidrec/capture.py", "voidrec/clips.py", "voidrec/procaudio.py",
+             "voidrec/winsys.py", "voidrec/update.py", "voidrec/ffmpegutil.py", "voidrec/capture.py", "voidrec/clips.py", "voidrec/procaudio.py",
              "tests/test_package.py", "tests/common.py", "tests/run_all.py")
 EXE_LINES = re.compile(r"^\s*(import|from)\s|FROZEN|BUNDLE|\bROOT\b|_MEIPASS|__file__|sys\.(executable|argv|stdout|stderr|stdin)"
                        r"|\bprint\(|ffmpeg", re.I)

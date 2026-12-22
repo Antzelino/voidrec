@@ -34,6 +34,12 @@
   <section id="p-clips" class="panel fades" hidden><div id="clist" class="list"></div></section>
 
   <footer id="sidefoot">
+    <!-- a newer version (voidrec.exe only, see voidrec/update.py) -->
+    <div id="updateRow" hidden>
+      <span id="updText" role="status"></span>
+      <button id="btnUpdate" class="btn sm primary" hidden><span class="t">Update</span></button>
+      <button id="btnReleases" class="btn sm" hidden title="Open the download page on GitHub in your browser"><span class="t">Download page</span></button>
+    </div>
     <div id="recStatus" hidden><i class="dot"></i><span id="recText"></span></div>
     <div id="recWarn" class="sub" hidden></div>
     <div id="moveStatus" class="sub" hidden></div>

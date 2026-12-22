@@ -13,6 +13,8 @@ The background part is a small supervisor that runs the actual app (voidrec/app.
 - installs/updates the Python packages before starting it whenever requirements.txt changed (no setup step, ever);
 - starts it again when it asks for a restart (its code changed; it only asks while nothing is being recorded);
 - starts it again if it crashes, waiting longer after each crash (or until its code changes, i.e. a fix arrives);
+- puts a downloaded update in place when the app asks for it, and the old version back if the new one keeps stopping
+  (voidrec.exe only, see voidrec/update.py);
 - keeps one log for everything: logs/voidrec.log (the previous one is kept as voidrec.old.log).
 """
 from __future__ import annotations
@@ -28,6 +30,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+from . import update
 from .config import DATA, FROZEN, ROOT
 from .util import scrub
 
@@ -43,6 +46,7 @@ ENTRY = ROOT / "app.pyw"
 REQUIREMENTS = ROOT / "requirements.txt"
 
 EXIT_QUIT, EXIT_RESTART, EXIT_RELAUNCH = 0, 75, 76
+EXIT_UPDATE = update.EXIT_UPDATE
 CRASH_WAITS = (2, 5, 15, 30, 60, 120)     # seconds before starting again after the 1st, 2nd, ... crash in a row
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 DETACHED = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
@@ -225,10 +229,16 @@ class Supervisor:
     def __init__(self, open_viewer: bool, welcome: bool):
         self.flags = (["--open"] if open_viewer else []) + (["--welcome"] if welcome else [])
         self.log = None
+        self.offering = False                  # the box that offers a newer version after crashes is (or was) up
+        self.update_ready = threading.Event()  # ... and it was said yes to, and that version is downloaded
+        self._asked = 0.0                      # when the running app was last asked to make way for it
 
     def say(self, msg: str) -> None:
-        self.log.write(time.strftime("%Y-%m-%d %H:%M:%S ") + scrub(msg) + "\n")
-        self.log.flush()
+        try:
+            self.log.write(time.strftime("%Y-%m-%d %H:%M:%S ") + scrub(msg) + "\n")
+            self.log.flush()
+        except (OSError, ValueError):          # (another thread says something while the log is being reopened)
+            pass
 
     def _open_log(self) -> None:
         LOG_DIR.mkdir(parents=True, exist_ok=True)
@@ -244,6 +254,66 @@ class Supervisor:
     def _alert(self, text: str) -> None:
         from .winsys import message_box
         threading.Thread(target=message_box, args=(text, "Voidrec", 0x30), daemon=True).start()
+
+    def _keeps_stopping(self) -> None:
+        """The box after repeated crashes. A newer version may be the cure, and the app that would offer it does not run:
+        so it is offered here."""
+        from .winsys import message_box
+        text = ("Voidrec keeps stopping because of an error, so games may not be recorded. It keeps trying.\n\n"
+                f"Details: {LOG_FILE}")
+        if not update.enabled():
+            return self._alert(text)
+        self.offering = True
+
+        def ask():
+            try:
+                info = update.fetch_latest()
+            except update.UpdateError as e:
+                self.say(f"Update: could not look for a newer version: {e}")
+                info = None
+            if not update.newer(info):
+                message_box(text, "Voidrec", 0x30)
+                return
+            if message_box(f"Voidrec keeps stopping because of an error, so games may not be recorded.\n\nA newer version "
+                           f"({info['version']}) is available, which may fix it. Update now?", "Voidrec", 0x4 | 0x30) != 6:
+                self.say("Update: a newer version was offered and declined.")
+                return
+            try:
+                update.prepare(info)
+            except Exception as e:
+                self.say(f"Update: {e}")
+                message_box(f"The update did not work: {e}\n\nYou can download the new version from {update.PAGE}",
+                            "Voidrec", 0x30)
+                return
+            self.update_ready.set()
+        threading.Thread(target=ask, daemon=True).start()
+
+    def _ask_app_to_update(self) -> None:
+        """An update was downloaded here while the app is running: it has to close first, which it does when asked."""
+        try:
+            req = urllib.request.Request(viewer_url() + "/api/update/apply", method="POST", data=b"{}",
+                                         headers={"X-Voidrec": "1", "Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=5).read()
+        except Exception as e:
+            self.say(f"Update: the app could not be asked to close yet ({e}).")
+
+    def _wait(self, child, started: float) -> int:
+        """Wait for the app to end; meanwhile see whether a new version has proven itself."""
+        while True:
+            left = None
+            on_probation = update.probation() is not None
+            if on_probation:
+                left = max(0.1, started + update.PROBATION - time.monotonic())
+            elif self.offering:
+                left = 2.0
+            try:
+                return child.wait(timeout=left)
+            except subprocess.TimeoutExpired:
+                if on_probation and time.monotonic() >= started + update.PROBATION:
+                    update.passed(self.say)
+                if self.update_ready.is_set() and time.monotonic() - self._asked >= 30:
+                    self._asked = time.monotonic()      # (not more often: it says no while a game is on)
+                    self._ask_app_to_update()
 
     def run(self) -> int:
         from .winsys import launch_command
@@ -263,7 +333,13 @@ class Supervisor:
                                      stdin=subprocess.PIPE, stdout=self.log, stderr=subprocess.STDOUT,
                                      creationflags=NOWIN)
             self.flags = []          # open the viewer / say hello only the first time
-            code = child.wait()
+            code = self._wait(child, started)
+            if code == EXIT_UPDATE:
+                crashes = 0
+                self.update_ready.clear()
+                if update.apply(self.say):
+                    return 0
+                continue
             if code == EXIT_QUIT:
                 self.say("Voidrec quit.")
                 return 0
@@ -279,11 +355,20 @@ class Supervisor:
             self.say(f"Voidrec stopped unexpectedly (exit code {code} = 0x{code & 0xFFFFFFFF:08X}, after "
                      f"{time.monotonic() - started:.0f} s); starting it again in {wait} s "
                      "(or as soon as its code changes).")
-            if crashes == 3:
-                self._alert("Voidrec keeps stopping because of an error, so games may not be recorded. It keeps trying.\n\n"
-                            f"Details: {LOG_FILE}")
+            if update.probation():
+                # a version that was just installed: rather than trying for ever, go back to the one that worked
+                if update.count_crash() >= update.ROLLBACK_CRASHES:
+                    if update.swap_back(self.say):
+                        return 0
+                    self._keeps_stopping()
+            elif crashes == 3:
+                self._keeps_stopping()
             dates, until = _code_dates(), time.monotonic() + wait
             while time.monotonic() < until and _code_dates() == dates:
+                if self.update_ready.is_set() and not update.game_on():
+                    self.update_ready.clear()
+                    if update.apply(self.say):
+                        return 0
                 time.sleep(1.0)
 
 
@@ -322,7 +407,13 @@ def supervise(open_viewer: bool, welcome: bool = False, handover: bool = False) 
         t.start()
     else:
         forget_old_unpacks()
-    return Supervisor(open_viewer, welcome).run()
+    supervisor = Supervisor(open_viewer, welcome)
+    try:
+        return supervisor.run()
+    except Exception:
+        if update.probation() and update.swap_back(supervisor.say):     # (a new version whose launcher itself fails)
+            return 1
+        raise
 
 
 # ------------------------------------------------------------------ Start Voidrec.bat
@@ -362,6 +453,8 @@ def main(argv) -> int:
         if "--run-app" in argv:                     # the supervisor's child: the app itself
             from .app import main as run_app
             return run_app(argv)
+        if "--selfcheck" in argv:                   # an update trying out a downloaded voidrec.exe
+            return update.selfcheck()
         if "--uninstall" in argv:                   # Windows' Apps & features
             from .install import uninstall
             return uninstall()
