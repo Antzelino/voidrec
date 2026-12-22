@@ -20,14 +20,14 @@ import traceback
 
 import psutil
 
-from . import clientresult, clips, diag, install, move, proc, status, winsys
+from . import clientresult, clips, diag, install, move, proc, status, update, winsys
 from .config import ROOT, load_config, update_config
 from .launcher import CACHE, CHILD_LOCK, EXIT_QUIT, EXIT_RELAUNCH, EXIT_RESTART, LOG_FILE, FileLock
 from .util import log, test_desktop
 from .version import version
 
 # Changes here are picked up by restarting the app; changes to these need the launcher itself restarted as well.
-LAUNCHER_FILES = {"launcher.py", "app.pyw"}
+LAUNCHER_FILES = {"launcher.py", "update.py", "app.pyw"}
 CODE_CHECK = 1.0      # seconds between looks at the files (a few dozen file dates: next to nothing)
 CODE_SETTLE = 2.0     # wait until the files have stopped changing (an update or an edit touches several)
 RUNNING = CACHE / "running"     # there while the app runs: found at the start = the last run did not end properly
@@ -135,7 +135,7 @@ class App:
                 continue
             if self.exit_code is not None:
                 return
-            if changed and time.monotonic() - last >= CODE_SETTLE and self.idle():
+            if changed and time.monotonic() - last >= CODE_SETTLE and self.idle() and not update.busy():
                 log(f"Voidrec's files changed ({', '.join(sorted(changed))}) - restarting to use them.")
                 self.quit(EXIT_RELAUNCH if changed & LAUNCHER_FILES else EXIT_RESTART)
                 return
@@ -143,7 +143,7 @@ class App:
                 log("The launcher has gone away - closing.")
                 self.quit(EXIT_QUIT)
                 return
-            if piled > HANDLE_LIMIT and self.idle():
+            if piled > HANDLE_LIMIT and self.idle() and not update.busy():
                 log(f"Restarting while nothing is going on, to give back what Windows' sound capture left behind ({piled} handles).")
                 self.quit(EXIT_RESTART)
                 return
@@ -190,6 +190,11 @@ class App:
             self.tray.close()
         self.finished.set()
 
+    def _update(self) -> None:
+        reason = update.start()
+        if reason:
+            status.notify("Voidrec: not updated yet", reason, "warning")
+
     def _ask_quit(self) -> None:
         if status.snapshot()["state"] in ("loading", "recording", "saving"):
             if winsys.message_box("Voidrec is recording a game right now.\n\nQuit anyway? The game is saved up to this "
@@ -233,8 +238,17 @@ class App:
 
     def _menu(self):
         from .tray import SEPARATOR, MenuItem
+        new = status.snapshot().get("update") or {}
+        updating = []
+        if new.get("state") in ("available", "failed"):
+            updating = [MenuItem(f"Update to v{new['version']}", self._update)]
+            if new["state"] == "failed":
+                updating.append(MenuItem("Download the new version myself", update.open_releases))
+        elif new.get("state") in ("downloading", "checking", "restarting"):
+            updating = [MenuItem(f"Updating to v{new['version']}...", enabled=False)]
         return [MenuItem("Open Voidrec", self.open_viewer, default=True),
                 MenuItem(_describe(status.snapshot()), enabled=False),
+                *updating,
                 SEPARATOR,
                 MenuItem("Start with Windows", self._toggle_autostart, checked=bool(load_config()["start_with_windows"])),
                 MenuItem("Open log", lambda: winsys.open_file(LOG_FILE)),
@@ -273,6 +287,10 @@ class App:
         threading.Thread(target=diag.log_system, daemon=True, name="system-info").start()
         move.recover()          # a move of the videos that was cut short last time
         install.quit_hook = self.quit      # (installing hands over to the installed copy; the uninstaller asks us to quit)
+        update.quit_hook = lambda: self.quit(update.EXIT_UPDATE)
+        update.idle_hook = self.idle
+        if install.is_installed_copy():
+            install.refresh_uninstall_entry()      # (an update changes the version and size Windows shows)
         winsys.sync_autostart(cfg["start_with_windows"])
         status.set_recorder(True)
         if self._use_tray():
@@ -280,9 +298,11 @@ class App:
             tray.dpi_aware()
             self.tray = tray.Tray("Voidrec - starting", self._menu, self.open_viewer, self._end_session, self._notice_clicked)
         status.subscribe(self._on_status)
+        update.app_started()      # (after the subscription: a failed update is notified)
         threading.Thread(target=self._serve, daemon=True, name="viewer").start()
         self.recorder = threading.Thread(target=self._record, daemon=True, name="recorder")
         self.recorder.start()
+        threading.Thread(target=update.watch, args=(self.stop,), daemon=True, name="update-check").start()
         # (in the packaged voidrec.exe there are no code files, so this only notices that the launcher has gone away)
         threading.Thread(target=self._watch_code, daemon=True, name="code-watch").start()
         if os.environ.get("VOIDREC_SUPERVISED"):
@@ -312,6 +332,7 @@ def main(argv=None) -> None:
         log("Waiting for the previous Voidrec to finish...")
         while not lock.acquire():
             time.sleep(1.0)
+    update.stop_for_test()
     code = 1
     try:
         code = App(open_viewer="--open" in argv, welcome="--welcome" in argv).run()

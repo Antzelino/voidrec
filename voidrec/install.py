@@ -144,23 +144,34 @@ def _size_kb(path: Path) -> int:
         return 0
 
 
-def write_uninstall_entry(exe: Path) -> None:
+def write_uninstall_entry(exe: Path, installed_now: bool = True) -> None:
     """The entry in Windows' "Apps & features" (Settings > Apps) that removes Voidrec again."""
     from .version import version
     values = {"DisplayName": NAME, "DisplayVersion": version(), "Publisher": NAME, "InstallLocation": str(exe.parent),
               "DisplayIcon": str(exe), "UninstallString": subprocess.list2cmdline([str(exe), "--uninstall"])}
-    if test_desktop("uninstall-entry", f"add {values['UninstallString']}"):
+    what = "add" if installed_now else f"refresh {values['DisplayVersion']}"
+    if test_desktop("uninstall-entry", f"{what} {values['UninstallString']}"):
         return
     if not sys.platform.startswith("win"):
         return
     import time
     import winreg
     with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, UNINSTALL_KEY, 0, winreg.KEY_SET_VALUE) as k:
-        for name, value in {**values, "InstallDate": time.strftime("%Y%m%d")}.items():
+        if installed_now:
+            values["InstallDate"] = time.strftime("%Y%m%d")
+        for name, value in values.items():
             winreg.SetValueEx(k, name, 0, winreg.REG_SZ, value)
         for name in ("NoModify", "NoRepair"):
             winreg.SetValueEx(k, name, 0, winreg.REG_DWORD, 1)
         winreg.SetValueEx(k, "EstimatedSize", 0, winreg.REG_DWORD, _size_kb(exe))
+
+
+def refresh_uninstall_entry() -> None:
+    """At the installed copy's start: the entry says the version and size of what is there now (after an update)."""
+    try:
+        write_uninstall_entry(installed_exe(), installed_now=False)
+    except OSError as e:
+        log(f"Could not refresh Voidrec's entry in Apps & features: {e}")
 
 
 def remove_uninstall_entry() -> None:

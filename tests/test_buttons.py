@@ -89,6 +89,10 @@ def stand_ins(pg):
 def states(pg):
     """Walk the page through everything that has buttons; yields a name each time there is something to measure."""
     yield "main"
+    # (only voidrec.exe with a newer release shows these two)
+    pg.evaluate("showUpdate({state: 'waiting', update: {state: 'failed', version: '0.9', error: 'The download failed.'}})")
+    yield "update line"
+    pg.evaluate("showUpdate({state: 'waiting'})")
     pg.add_style_tag(content=".item .acts{display:flex!important} .mrow .cut{visibility:visible!important} #btnFollow{display:inline-flex!important}")
     pg.evaluate("document.getElementById('btnFollow').classList.add('bottom')")
     yield "row buttons"

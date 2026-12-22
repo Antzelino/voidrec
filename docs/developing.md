@@ -29,6 +29,7 @@ Voidrec's data folder is `%LOCALAPPDATA%\voidrec` (the env variable `VOIDREC_DAT
 | `voidrec/server.py`, `web/` | The viewer |
 | `voidrec/config.py` | Defaults for every setting |
 | `build.py`, `tools/ffmpeg-build/` | The portable exe, and the slim ffmpeg inside it |
+| `voidrec/update.py`, `.github/` | voidrec.exe updating itself, and the workflow that makes releases |
 | `tests/` | Automated checks |
 
 ## Adding a marker type
@@ -94,6 +95,66 @@ runs it all with `VOIDREC_INSTALL_DIR`, `VOIDREC_TEST_INSTALLABLE` and `VOIDREC_
 `py build.py` (what `Build Voidrec.bat` runs) builds `dist/voidrec.exe` with PyInstaller (installed from `requirements-build.txt`
 the first time). It puts our slim ffmpeg inside when `tools/ffmpeg-build` has built it (19 MB exe), otherwise the standard one
 (53 MB); `--ffmpeg PATH` picks another. The `package` test suite builds the exe and runs it alone in an empty folder.
+
+## Updates
+
+`voidrec/update.py` (used by the app and the launcher; standard library only). Only voidrec.exe updates itself. It reads
+`releases/latest/download/latest.json` (`{"version": "0.N", "size": ..., "sha256": ...}`), compares N, and on a click
+downloads `releases/download/v0.N/voidrec.exe` as `voidrec.new.exe` beside the running exe, checks size and SHA-256, runs it
+with `--selfcheck` (imports, `web/`, ffmpeg; a temporary data folder) and exits with code 77. The launcher, still holding its
+lock, renames the running exe to `voidrec.exe.old` and the new one into its place, and starts it. Everything it needs is
+imported before the first rename: a one-file exe cannot import after its file has moved. `cache/update/swapped.json` marks the
+new version as on probation: after 5 minutes of running, the old exe is deleted; after 3 crashes before that, it is put back.
+`test_update.py` runs all of it from source against a stand-in Releases page; `test_package.py` does it with real exes. The
+`VOIDREC_TEST_*` variables for this are listed at the top of `update.py`.
+
+## Releasing
+
+A release is made only when you ask for it: GitHub builds `voidrec.exe`, tests it and leaves a **draft**; nobody sees it and
+no Voidrec offers it until you press *Publish*. Turn on two-factor sign-in for your GitHub account
+(your picture > **Settings** > **Password and authentication** > **Enable two-factor authentication**): whoever gets into the
+account can send a program to everyone who uses Voidrec.
+
+A voidrec.exe from before it could update itself never offers an update: replace it once by hand (quit it, open the new
+`voidrec.exe`, **Settings** > **Startup** > **Install Voidrec...**). That includes the copy installed on your PC.
+
+### Once: give GitHub the slim ffmpeg
+
+GitHub does not build ffmpeg; it takes the one tested on your PC. FFmpeg with x264 is GPL software, so its source code goes
+with it. Do this after the files below `.github/` have been pushed.
+
+1. Collect three files:
+   - `ffmpeg.exe`: already on your PC, `C:\Users\j-one\voidrec\build\ffmpeg\ffmpeg.exe`.
+   - `ffmpeg-9.0.2.tar.xz` (FFmpeg's source): already on your PC, in the same folder.
+   - `mingw-w64-x264-0.165.r3222.b35605a-3.src.tar.zst` (x264's source, about 8 MB): download it in your browser from
+     <https://repo.msys2.org/mingw/sources/mingw-w64-x264-0.165.r3222.b35605a-3.src.tar.zst>.
+2. On <https://github.com/Antzelino/voidrec> click **Releases** (right side of the page), then **Draft a new release**
+   (or **Create a new release**).
+3. **Choose a tag**: type `ffmpeg-9.0.2` and click **Create new tag: ffmpeg-9.0.2 on publish**.
+4. **Release title**: `ffmpeg for voidrec.exe`. In the description, write:
+   `FFmpeg 9.0.2 with x264, as inside voidrec.exe (GPL). Sources attached; our change and the build script are in tools/ffmpeg-build.`
+5. Drag the three files onto **Attach binaries by dropping them here**, and wait until all have uploaded.
+6. Tick **Set as a pre-release** (important: then it is never taken for a Voidrec version), and click **Publish release**.
+
+### Each release
+
+1. Commit and push everything you want in it (to `main`), or ask Claude to.
+2. On GitHub: **Actions** tab > **Release** (left) > **Run workflow** > branch `main` > **Run workflow**. Wait for the green
+   tick (some minutes).
+3. **Releases**: the top entry says **Draft**. Download its `voidrec.exe`, quit your Voidrec, and try it (Windows may warn
+   about an unsigned program: *More info* > *Run anyway*). A game with it is the best test.
+   Afterwards quit it (tray icon > **Quit**) and start your usual Voidrec again.
+4. On the draft click the pencil (**Edit**), add a few words on what is new if you like, keep **Set as the latest release**
+   ticked, and click **Publish release**. Installed copies offer it within a day (or right after they are restarted).
+
+Not happy with a draft: delete it, fix, commit, run again. Do not delete or replace the files of a published release; make a
+new one instead. A red cross under **Actions**: click it to read which step failed.
+
+### When ffmpeg changes
+
+After rebuilding the slim ffmpeg (`tools/ffmpeg-build`), make a new pre-release with a new tag (for example `ffmpeg-9.0.2-2`),
+with the sources of what is in it, and put the tag and the file's SHA-256 (PowerShell: `Get-FileHash build\ffmpeg\ffmpeg.exe`)
+into `.github/ffmpeg-release.json`. After updating Python packages on this PC, update `.github/constraints.txt`.
 
 ## Security
 

@@ -241,7 +241,59 @@ function followStatus() {
   // (the browser opens it again by itself when the connection is lost, but not after an error answer: then this does)
   es.onerror = () => { if (es.readyState === EventSource.CLOSED) setTimeout(followStatus, 3000); };
 }
+/* ---- a newer version (voidrec.exe updates itself, see voidrec/update.py) */
+let pageVersion = null, sawRestart = false, lastStatus = {};
+const versionNumber = v => parseInt(String(v).split(".")[1], 10) || 0;
+// Voidrec is another version than this page came from (it was updated): load the page that belongs to it
+function followVersion(s) {
+  if (!s.version) return false;
+  if (pageVersion === null) {
+    pageVersion = s.version;
+    const from = sessionStorage.getItem("updatedFrom");
+    sessionStorage.removeItem("updatedFrom");
+    if (from && versionNumber(s.version) > versionNumber(from)) toast(`Voidrec was updated to v${s.version}`);
+  }
+  if (s.version === pageVersion) return false;
+  if (sawRestart) sessionStorage.setItem("updatedFrom", pageVersion);
+  location.reload();
+  return true;
+}
+function showUpdate(s) {
+  const u = s.update, state = u && u.state;
+  const text = state === "available" ? `Voidrec ${u.version} is available`
+    : state === "downloading" ? `Downloading the update · ${u.percent || 0}%`
+    : state === "checking" ? "Trying out the new version..."
+    : state === "restarting" ? "Restarting to finish the update..."
+    : state === "failed" ? `The update did not work. ${u.error || ""}` : "";
+  if (state === "restarting") sawRestart = true;
+  const row = $("#updateRow"), go = $("#btnUpdate"), playing = ["loading", "recording", "saving"].includes(s.state);
+  row.hidden = !text; row.classList.toggle("failed", state === "failed");
+  $("#updText").textContent = text;
+  go.hidden = !(state === "available" || state === "failed");
+  go.firstElementChild.textContent = state === "failed" ? "Try again" : "Update";
+  go.disabled = playing;
+  go.title = playing ? "You can update when the game is over" : "Download it and restart Voidrec (your games and settings stay)";
+  $("#btnReleases").hidden = state !== "failed";
+  showVersion();
+}
+// Settings' corner: which Voidrec this is (for bug reports), and whether there is a newer one
+function showVersion() {
+  const el = $("#stVersion"), v = el.dataset.version;
+  if (v === undefined) return;
+  const u = lastStatus.update, state = u && u.state;
+  const more = state === "current" ? "up to date" : state === "available" || state === "failed" ? `v${u.version} is available` : "";
+  el.textContent = (v ? `v${v}` : "version unknown") + (more ? ` · ${more}` : "");
+}
+$("#btnUpdate").onclick = async () => {
+  $("#btnUpdate").disabled = true;
+  try { await api("/api/update", {method: "POST"}); }
+  catch (e) { toast(e.message, true); $("#btnUpdate").disabled = false; }
+};
+$("#btnReleases").onclick = () => api("/api/update/page", {method: "POST"}).catch(e => toast(e.message, true));
+
 async function useStatus(s) {
+  if (followVersion(s)) return;
+  lastStatus = s; showUpdate(s);
   // A game was just saved, or its "Game saved" notification was clicked: that game comes to the front, as if it had been
   // clicked in History. Each request is acted on once; one from before this window was opened only while it is fresh.
   // (shownN: null = not looked yet, "" = looked and there was none, so whatever comes later is new however late we see it.)
@@ -1154,7 +1206,7 @@ function stFill(s) {
   stUsage = s.usage; stDrive0 = ((s.drives && s.drives.games && s.drives.games.drive) || "").toLowerCase();
   showDrives(s.drives); stPlan = null;
   const v = s.version || {};       // which Voidrec this is (for bug reports), quietly in the corner
-  $("#stVersion").textContent = v.version ? `v${v.version}` : "version unknown";
+  $("#stVersion").dataset.version = v.version || ""; showVersion();
   $("#stVersion").title = v.version ? [v.commit && `commit ${v.commit}`, v.built && `built ${v.built}`, v.changed && "with changes not committed yet"].filter(Boolean).join(", ") : "";
   $("#stFfmpeg").textContent = s.ffmpeg ? "" : "ffmpeg was not found - clips cannot be made. Restart Voidrec (Quit in its tray menu, then start it again): it installs it.";
   if (moveRunning(s.move)) {    // a move is on its way: the fields show where to, and wait for it
