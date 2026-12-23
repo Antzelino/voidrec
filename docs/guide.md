@@ -157,8 +157,8 @@ its events. Automatic clean-up deletes for good, since it is there to free space
 ## Updating
 
 **voidrec.exe updates itself** (installed or portable). Shortly after it starts, and then once a day, it asks GitHub whether
-there is a newer release. If there is, a line above the recorder status says so, the tray menu gets *Update to v...*, and a
-notification tells you once. Nothing is downloaded until you press **Update**. Voidrec then downloads the new version, checks
+there is a newer release. If there is, a line above the recorder status says so, and the tray menu gets *Update to v...* (no Windows
+notification for it). Nothing is downloaded until you press **Update**. Voidrec then downloads the new version, checks
 that the file is exactly the released one, tries it out, puts it where the old exe is and restarts; the window reloads by
 itself. It takes well under a minute on a normal connection.
 
