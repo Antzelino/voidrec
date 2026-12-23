@@ -4,10 +4,6 @@ Things agreed on but not done yet.
 
 ## Making the app
 
-- **Try a real update.** The first release (v0.70) is published. Defender flagged the browser download
-  (`Trojan:Win32/Wacatac.C!ml`, reported to Microsoft as a false alarm). Still to see: how it treats an exe that updates
-  itself - install the first release and update it to the second.
-
 - **An in-game bookmark key.** Press a key while playing to drop a marker on the timeline, for moments that are not kills
   (a funny fight, a misplay). It must work while League has the keyboard (a global hotkey, nothing injected into the game)
   and show up as its own marker type.

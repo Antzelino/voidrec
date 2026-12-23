@@ -42,7 +42,6 @@ STATE = DATA / "cache" / "update"
 PENDING = STATE / "pending.json"  # app -> launcher: which downloaded file is to replace which
 MARKER = STATE / "swapped.json"   # a new copy is on probation; the old one is kept
 FAILED = STATE / "failed.json"    # why the last update did not work, for the app that runs afterwards
-NOTIFIED = STATE / "notified"     # the version the notification was last shown for
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 FIRST_CHECK = 20.0                # seconds after the start
@@ -233,16 +232,16 @@ def check_now() -> str | None:
         return "This copy of Voidrec does not update itself."
     if game_on():
         return "A game is on. Check again when it is over."
-    return None if check(notify=False) else _problem      # (no notification: the user is looking)
+    return None if check() else _problem
 
 
-def check(notify: bool = True) -> bool:
+def check() -> bool:
     """Look once, and show what was found. False = could not look (try again sooner)."""
     with _looking:
-        return _check(notify)
+        return _check()
 
 
-def _check(notify: bool) -> bool:
+def _check() -> bool:
     global _problem
     if number(version()) is None:
         _say_once(f"Update: this Voidrec does not know its own version ({version()}), so it does not look for newer ones.")
@@ -268,18 +267,6 @@ def _check(notify: bool) -> bool:
     shown = status.snapshot().get("update") or {}
     if not (shown.get("state") == "failed" and shown.get("version") == v):
         status.set_update({"state": "available", "version": v})
-    try:
-        told = NOTIFIED.read_text(encoding="utf-8").strip()
-    except OSError:
-        told = ""
-    if told != v:
-        if notify:
-            status.notify("Voidrec: a new version is available", f"v{v}. Click to open Voidrec, then press Update.")
-        try:
-            NOTIFIED.parent.mkdir(parents=True, exist_ok=True)
-            NOTIFIED.write_text(v, encoding="utf-8")
-        except OSError as e:
-            log(f"Update: could not remember that the notification was shown ({e}).")
     return True
 
 

@@ -1,5 +1,5 @@
 """Updating voidrec.exe (voidrec/update.py), with a stand-in for the Releases page on 127.0.0.1 and a plain file standing in
-for the exe: the app runs from source, but everything else is the real thing - looking, saying so (page, notification,
+for the exe: the app runs from source, but everything else is the real thing - looking, saying so (page,
 tray menu), the download and its checks, the launcher swapping the files and starting again, and putting the old one back.
 The same with real exes is in test_package.py.
 
@@ -129,14 +129,13 @@ def check_part():
     release("0.999999", json=b"<html>not json</html>")
     wait(lambda: "cannot be read" in log_text(), 20, "the unreadable description to be logged")
     ok(update_state() == "current", "a description that cannot be read is logged, nothing else")
-    ok("new version" not in desktop(), "no notification so far")
 
     release("0.999999")
     wait(lambda: update_state() == "available", 20, "the newer release to be seen")
     ok(requests.post(BASE + "/api/update", timeout=10).status_code == 403, "updating needs the page's own header")
     time.sleep(1.5)     # (a few more looks)
-    ok(desktop().count("a new version is available") == 1 and log_text().count("v0.999999 is available") == 1,
-       "one notification for the version, and the log is told once")
+    ok("new version" not in desktop() and log_text().count("v0.999999 is available") == 1,
+       "no Windows notification for a new version (the owner's choice), and the log is told once")
 
     GAME.write_text("")
     r = click_update()
@@ -195,7 +194,6 @@ print(status.snapshot()["update"]["state"], "notify" in kinds)
         r = requests.post(BASE + "/api/update/check", headers=H, timeout=10).json()     # (not the button: the app may have looked by now)
         ok(r["update"] == {"state": "available", "version": "0.999999"}, f"... with a newer one ({r})")
         ok(until(pg, "document.querySelector('#stCheck').innerText === 'Update'"), "... the button turns into Update")
-        ok(desktop().count("a new version is available") == 1, "... and no second notification")
         pg.click("#stClose")
         pg.evaluate("gotStatus({...lastStatus, state: 'recording'})")
         ok(until(pg, "document.querySelector('#btnUpdate').disabled"), "greyed out while a game is recorded")
@@ -259,7 +257,6 @@ def swap_part():
     ok("kept stopping" in u["error"], f"and it says why ({u['error']!r})")
     wait(lambda: not (DIR / "voidrec.bad.exe").exists() and not OLD.exists(), 30, "the leftovers to go")
     ok(not (DATA_UPDATE / "swapped.json").exists(), "nothing is left over")
-    ok(desktop().count("a new version is available") == 1, "no second notification for the same version")
     cleanup()
     wait(lambda: status() is None, 30, "Voidrec to be gone")
 
