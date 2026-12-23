@@ -219,14 +219,38 @@ def _say_once(text: str) -> None:
         log(text)
 
 
-def check() -> bool:
+_looking = threading.Lock()      # one look at a time (the daily one and "Check for updates")
+_problem = ""                    # why the last look failed
+
+
+def can_check() -> bool:
+    return enabled() and number(version()) is not None
+
+
+def check_now() -> str | None:
+    """The click on "Check for updates": look right away. Returns why it could not, or None (the status says what was found)."""
+    if not can_check():
+        return "This copy of Voidrec does not update itself."
+    if game_on():
+        return "A game is on. Check again when it is over."
+    return None if check(notify=False) else _problem      # (no notification: the user is looking)
+
+
+def check(notify: bool = True) -> bool:
     """Look once, and show what was found. False = could not look (try again sooner)."""
+    with _looking:
+        return _check(notify)
+
+
+def _check(notify: bool) -> bool:
+    global _problem
     if number(version()) is None:
         _say_once(f"Update: this Voidrec does not know its own version ({version()}), so it does not look for newer ones.")
         return True
     try:
         info = fetch_latest()
     except UpdateError as e:
+        _problem = str(e)
         _say_once(f"Update: could not look for a newer version: {e}")
         return False
     if busy():
@@ -236,11 +260,11 @@ def check() -> bool:
         status.set_update(None)
         return True
     if not newer(info):
-        _say_once(f"Update: up to date (version {version()}, newest release {info['version']}).")
+        _say_once(f"Update: up to date (v{version()}, newest release v{info['version']}).")
         status.set_update({"state": "current"})
         return True
     v = info["version"]
-    _say_once(f"Update: version {v} is available (this is {version()}).")
+    _say_once(f"Update: v{v} is available (this is v{version()}).")
     shown = status.snapshot().get("update") or {}
     if not (shown.get("state") == "failed" and shown.get("version") == v):
         status.set_update({"state": "available", "version": v})
@@ -249,7 +273,8 @@ def check() -> bool:
     except OSError:
         told = ""
     if told != v:
-        status.notify("Voidrec: a new version is available", f"Version {v}. Click to open Voidrec, then press Update.")
+        if notify:
+            status.notify("Voidrec: a new version is available", f"v{v}. Click to open Voidrec, then press Update.")
         try:
             NOTIFIED.parent.mkdir(parents=True, exist_ok=True)
             NOTIFIED.write_text(v, encoding="utf-8")
@@ -424,7 +449,7 @@ def prepare(info: dict, progress=None, trying=None) -> None:
 
 
 def _fail(v, message: str) -> None:
-    log(f"Update to {v} did not happen: {message}")
+    log(f"Update to v{v} did not happen: {message}")
     status.set_update({"state": "failed", "version": v, "error": message})
     status.notify("Voidrec: the update did not work", f"{message} Voidrec goes on as before.", "warning")
 
@@ -465,10 +490,10 @@ def _work(v: str) -> None:
             _drop(PENDING)
             raise Postponed(reason)
         status.set_update({"state": "restarting", "version": v})
-        log(f"Update: restarting to put version {v} in place.")
+        log(f"Update: restarting to put v{v} in place.")
         quit_hook()
     except Postponed as e:
-        log(f"Update to {v} put off: {e}")
+        log(f"Update to v{v} put off: {e}")
         status.set_update({"state": "available", "version": v})
     except UpdateError as e:
         _fail(v, str(e))
@@ -497,7 +522,7 @@ def app_started() -> None:
         left.append(old_path(exe))
     elif not marker.get("told"):
         # (an update started from the tray would otherwise end without a word)
-        status.notify("Voidrec was updated", f"This is now version {marker.get('version')}.")
+        status.notify("Voidrec was updated", f"This is now v{marker.get('version')}.")
         try:
             _write(MARKER, {**marker, "told": True})
         except OSError as e:
@@ -578,7 +603,7 @@ def apply(say) -> bool:
         say(f"Update: not started ({e}).")
         _note_failure(v, "Voidrec could not start the update.")
         return False
-    say(f"Update: putting version {v} in place of {exe}.")
+    say(f"Update: putting v{v} in place of {exe}.")
     moved_old = moved_new = False
     try:
         _rename(exe, old)
@@ -617,7 +642,7 @@ def passed(say) -> None:
     marker = probation()
     if not marker:
         return
-    say(f"Update: version {marker.get('version')} keeps running - removing the previous one.")
+    say(f"Update: v{marker.get('version')} keeps running - removing the previous one.")
     _drop(MARKER)
     _drop(old_path(target()))
 
@@ -652,7 +677,7 @@ def swap_back(say) -> bool:
         say(f"Update: could not put the previous version back ({e}).")
         return False
     v = marker.get("version")
-    say(f"Update: version {v} keeps stopping - putting version {marker.get('from')} back.")
+    say(f"Update: v{v} keeps stopping - putting v{marker.get('from')} back.")
     moved_bad = moved_old = False
     try:
         _rename(exe, bad)
@@ -660,7 +685,7 @@ def swap_back(say) -> bool:
         _rename(old, exe)
         moved_old = True
         _drop(MARKER)
-        _note_failure(v, f"Version {v} kept stopping, so the previous version is back.")
+        _note_failure(v, f"v{v} kept stopping, so the previous version is back.")
         start_copy(exe)
         return True
     except Exception as e:

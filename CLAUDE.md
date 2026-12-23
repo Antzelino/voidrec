@@ -137,7 +137,9 @@ every point is answered (fixed, or explained why not).
   `test_install.py` (real copy into `VOIDREC_INSTALL_DIR`, the rest to the desktop log). **Not provable by tests, check by hand:**
   real shortcuts, the Apps & features entry, the hand-over, uninstall of the real installed exe.
 - `voidrec/update.py` - voidrec.exe updates itself from the repo's Releases (never from source; never anything during a game;
-  under the tests only with `VOIDREC_TEST_UPDATE_URL`, a 127.0.0.1 stand-in). The app looks after start and daily; a click
+  under the tests only with `VOIDREC_TEST_UPDATE_URL`, a 127.0.0.1 stand-in). The app looks after start and daily (or at once: *Check for
+  updates* in Settings). Versions are written with a "v" wherever a person reads them (the owner's choice); the stored number
+  (`version.json`, `latest.json`, Apps & features) stays bare - installed copies parse it. A click
   downloads `voidrec.new.exe` beside the exe, checks size + SHA-256, runs `--selfcheck`, exits 77; the launcher renames exe ->
   `.old`, new -> exe, starts it; `.old` goes after 5 minutes of running, comes back after 3 crashes before that. **In the
   launcher, everything a swap needs is imported before the first rename** (a one-file exe cannot import after its file moved;

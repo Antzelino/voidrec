@@ -170,7 +170,7 @@ itself. It takes well under a minute on a normal connection.
   The previous exe stays beside the new one (`voidrec.exe.old`) until then.
 - If Voidrec keeps stopping later on and a newer release exists, the message about it offers to update.
 
-Settings' bottom corner shows your version and whether it is the newest.
+Settings' bottom corner shows your version and whether it is the newest; **Check for updates** beside it looks right away.
 
 **Run from the source folder** (`Start Voidrec.bat`), Voidrec does not look for updates. Unzip the new version over the old folder. You can leave Voidrec running: it restarts itself with the new files (never during a
 game), and installs any new packages first. Your games and settings are not in the folder, so they are kept.

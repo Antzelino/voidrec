@@ -107,7 +107,9 @@ label.chk { color: var(--text); }
             margin-top: -1px; position: relative; z-index: 1; }   /* 16px: its bottom lines up with the main area's */
 #storage { flex: 1; line-height: 1.3; }
 /* a newer version: the words, and under them (or beside, with room) what to do about it */
-#updateRow { flex-basis: 100%; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; line-height: 1.3; }
+#updateRow { flex-basis: 100%; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; line-height: 1.3;
+             padding: 10px; background: var(--panel2); border: 1px solid var(--line); }   /* a box like the others: square corners, 10px inside */
+#updateRow .btn:not(.primary) { background: var(--panel); }
 #updateRow[hidden] { display: none; }
 #updText { flex: 1 1 auto; min-width: 0; }
 #updateRow.failed #updText { flex-basis: 100%; color: #e0a63c; }
@@ -283,6 +285,7 @@ dialog { will-change: transform; }
 .drive.near { color: #e0a63c; } .drive.full { color: #ee8a85; }
 #moveStatus { flex-basis: 100%; color: var(--text); }
 #stVersion { font-size: 11px; opacity: .8; }
+#stRiot { font-size: 11px; opacity: .8; margin-top: 8px; }
 
 #toast { position: fixed; inset: auto 16px 16px auto; margin: 0; color: var(--text); background: #0c0c0d; border: 1px solid #55555e; padding: 8px 14px; z-index: 50; max-width: 420px; }
 #toast.bad { border-color: var(--danger); }

@@ -43,7 +43,7 @@ RECTS = """(() => { const dlg = [...document.querySelectorAll('dialog[open]')].p
     const t = [...b.querySelectorAll('.t')].find(e => getComputedStyle(e).visibility !== 'hidden'), r = b.getBoundingClientRect();
     if (!t || !r.width || getComputedStyle(b).visibility === 'hidden' || r.bottom > innerHeight || r.top < 0) return [];
     // only what can really be seen: not scrolled out of its list and not under something else
-    if (![.5, r.height - .5].every(dy => [4, r.width / 2, r.width - 4].every(dx => b.contains(document.elementFromPoint(r.left + dx, r.top + dy))))) return [];
+    if (![1, r.height - 1].every(dy => [4, r.width / 2, r.width - 4].every(dx => b.contains(document.elementFromPoint(r.left + dx, r.top + dy))))) return [];
     const rg = document.createRange(); rg.selectNodeContents(t); const q = rg.getBoundingClientRect();
     return [[b.id || b.dataset.t || b.dataset.act || b.dataset.tab || b.className, r.x, r.y, r.width, r.height, q.left, q.right, !!b.closest('#tabs')]]; })); })()"""
 # empty rows (device pixels) above and below the capitals, inside the frame
@@ -100,6 +100,7 @@ def states(pg):
     yield "clip panel"
     pg.click("#btnSettings"); pg.wait_for_selector("#dlgSettings[open]"); settle(pg)
     pg.evaluate("document.getElementById('stInstallRow').hidden = false")     # (only a copy that can be installed shows it)
+    pg.evaluate("document.getElementById('stCheck').hidden = false")          # (only a copy that updates itself shows it)
     yield "settings"
     pg.evaluate("document.querySelector('#dlgSettings .st-grid').scrollTop = 9999")
     yield "settings, scrolled down"
