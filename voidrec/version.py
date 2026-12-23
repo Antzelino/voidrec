@@ -53,10 +53,10 @@ def version() -> str:
 
 
 def describe() -> str:
-    """One line for the log: "0.31 (voidrec.exe built 2026-12-12 14:03, commit 8d33afc)"."""
+    """One line for the log: "v0.31 (voidrec.exe built 2026-12-12 14:03, commit 8d33afc)"."""
     i = info()
     if not i.get("version"):
         return "unknown version (" + ("voidrec.exe" if FROZEN else "from source, without git") + ")"
     where = f"voidrec.exe built {i.get('built', '?')}" if FROZEN else "from source"
     extra = ", with changes not committed yet" if i.get("changed") else ""
-    return f"{i['version']} ({where}, commit {i.get('commit', '?')}{extra})"
+    return f"v{i['version']} ({where}, commit {i.get('commit', '?')}{extra})"

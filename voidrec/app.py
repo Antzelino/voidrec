@@ -274,7 +274,7 @@ class App:
 
     def run(self) -> int:
         from .version import describe
-        log(f"Voidrec started: version {describe()} (process {os.getpid()}, Python {sys.version.split()[0]}).")
+        log(f"Voidrec started: {describe()} (process {os.getpid()}, Python {sys.version.split()[0]}).")
         cfg = load_config()
         try:
             if RUNNING.exists():

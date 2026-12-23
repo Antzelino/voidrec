@@ -258,37 +258,69 @@ function followVersion(s) {
   location.reload();
   return true;
 }
-function showUpdate(s) {
-  const u = s.update, state = u && u.state;
-  const text = state === "available" ? `Voidrec ${u.version} is available`
+const updateText = (u) => {
+  const state = u && u.state;
+  return state === "available" ? `Voidrec v${u.version} is available`
     : state === "downloading" ? `Downloading the update · ${u.percent || 0}%`
     : state === "checking" ? "Trying out the new version..."
     : state === "restarting" ? "Restarting to finish the update..."
     : state === "failed" ? `The update did not work. ${u.error || ""}` : "";
+};
+// The button that installs the newer version (in the sidebar, and in Settings' corner)
+function updateButton(b, s) {
+  const playing = ["loading", "recording", "saving"].includes(s.state);
+  b.firstElementChild.textContent = s.update.state === "failed" ? "Try again" : "Update";
+  b.classList.add("primary");
+  b.disabled = playing;
+  b.title = playing ? "You can update when the game is over" : "Download it and restart Voidrec (your games and settings stay)";
+}
+function showUpdate(s) {
+  const u = s.update, state = u && u.state, text = updateText(u);
   if (state === "restarting") sawRestart = true;
-  const row = $("#updateRow"), go = $("#btnUpdate"), playing = ["loading", "recording", "saving"].includes(s.state);
+  const row = $("#updateRow"), go = $("#btnUpdate");
   row.hidden = !text; row.classList.toggle("failed", state === "failed");
   $("#updText").textContent = text;
   go.hidden = !(state === "available" || state === "failed");
-  go.firstElementChild.textContent = state === "failed" ? "Try again" : "Update";
-  go.disabled = playing;
-  go.title = playing ? "You can update when the game is over" : "Download it and restart Voidrec (your games and settings stay)";
+  if (!go.hidden) updateButton(go, s);
   $("#btnReleases").hidden = state !== "failed";
   showVersion();
 }
 // Settings' corner: which Voidrec this is (for bug reports), and whether there is a newer one
+let checking = false, checkSaid = "";      // "Check for updates" is looking / what it has to say beyond the status
+$("#stCheck").onclick = async () => {
+  const state = lastStatus.update && lastStatus.update.state;
+  if (state === "available" || state === "failed") return installUpdate($("#stCheck"));
+  checking = true; checkSaid = ""; showVersion();
+  try {
+    const r = await api("/api/update/check", {method: "POST"});
+    if (!r.update) checkSaid = "up to date";                  // (there is no release at all)
+    await loadStatus();
+  } catch (e) { checkSaid = e.message; }
+  checking = false; showVersion();
+};
 function showVersion() {
   const el = $("#stVersion"), v = el.dataset.version;
   if (v === undefined) return;
   const u = lastStatus.update, state = u && u.state;
-  const more = state === "current" ? "up to date" : state === "available" || state === "failed" ? `v${u.version} is available` : "";
+  const found = state === "available" || state === "failed";      // a newer version: nothing left to check, so the button installs it
+  const busy = ["downloading", "checking", "restarting"].includes(state);
+  const more = busy ? updateText(u) : found ? `v${u.version} is available` : checking ? "Checking..."
+    : checkSaid || (state === "current" ? "up to date" : "");
+  const b = $("#stCheck");
+  b.hidden = busy || !b.dataset.can;
+  if (found) updateButton(b, lastStatus);
+  else {
+    b.firstElementChild.textContent = "Check for updates";
+    b.classList.remove("primary"); b.disabled = checking; b.title = "";
+  }
   el.textContent = (v ? `v${v}` : "version unknown") + (more ? ` · ${more}` : "");
 }
-$("#btnUpdate").onclick = async () => {
-  $("#btnUpdate").disabled = true;
+async function installUpdate(b) {
+  b.disabled = true;
   try { await api("/api/update", {method: "POST"}); }
-  catch (e) { toast(e.message, true); $("#btnUpdate").disabled = false; }
-};
+  catch (e) { toast(e.message, true); b.disabled = false; }
+}
+$("#btnUpdate").onclick = () => installUpdate($("#btnUpdate"));
 $("#btnReleases").onclick = () => api("/api/update/page", {method: "POST"}).catch(e => toast(e.message, true));
 
 async function useStatus(s) {
@@ -1206,6 +1238,8 @@ function stFill(s) {
   stUsage = s.usage; stDrive0 = ((s.drives && s.drives.games && s.drives.games.drive) || "").toLowerCase();
   showDrives(s.drives); stPlan = null;
   const v = s.version || {};       // which Voidrec this is (for bug reports), quietly in the corner
+  checkSaid = "";
+  $("#stCheck").dataset.can = s.canCheck ? "1" : "";
   $("#stVersion").dataset.version = v.version || ""; showVersion();
   $("#stVersion").title = v.version ? [v.commit && `commit ${v.commit}`, v.built && `built ${v.built}`, v.changed && "with changes not committed yet"].filter(Boolean).join(", ") : "";
   $("#stFfmpeg").textContent = s.ffmpeg ? "" : "ffmpeg was not found - clips cannot be made. Restart Voidrec (Quit in its tray menu, then start it again): it installs it.";

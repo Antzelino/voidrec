@@ -135,7 +135,7 @@ def check_part():
     wait(lambda: update_state() == "available", 20, "the newer release to be seen")
     ok(requests.post(BASE + "/api/update", timeout=10).status_code == 403, "updating needs the page's own header")
     time.sleep(1.5)     # (a few more looks)
-    ok(desktop().count("a new version is available") == 1 and log_text().count("version 0.999999 is available") == 1,
+    ok(desktop().count("a new version is available") == 1 and log_text().count("v0.999999 is available") == 1,
        "one notification for the version, and the log is told once")
 
     GAME.write_text("")
@@ -169,12 +169,33 @@ print(status.snapshot()["update"]["state"], "notify" in kinds)
         pg = watch(b.new_page(viewport={"width": 1280, "height": 800}))
         pg.goto(BASE)
         ok(until(pg, "!document.querySelector('#updateRow').hidden"), "the page shows a line about it")
-        ok(pg.inner_text("#updText") == "Voidrec 0.999999 is available" and pg.is_enabled("#btnUpdate") and not pg.is_visible("#btnReleases"),
+        ok(pg.inner_text("#updText") == "Voidrec v0.999999 is available" and pg.is_enabled("#btnUpdate") and not pg.is_visible("#btnReleases"),
            f"with an Update button ({pg.inner_text('#updateRow')!r})")
         pg.screenshot(path=str(SHOTS / "update_available.png"))
         pg.click("#btnSettings")
         ok(until(pg, "document.querySelector('#stVersion').textContent.includes('0.999999 is available')"), "Settings' corner says it too")
         pg.locator("#dlgSettings").screenshot(path=str(SHOTS / "update_settings.png"))
+        ok(pg.is_visible("#stCheck") and pg.is_visible("#stRiot") and "isn't endorsed by Riot Games" in pg.inner_text("#stRiot"),
+           "Settings has Check for updates and Riot's line")
+
+        ok(pg.inner_text("#stCheck") == "Update", "with a newer version known, Settings' button installs it")
+
+        def checked(says, what):
+            ok(until(pg, "document.querySelector('#stCheck').innerText === 'Check for updates'"), f"{what}: the button checks")
+            pg.click("#stCheck")
+            ok(until(pg, f"!document.querySelector('#stCheck').disabled && document.querySelector('#stVersion').textContent.includes({says!r})"),
+               f"{what}: {pg.inner_text('#stVersion')!r}")
+        release()
+        checked("up to date", "Check for updates, with no release")
+        release("0.1")
+        checked("up to date", "... with an older one")
+        release("0.999999", json=b"<html>not json</html>")
+        checked("cannot be read", "... with a description that cannot be read")
+        release("0.999999")
+        r = requests.post(BASE + "/api/update/check", headers=H, timeout=10).json()     # (not the button: the app may have looked by now)
+        ok(r["update"] == {"state": "available", "version": "0.999999"}, f"... with a newer one ({r})")
+        ok(until(pg, "document.querySelector('#stCheck').innerText === 'Update'"), "... the button turns into Update")
+        ok(desktop().count("a new version is available") == 1, "... and no second notification")
         pg.click("#stClose")
         pg.evaluate("gotStatus({...lastStatus, state: 'recording'})")
         ok(until(pg, "document.querySelector('#btnUpdate').disabled"), "greyed out while a game is recorded")
@@ -210,7 +231,7 @@ print(status.snapshot()["update"]["state"], "notify" in kinds)
         wait(lambda: not OLD.exists() and not (DATA_UPDATE / "swapped.json").exists(), 30, "the old version to be removed")
         ok("keeps running - removing the previous one" in log_text() and not NEW.exists(), "after running a while, the old version goes")
         ok("Traceback" not in log_text(), "no errors in the log")
-        ok(desktop().count("This is now version 0.999999") == 1, "and a notification says it was updated, once")
+        ok(desktop().count("This is now v0.999999") == 1, "and a notification says it was updated, once")
 
         # ---- the page follows: another version running means another page
         until(pg, "pageVersion !== null")
@@ -229,7 +250,7 @@ def swap_part():
     app_up()
     wait(lambda: update_state() == "available", 20, "the release to be seen")
     ok(click_update().status_code == 200, "the update starts")
-    wait(lambda: "putting version" in log_text() and "back." in log_text(), 90, "the old version to be put back")
+    wait(lambda: "putting v" in log_text() and "back." in log_text(), 90, "the old version to be put back")
     wait(lambda: len(launcher_pids()) == 3, 30, "the old version's launcher")
     app_up()
     ok(EXE.read_bytes() == OLD_BYTES, "after three crashes the old version is back")
@@ -250,7 +271,7 @@ def swap_part():
     release("0.999999")
     start("--supervise")
     wait(lambda: "Update now?" in desktop(), 60, "the crash box to offer the newer version")
-    ok("A newer version (0.999999) is available" in desktop(), "the crash box offers it (the test says yes)")
+    ok("A newer version (v0.999999) is available" in desktop(), "the crash box offers it (the test says yes)")
     wait(lambda: EXE.read_bytes() == NEW_BYTES, 60, "the new version to be put in place")
     app_up()
     ok(True, "and the new version runs")

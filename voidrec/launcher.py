@@ -275,7 +275,7 @@ class Supervisor:
                 message_box(text, "Voidrec", 0x30)
                 return
             if message_box(f"Voidrec keeps stopping because of an error, so games may not be recorded.\n\nA newer version "
-                           f"({info['version']}) is available, which may fix it. Update now?", "Voidrec", 0x4 | 0x30) != 6:
+                           f"(v{info['version']}) is available, which may fix it. Update now?", "Voidrec", 0x4 | 0x30) != 6:
                 self.say("Update: a newer version was offered and declined.")
                 return
             try:

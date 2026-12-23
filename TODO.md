@@ -4,10 +4,9 @@ Things agreed on but not done yet.
 
 ## Making the app
 
-- **The first release.** The Release workflow and the update inside voidrec.exe are built (steps: `docs/developing.md`,
-  "Releasing"), but nothing has been published yet. To do: give GitHub the slim ffmpeg (once), run the workflow, try the draft,
-  publish. Only real releases can show whether the GitHub runner builds and passes the test, and how Windows Defender treats an
-  exe that updates itself: check by installing the first release and updating it to the second.
+- **Try a real update.** The first release (v0.70) is published. Defender flagged the browser download
+  (`Trojan:Win32/Wacatac.C!ml`, reported to Microsoft as a false alarm). Still to see: how it treats an exe that updates
+  itself - install the first release and update it to the second.
 
 - **An in-game bookmark key.** Press a key while playing to drop a marker on the timeline, for moments that are not kills
   (a funny fight, a misplay). It must work while League has the keyboard (a global hotkey, nothing injected into the game)
@@ -49,8 +48,8 @@ Things agreed on but not done yet.
   no API key. Do it under the name Voidrec, ask whether "Void" (a word from League's lore) is a problem, and do it before the first public release.
   - Making money from it needs Riot's *Approved* or *Acknowledged* status and a free tier. The ways to charge that Riot lists
     are subscriptions and donations/crowdfunding; a one-time purchase is not listed, so ask Riot before deciding the price model.
-  - Riot's "isn't endorsed by Riot Games..." disclaimer must be visible: it is at the bottom of the README, but not yet in the
-    app itself (e.g. the corner of Settings) or on a future website.
+  - Riot's "isn't endorsed by Riot Games..." disclaimer must be visible: it is at the bottom of the README and of Settings;
+    a future website needs it too.
   - Ask whether showing Riot's champion pictures (Data Dragon) and the game's own pictures (Community Dragon) is fine for this use.
 
 - **Sign voidrec.exe.** An unsigned exe downloaded from the internet gets Windows' blue "Windows protected your PC" screen
@@ -61,5 +60,12 @@ Things agreed on but not done yet.
     (a few hundred euros a year, kept on a USB key or in the seller's cloud). Free signing (e.g. SignPath) is only for
     open-source projects. An "EV" certificate no longer skips the SmartScreen warning, so it is not worth its higher price.
   - Signing belongs in the Release workflow (`.github/workflows/release.yml`), so every released exe is signed; the installer too, later.
+    Sign with a **timestamp** from a timestamp server, so old releases stay valid after the certificate expires.
+  - **The updater must verify the signature** (part of the same job, not an extra): before swapping in a downloaded exe,
+    `voidrec/update.py` checks that Windows accepts its signature *and* that the signer is us (any validly signed exe is not
+    enough). It guards against a taken-over GitHub account or release, which the SHA-256 in `latest.json` cannot (whoever can
+    replace the exe can replace that too). The first signed release must already carry the check. Plan for a renewed
+    certificate (match the publisher's name, not one certificate's fingerprint). Worth advertising. The signing key must not be
+    something the GitHub account alone can use freely, or a takeover signs the bad exe too (e.g. releases need the owner's approval).
   - Until then: a line in the README on what to click (*More info* > *Run anyway*), and report false alarms to the antivirus
     makers (Microsoft Defender has a form for it).

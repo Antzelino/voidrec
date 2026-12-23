@@ -37,7 +37,7 @@ try:
     ok(LOG.is_file() and "Voidrec started" in log_text() and f"Viewer running at http://127.0.0.1:{PORT}" in log_text(),
        "everything is written to logs/voidrec.log")
     import re
-    ok(re.search(r"Voidrec started: version 0\.\d+\+? \(from source, commit \w+", log_text()) is not None, "the log says which version it is")
+    ok(re.search(r"Voidrec started: v0\.\d+\+? \(from source, commit \w+", log_text()) is not None, "the log says which version it is")
     s = status()
     ok(s["app"] == "voidrec" and s["recorder"] is True and s["warning"] is None, f"status: {s}")
 

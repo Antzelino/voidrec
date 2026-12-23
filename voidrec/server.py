@@ -387,7 +387,7 @@ def api_settings_get():
         "clip_before_seconds": c["clip_before_seconds"], "clip_after_seconds": c["clip_after_seconds"],
         "seek_lead_seconds": c["seek_lead_seconds"],
         "start_with_windows": bool(c["start_with_windows"]),
-        "usage": usage(c), "ffmpeg": bool(find_ffmpeg()), "move": move.status_now(), "version": version.info(),
+        "usage": usage(c), "ffmpeg": bool(find_ffmpeg()), "move": move.status_now(), "version": version.info(), "canCheck": update.can_check() and bool(update.quit_hook),
         "drives": {"games": move.disk(c["library_dir"]), "clips": move.disk(c["clips_dir"])},
     })
 
@@ -519,6 +519,14 @@ def api_update():
     if reason:
         return err(reason, 409)
     return jsonify({"ok": True})
+
+
+@app.post("/api/update/check")
+def api_update_check():
+    reason = update.check_now()
+    if reason:
+        return err(reason, 409)
+    return jsonify({"ok": True, "update": status.snapshot().get("update")})
 
 
 @app.post("/api/update/apply")

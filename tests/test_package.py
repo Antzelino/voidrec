@@ -186,7 +186,7 @@ try:
     import re
     from voidrec.version import from_git
     want = from_git()["version"]
-    ok(status().get("version") == want and re.search(rf"Voidrec started: version {re.escape(want)} \(voidrec\.exe built [\d-]+ [\d:]+, commit \w+", log_text()),
+    ok(status().get("version") == want and re.search(rf"Voidrec started: v{re.escape(want)} \(voidrec\.exe built [\d-]+ [\d:]+, commit \w+", log_text()),
        f"it carries its own version ({want}, git is not asked), and its log names it")
     # (the app answers a moment before it has opened the viewer, a thread of its own does that)
     wait(lambda: DESKTOP_LOG.is_file() and "open-viewer" in DESKTOP_LOG.read_text(encoding="utf-8"), 20, "the viewer to be opened")
@@ -286,7 +286,7 @@ try:
     release(stops)
     wait(lambda: state().get("state") in ("available", "failed"), 30, "the next release to be seen")
     ok(requests.post(BASE + "/api/update", headers=h).status_code == 200, "the update starts")
-    wait(lambda: "keeps stopping - putting version" in log_text(), 120, "the new version to be given up on")
+    wait(lambda: "keeps stopping - putting v" in log_text(), 120, "the new version to be given up on")
     wait(lambda: state().get("state") == "failed" and "kept stopping" in state()["error"], 90, "the previous version to say so")
     ok(exe_file.read_bytes() == updated, "a new version that keeps stopping is put back to the one before")
     wait(lambda: not (RUN / "voidrec.bad.exe").exists() and not old_file.exists(), 30, "the leftovers to go")
