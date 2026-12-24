@@ -269,7 +269,12 @@ def swap_part():
     start("--supervise")
     wait(lambda: "Update now?" in desktop(), 60, "the crash box to offer the newer version")
     ok("A newer version (v0.999999) is available" in desktop(), "the crash box offers it (the test says yes)")
-    wait(lambda: EXE.read_bytes() == NEW_BYTES, 60, "the new version to be put in place")
+    def in_place():
+        try:
+            return EXE.read_bytes() == NEW_BYTES
+        except OSError:         # caught in the middle of the swap (or being scanned): look again
+            return False
+    wait(in_place, 60, "the new version to be put in place")
     app_up()
     ok(True, "and the new version runs")
     cleanup()

@@ -3,7 +3,7 @@
 Started (and restarted when needed) by voidrec/launcher.py - you start Voidrec with "Start Voidrec.bat", voidrec.exe,
 or automatically when you sign in to Windows. This process:
 - records games (voidrec/watcher.py) and serves the viewer (voidrec/server.py) at the same time;
-- shows the tray icon (voidrec/tray.py): what the recorder is doing, notifications, Open / Quit;
+- shows the tray icon (voidrec/tray.py): what the recorder is doing, Open / Quit; and notifications (notifications.py);
 - notices when its own code or requirements.txt changes (an update unzipped over it, or an edit) and restarts to use
   it - only while nothing is being recorded or exported, never in the middle of a game;
 - on Quit, finishes and saves a game that is being recorded, then exits.
@@ -65,17 +65,17 @@ def _describe(s: dict) -> str:
 
 class App:
     def __init__(self, open_viewer=False, welcome=False):
-        self.open_at_start = open_viewer
+        self.open_when_up = open_viewer     # show the window as soon as the viewer runs
         self.welcome = welcome
         self.stop = threading.Event()        # tells the recorder to stop (saving a game in progress)
         self.finished = threading.Event()
         self.exit_code = None
         self.tray = None
+        self.notifications = None
         self.server = None
         self.recorder = None
         self.parent_gone = False
         self._last_open = 0.0
-        self._notice_game = None      # the game the last notification was about ("Game saved: ... click to watch it")
 
     # ---------------------------------------------------------------- parts
 
@@ -97,7 +97,7 @@ class App:
                     return
                 continue
             log(f"Viewer running at {server.url()}")
-            if self.open_at_start:
+            if self.open_when_up:
                 self.open_viewer()
             self.server.serve_forever(poll_interval=0.5)
             return
@@ -160,16 +160,22 @@ class App:
     # ---------------------------------------------------------------- actions
 
     def open_viewer(self) -> None:
+        self.open_when_up = True
+        if self.server is None:         # Voidrec is still starting, maybe because of this very click on a notification
+            log("The viewer is not running yet; its window opens as soon as it is.")
+            return
+        self.open_when_up = False
         if time.monotonic() - self._last_open < 1.5:      # a double-click is two clicks: open once
             return
         self._last_open = time.monotonic()
         from .server import url
         threading.Thread(target=winsys.open_viewer, args=(url(),), daemon=True).start()
 
-    def _notice_clicked(self) -> None:
-        """A click on the last notification: open Voidrec on the game it was about."""
-        if self._notice_game:
-            status.request_show(self._notice_game)
+    def _notice_clicked(self, game: str) -> None:
+        """A notification was clicked, just now or later in Windows' panel: open Voidrec, on the game it was about if any."""
+        log("Notification clicked.")
+        if game:
+            status.request_show(game)
         self.open_viewer()
 
     def quit(self, code=EXIT_QUIT) -> None:
@@ -259,9 +265,8 @@ class App:
 
     def _on_status(self, kind, data) -> None:
         if kind == "notify":
-            self._notice_game = data.get("game")
-            if not test_desktop("notify", f"{data['title']} | {data['text']}") and self.tray:
-                self.tray.notify(data["title"], data["text"], data["level"] == "warning")
+            if not test_desktop("notify", f"{data['title']} | {data['text']}") and self.notifications:
+                self.notifications.show(data["title"], data["text"], data["level"] == "warning", data["game"] or "")
         elif kind == "state" and self.tray:
             s = status.snapshot()
             tip = "Voidrec - " + _describe(s) + ("\nProblem - open Voidrec for details" if s.get("warning") else "")
@@ -294,9 +299,10 @@ class App:
         winsys.sync_autostart(cfg["start_with_windows"])
         status.set_recorder(True)
         if self._use_tray():
-            from . import tray
+            from . import notifications, tray
             tray.dpi_aware()
-            self.tray = tray.Tray("Voidrec - starting", self._menu, self.open_viewer, self._end_session, self._notice_clicked)
+            self.tray = tray.Tray("Voidrec - starting", self._menu, self.open_viewer, self._end_session)
+            self.notifications = notifications.Notifications(self._notice_clicked, self.tray.notify)
         status.subscribe(self._on_status)
         update.app_started()      # (after the subscription: a failed update is notified)
         threading.Thread(target=self._serve, daemon=True, name="viewer").start()
@@ -308,8 +314,8 @@ class App:
         if os.environ.get("VOIDREC_SUPERVISED"):
             threading.Thread(target=self._watch_parent, daemon=True, name="parent-watch").start()
         if self.welcome:
-            status.notify("Voidrec is running", "It records your League games by itself. Click this icon to see "
-                          "them; right-click it for options.")
+            status.notify("Voidrec is running", "It records your League games by itself. Click its icon in the taskbar "
+                          "corner to see them; right-click it for options.")
         if self.tray:
             try:
                 self.tray.run()          # until Quit

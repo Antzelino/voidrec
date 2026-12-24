@@ -6,12 +6,14 @@ from __future__ import annotations
 
 import math
 import struct
+import threading
 
 BG = (0x1c, 0x1c, 0x1f)
 EDGE = (0x3a, 0x3a, 0x42)
 GOLD = (0xc8, 0xaa, 0x6e)
 RED = (0xe5, 0x48, 0x4d)
 ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 256)
+FILE_SIZES = (16, 20, 24, 30, 32, 36, 40, 48, 64)     # file(): the taskbar and the notifications at 100 % to 250 % scaling
 
 # The creature is laid out on a 256 px tile. Its outline: a start point, then quadratic curves (control point, end point).
 HEAD_START = (36, 34)
@@ -128,6 +130,25 @@ def ico(recording: bool = False, sizes=ICO_SIZES) -> bytes:
 
 
 _cache: dict = {}
+_drawing = threading.Lock()
+
+
+def file():
+    """The icon as a file, for what Windows itself shows of Voidrec: the taskbar button of its window (tray.py) and its
+    notifications. Drawn once (half a second) and kept in the cache. Its name changes with the drawing, because Windows
+    remembers icons by file name; the one before it goes."""
+    import zlib
+    from .config import DATA
+    with _drawing:
+        if "file" not in _cache:
+            path = DATA / "cache" / f"icon-{zlib.crc32(png(32) + repr(FILE_SIZES).encode()):08x}.ico"
+            if not path.is_file():
+                write_ico(path, FILE_SIZES)
+                for old in path.parent.glob("*.ico"):
+                    if old != path:
+                        old.unlink(missing_ok=True)
+            _cache["file"] = path
+        return _cache["file"]
 
 
 def favicon() -> bytes:

@@ -18,8 +18,11 @@ Everything Voidrec does, in detail. For a quick start, see the [README](../READM
 Voidrec records every game (every mode) by itself. It starts as soon as the game starts, on the loading screen, so the video
 covers the whole game from second 0. After the nexus falls it keeps recording while the end screen is up, and stops about a
 second after you click *Continue*, so your desktop and the client are not recorded. If the end screen stays open for
-3 minutes, it stops anyway. Replays you watch in the League client are not recorded. When a game is saved it opens in Voidrec by itself, ready to watch, and you get a
-notification; clicking that brings Voidrec up.
+3 minutes, it stops anyway. Replays you watch in the League client are not recorded.
+
+When a game is saved it opens in Voidrec by itself, ready to watch, and you get a notification. Click it, right away or later in
+Windows' notification panel (the speech bubble at the end of the taskbar), and Voidrec comes up on that game. This also
+works after you have quit Voidrec: Windows starts it again. Windows keeps a notification in the panel for up to three days.
 
 **What is in the video:** only the League window, not the rest of your screen. Windows on top of it are not in the video.
 It is recorded at the size you play at (a 1440p game in 1440p), 30 frames per second, by your graphics card (NVIDIA, AMD or
@@ -153,6 +156,8 @@ its events. Automatic clean-up deletes for good, since it is there to free space
   - `library/`: what Voidrec knows about each game (players, events, markers) and clip.
   - `logs/voidrec.log`: what Voidrec did, with every error. The tray menu's *Open log* opens it.
   - `cache/`: pictures and small files. Safe to delete while Voidrec is not running.
+- **The Windows registry** (your user only) holds the name and icon for Voidrec's notifications, how to start it when one is
+  clicked, and the *Start with Windows* entry if that is on. Uninstalling removes them.
 
 ## Updating
 
@@ -191,7 +196,7 @@ distrust single-file programs made this way; if yours blocks it, allow it.
 ## Installing
 
 `voidrec.exe` is its own installer, so there is nothing else to download. The first time you open a copy that is not installed,
-a card asks: **Install**, or **Keep running from here** (it works from any folder, nothing is changed on your PC, and the card
+a card asks: **Install**, or **Keep running from here** (it works from any folder, nothing is installed, and the card
 does not come back; *Settings > Startup > Install Voidrec...* offers it again). Installing is per user and needs no
 administrator rights. It:
 

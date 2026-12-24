@@ -147,7 +147,7 @@ def wait(cond, secs, what):
 
 def taskbar_icon(hwnd):
     """Alt+Tab gets the logo at 32 px, the taskbar a file with every size (one 32 px icon squeezed into its 24 was blurry)."""
-    from voidrec import tray
+    from voidrec import icon, tray
 
     class Info(ctypes.Structure):
         _fields_ = [("fIcon", wintypes.BOOL), ("x", wintypes.DWORD), ("y", wintypes.DWORD),
@@ -193,7 +193,7 @@ def taskbar_icon(hwnd):
             return tray._window_property(store, pid)
         finally:
             _release(store)
-    file = icons.icon_file()
+    file = icon.file()
     data = file.read_bytes()
     sizes = {data[6 + 16 * n] or 256 for n in range(data[4])}
     ok(setting(3) == f"{file},0" and setting(5) == icons.APP_ID and {24, 30, 36} <= sizes,

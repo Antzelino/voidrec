@@ -1,19 +1,17 @@
 """The tray icon (notification area, bottom right of the taskbar), with plain Windows API calls - no extra packages.
 
 Left-click opens the viewer; right-click shows the menu. The icon's dot turns red while a game is being recorded,
-its tooltip says what Voidrec is doing, and it shows Windows notifications ("Game saved", problems).
-It also gives Voidrec's window its taskbar icon (WindowIcon).
+its tooltip says what Voidrec is doing. It also gives Voidrec's window its taskbar icon (WindowIcon), and shows a notification
+of the older kind when the newer one cannot be used (notifications.py).
 All window work happens on the thread that calls run(); other threads use update()/notify(), which hand the work over."""
 from __future__ import annotations
 
 import ctypes
 import subprocess
 import threading
-import zlib
 from ctypes import wintypes as W
 
 from . import icon, winsys
-from .config import DATA
 from .util import log
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -139,11 +137,9 @@ class WindowIcon:
     32 squeezed into 24 is blurry. But the old-style Alt+Tab shows 32, so one window icon cannot suit both:
     the window gets the logo at 16 and 32 px, and the taskbar is pointed at an .ico file with every size, to take its own."""
     APP_ID = "Voidrec.Window"       # the window's taskbar group; the settings below only count with an id of our own
-    SIZES = tuple(sorted(icon.ICO_SIZES + (30, 36)))      # 30, 36: the taskbar at 125 % and 150 %
 
     def __init__(self):
         self._icons = {}
-        self._file = None
         self._com = False
         self._said = set()
 
@@ -172,14 +168,6 @@ class WindowIcon:
         except Exception as e:
             self._say(f"Could not give the taskbar its icon ({e}); it may look blurry there.")
 
-    def icon_file(self):
-        """The .ico the taskbar reads. Its name changes with the logo: Windows remembers icons by file name."""
-        if self._file is None:
-            name = f"window-{zlib.crc32(icon.png(32)):08x}.ico"
-            icon.write_ico(DATA / "cache" / name, self.SIZES)
-            self._file = DATA / "cache" / name
-        return self._file
-
     def _taskbar(self, hwnd) -> None:
         from .procaudio import _check, _guid, _release
         if not self._com:
@@ -189,7 +177,7 @@ class WindowIcon:
         _check(shell32.SHGetPropertyStoreForWindow(W.HWND(hwnd), ctypes.byref(_guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99")),
                                                    ctypes.byref(store)), "the window's settings")
         try:
-            wanted = f"{self.icon_file()},0"
+            wanted = f"{icon.file()},0"
             if _window_property(store, 5) == self.APP_ID and _window_property(store, 3) == wanted:
                 return
             # relaunch command (2) and name (4): what pinning the button to the taskbar would start; icon (3); id (5),
@@ -222,15 +210,13 @@ SEPARATOR = None
 
 class Tray:
     """menu: a function returning a list of MenuItem / SEPARATOR (built fresh each time the menu opens).
-    on_click: what a left-click on the icon does; on_notice_click: what clicking a notification does (the same if not
-    given). on_end_session: Windows is shutting down."""
+    on_click: what a left-click on the icon (or on its notification) does. on_end_session: Windows is shutting down."""
 
-    def __init__(self, tooltip, menu, on_click, on_end_session=None, on_notice_click=None):
+    def __init__(self, tooltip, menu, on_click, on_end_session=None):
         self.tooltip = tooltip
         self.recording = False
         self.menu = menu
         self.on_click = on_click
-        self.on_notice_click = on_notice_click or on_click
         self.on_end_session = on_end_session
         self.hwnd = None
         self._queue = []
@@ -260,6 +246,7 @@ class Tray:
         self.call(do)
 
     def notify(self, title, text, warning=False) -> None:
+        """The older kind of notification."""
         self.call(lambda: self._balloon(title, text, warning))
 
     def close(self) -> None:
@@ -356,10 +343,8 @@ class Tray:
         try:
             if msg == WM_TRAY:
                 ev = lparam & 0xFFFF
-                if ev == WM_LBUTTONUP:
+                if ev in (WM_LBUTTONUP, NIN_BALLOONUSERCLICK):
                     self.on_click()
-                elif ev == NIN_BALLOONUSERCLICK:
-                    self.on_notice_click()
                 elif ev in (WM_RBUTTONUP, WM_CONTEXTMENU):
                     self._show_menu()
                 return 0

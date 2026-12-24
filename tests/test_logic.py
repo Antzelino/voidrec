@@ -4,13 +4,15 @@
 import json
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
+import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import PROJ, fresh_project
+from common import DESKTOP_LOG, PROJ, fresh_project
 
 fresh_project()
 from voidrec import analyzers, config           # noqa: E402
@@ -212,12 +214,77 @@ status_mod.request_show("2026-12-13_01-00-00_Ahri")
 again = status_mod.snapshot()["show"]
 ok(first["id"] == "2026-12-13_01-00-00_Ahri" and first["age"] < 5 and again["n"] == first["n"] + 1,
    f"clicking it asks the viewer to show that game, each click anew: {first} {again}")
-tray_src = (PROJ / "voidrec" / "tray.py").read_text(encoding="utf-8")
-ok("elif ev == NIN_BALLOONUSERCLICK:\n                    self.on_notice_click()" in tray_src,
-   "the tray tells a click on a notification from a click on its icon")
+
+# ---------------------------------------------------------------- ... a click on it reaches Voidrec (for real, with the mouse: tests/check_notification.py)
+from voidrec import app as app_module, notifications, server, winsys       # noqa: E402
+
+GAME = "2026-12-13_01-00-00_Ahri"
+WINDOWS = """if True:        # what Windows does after a click: another program calls Voidrec's class
+    import ctypes, sys, time
+    from ctypes import POINTER, byref, c_ulong, c_void_p, c_wchar_p
+    from voidrec.notifications import IID_INotificationActivationCallback
+    from voidrec.procaudio import GUID, _call, _guid
+    ole32 = ctypes.WinDLL("ole32")
+    ole32.CoInitializeEx(None, 0)
+    ole32.CoCreateInstance.argtypes = [POINTER(GUID), c_void_p, c_ulong, POINTER(GUID), POINTER(c_void_p)]
+    voidrec, end = c_void_p(), time.monotonic() + 20
+    while ole32.CoCreateInstance(byref(_guid(sys.argv[1])), None, 4, byref(IID_INotificationActivationCallback), byref(voidrec)) < 0:
+        assert time.monotonic() < end, "nobody answers"
+        time.sleep(0.05)
+    for about in sys.argv[2:]:
+        assert _call(voidrec, 3, (c_wchar_p, "Voidrec"), (c_wchar_p, about), (c_void_p, None), (c_ulong, 0)) == 0"""
+notifications.CLASS_ID = "{" + str(uuid.uuid4()) + "}"         # (never the owner's Voidrec)
+clicks, older = [], []
+notices = notifications.Notifications(clicks.append, lambda *notice: older.append(notice))
+r = subprocess.run([sys.executable, "-c", WINDOWS, notifications.CLASS_ID, GAME, ""], cwd=PROJ, capture_output=True, text=True, timeout=60)
+ok(clicks == [GAME, ""], f"Windows' call after a click arrives, with the game the notification was about: {clicks} {r.stderr[-300:]}")
+ok("notifications\tregister" in DESKTOP_LOG.read_text(encoding="utf-8"), "(what Windows has to know beforehand is only logged under the tests)")
+with notifications._Borrowed() as w:
+    said = notifications._xml('Kai\'Sa & "Ahri" <3', "one\ntwo \x07 \U0001F600 -", True, GAME)
+    ok(notifications._document(w, said) and "\x07" not in said, "whatever is in the text, Windows can read the notification")
+    ok("<text>\u26a0" in said and "\u26a0" not in notifications._xml("A", "b", False, "") and "<image" not in said,
+       "a problem has a warning sign in its title, not a picture (Windows may then draw nothing at all)")
+
+
+def refuses(*notice):
+    raise OSError("not today")
+
+
+notifications._show = refuses
+notices.show("The title", "The text", True, GAME)
+end = time.monotonic() + 20
+while not older and time.monotonic() < end:
+    time.sleep(0.01)
+ok(older == [("The title", "The text", True)], f"a notification Windows does not take is shown as the older kind: {older}")
+
+
+def click_opens(running):
+    """What a click on a notification opens: while Voidrec is running, or when Windows starts it for the click."""
+    class Page:
+        def serve_forever(self, poll_interval):
+            pass
+    asked, a = [], app_module.App()
+    real = winsys.open_viewer, server.make_server
+    winsys.open_viewer, server.make_server = asked.append, Page
+    try:
+        if running:
+            a.server = Page()
+        a._notice_clicked(GAME)
+        early = list(asked)
+        if not running:
+            a._serve()
+        end = time.monotonic() + 20
+        while not asked and time.monotonic() < end:     # (it is done in a thread)
+            time.sleep(0.01)
+    finally:
+        winsys.open_viewer, server.make_server = real
+    return early, asked, status_mod.snapshot()["show"]["id"]
+
+
+ok(click_opens(True)[1:] == ([server.url()], GAME), "a click on a notification opens Voidrec on its game")
+ok(click_opens(False) == ([], [server.url()], GAME), "if Windows starts Voidrec for it, the window opens once there is a page to show")
 
 # ---------------------------------------------------------------- Windows' sound capture leaks handles: a restart gives them back
-from voidrec import app as app_module           # noqa: E402
 
 
 def restart_for(piled_up, idle_after):

@@ -88,6 +88,7 @@ try:
     ok("uninstall-entry\tremove" in d and d.rstrip().split("\n")[-1].startswith("messagebox\tUninstall Voidrec: Voidrec was removed"),
        "the Apps & features entry is removed and it says it is done")
     ok("autostart\toff" in d.split("uninstall-entry\tremove")[1], "it leaves the Windows start-up list")
+    ok("notifications\tforget" in d, "its notifications go, and what Windows knew about them")
     ok("remove-data\t" in d and (PROJ / "config.json").exists(), "(settings are only logged as deleted under the tests)")
     ok(not INSTALL.exists(), "the install folder is gone")
     wait(lambda: status() is None, 60, "the running Voidrec to have been closed")

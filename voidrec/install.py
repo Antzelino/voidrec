@@ -8,6 +8,7 @@ shortcuts the user picked. Per user, no administrator rights:
     Start menu / Desktop                             Voidrec.lnk, only the ones that were ticked
     HKCU\\...\\Uninstall\\Voidrec                      the entry in Windows' "Apps & features" (runs `voidrec.exe --uninstall`)
     HKCU\\...\\Run\\voidrec                            "start with Windows" (the setting, kept by winsys.sync_autostart)
+(and what every running copy writes for its notifications: notifications.py)
 
 Never touched, installing or removing: the games and clips folders. Settings and library records (`config.DATA`) are only
 deleted when the user says so while uninstalling.
@@ -273,7 +274,7 @@ def _stop_running() -> bool:
 
 def uninstall() -> int:
     """`voidrec.exe --uninstall` (Windows' Apps & features runs it). Returns the exit code."""
-    from . import winsys
+    from . import notifications, winsys
     here = install_dir()
     if not installed_exe().is_file():
         winsys.message_box("Voidrec is not installed on this PC (this copy runs on its own).\n\nTo remove it, just delete "
@@ -295,6 +296,7 @@ def uninstall() -> int:
         remove_shortcut(where, exe)
     remove_uninstall_entry()
     winsys.sync_autostart(False)
+    notifications.forget()
     if wipe and not test_desktop("remove-data", str(DATA)):
         shutil.rmtree(DATA, ignore_errors=True)
     running_here = FROZEN and _same(Path(sys.executable), exe)

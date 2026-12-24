@@ -283,7 +283,7 @@ def watch(stop: threading.Event) -> None:
             if not waiting_said:
                 log("Update: a game is on - looking for a newer version after it.")
                 waiting_said = True
-            due = time.time() + 60.0
+            due = time.time() + min(60.0, CHECK_EVERY)
             continue
         waiting_said = False
         try:
@@ -693,7 +693,7 @@ def selfcheck() -> int:
     try:
         from . import app, capture, clips, icons, install, move, server, session, watcher, winsys  # noqa: F401
         if sys.platform.startswith("win"):
-            from . import filedrag, procaudio, tray  # noqa: F401
+            from . import filedrag, notifications, procaudio, tray  # noqa: F401
         from .config import load_config
         from .ffmpegutil import find_ffmpeg
         load_config()
