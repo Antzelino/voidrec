@@ -30,6 +30,19 @@ Things agreed on but not done yet.
 - **Voice chat in the recording.** Today the recording has only League's own sound. Riot's voice chat is played by another
   program; a second "process loopback" of that program could be mixed in, as an option. See `PLAN-native-app.md`, item 2.
 
+- **Themes** (low priority). Let users change the viewer's colours. Colours only: layout, sizes, fonts and the logo stay.
+  Chosen in Settings, seen at once, kept with the viewer's preferences. Three levels, each building on the one before:
+  1. *Ready-made themes.* A short list, each fixing every colour: today's look (the default), a light one, and a few others.
+  2. *Accent colour.* Keep a theme and change only its shared highlight colour (today gold): primary buttons, selected
+     rows, bars, focus outlines. Text on it stays readable by itself (dark or light).
+  3. *Custom.* Start from a theme and set each colour, grouped in plain words: backgrounds, borders, text, accent,
+     warning and delete, and the event colours (kill, death, assist, multikill, others') on the timeline and in the list.
+     With "back to the theme's colours"; several saved custom themes or sharing them only if asked for.
+  - *First step:* every colour in `web/style.css` and `web/app.js` comes from a named variable (today only the main ones
+    do). Check each theme by screenshot, and that warnings, event colours and greyed-out things can still be told apart.
+  - To decide then: whether the window's title bar and the install card follow the theme, and whether to follow Windows'
+    light/dark setting.
+
 ## Later, when releasing it
 
 - **Finish the new name, Voidrec** (chosen Dec 2026; the code, app, data folder, docs and GitHub repo are
