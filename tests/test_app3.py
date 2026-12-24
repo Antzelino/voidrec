@@ -50,9 +50,9 @@ try:
         wait(lambda: not alive(pid5), 15, "the app to close after its launcher was killed")
         ok(status() is None, "the viewer is gone too")
         ok(desktop().count("close-viewer") == 1, "quitting closed Voidrec's window")
-        again = start("--autostart")
+        again = start("--autostart", "-Embedding")      # (as Windows does for a click on a notification, which then opens the window)
         pid6 = app_up(not_pid=pid5)
-        ok(desktop().count("open-viewer") == 1, "it can be started again (at Windows start-up: no browser)")
+        ok(desktop().count("open-viewer") == 1, "it can be started again (by Windows, at its start-up or for a notification: no window)")
 
         # ---- Start Voidrec.bat (the console start): already running -> opens the viewer
         console = lambda: subprocess.run([sys.executable, "-c", "import sys; from voidrec.launcher import console_start; "

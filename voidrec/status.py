@@ -106,7 +106,7 @@ def clear_warning() -> None:
 
 
 def notify(title: str, text: str, level: str = "info", game: str | None = None) -> None:
-    """A one-off message (the tray shows it as a Windows notification). level: info | warning. game: the game it is
+    """A one-off message (the app shows it as a Windows notification). level: info | warning. game: the game it is
     about (clicking the notification opens it)."""
     log(f"Notification: {title} | {text}")
     _emit("notify", {"title": title, "text": text, "level": level, "game": game})

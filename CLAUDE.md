@@ -23,10 +23,17 @@ every point is answered (fixed, or explained why not).
   So after editing code there is nothing to restart by hand; `web/` is served fresh (F5).
 - `voidrec/oldname.py` - the app was called **lolrec** until Dec 2026: at start its data folder `%LOCALAPPDATA%\\lolrec` is renamed to `voidrec` (never while the old one runs) and its start-up entry removed. The owner's games folder still says lolrec.
 - `voidrec/tray.py` (ctypes Shell_NotifyIcon, no packages; also `WindowIcon`, once a second, for Voidrec's window: 16/32 px
-  icons for the title and old-style Alt+Tab, and for the taskbar (24 px) an `.ico` of every size named in the window's
+  icons for the title and old-style Alt+Tab, and for the taskbar (24 px) an `.ico` of every size (`icon.file()`, kept in `cache/`) named in the window's
   `AppUserModel` settings - one 32 px icon shrunk into 24 was blurry, one 24 px icon stretched in Alt+Tab too), `voidrec/icon.py` (icon drawn in code: tray, exe icon, favicon),
   `voidrec/winsys.py` (Run key `HKCU\...\Run\voidrec`, message boxes, Voidrec's own window = Edge/Chrome `--app` with a profile in `cache/window` of the data folder),
   `voidrec/status.py` (recorder state -> tray + `/api/status` + the viewer's bottom-left line + notifications).
+- `voidrec/notifications.py` - Windows' notifications (WinRT "toasts" through ctypes, no packages; Dec 2026). A click, on the pop-up or
+  up to 3 days later in Windows' notification panel, arrives as a COM call to Voidrec's own class, with the game's id **and with the
+  right to bring the window to the front**. If Voidrec is not running, Windows starts it first (`LocalServer32` = the start-up
+  command, + `-Embedding`) and waits up to 30 s for the class; so also while the app restarts. `App.open_viewer` then waits for the
+  viewer's server. Registry (HKCU `Software\Classes`: `AppUserModelId\Voidrec`, `CLSID\{...}`): written at every start, removed by
+  `forget()` when uninstalling; no Start-menu shortcut is needed. When it cannot be used (Windows refuses, or Voidrec was started
+  as administrator, which Windows' desktop cannot call), the tray icon's older kind is shown instead.
 - **Logs are how other people's problems get debugged** (`util.log`, `voidrec/diag.py`: PC description, crash hooks, the support zip).
   Anything that waits, gives up, retries or swallows an error must say so in the log (on change, or every so often - not on every
   poll). Never log summoner names or the game's command line.
@@ -192,8 +199,21 @@ every point is answered (fixed, or explained why not).
 ## Key facts
 - Video time = game time + `video.offset` (median of poll clock time minus gameTime, minus the video's `rec_start`). Recording starts on the
   loading screen, so the timeline domain starts at game second 0.
-- Opening Voidrec (tray, notification) always reuses an open window (`winsys._focus_viewer_window`; Windows refuses a
-  background program the foreground, so `_bring_to_front` joins the front window's input). A game that was just saved opens
+- Opening Voidrec (tray, notification) always reuses an open window (`winsys._focus_viewer_window`).
+- **A clicked notification must reach Voidrec through COM** (`notifications.py`); nothing else brings the window to the front (all
+  tried with real clicks, Dec 2026). With the tray icon's own notifications (`Shell_NotifyIcon`, used until then) a click in the
+  panel is not passed on at all, and after one on the pop-up Windows 10 keeps that notification the active window, even once it
+  has slid away, and refuses `SetForegroundWindow` (Voidrec's taskbar button only flashed). No help there: joining the front
+  window's input, an Alt press, an empty input, a hotkey of our own, `SwitchToThisWindow`, minimising and restoring,
+  `NOTIFYICON_VERSION_4`, asking on the tray's own thread, waiting, taking the notification back, Escape. A newer notification
+  for which Windows starts a program (`activationType="protocol"`) is refused just the same. A window that has to be opened first
+  does not come to the front by itself, not even with `AllowSetForegroundWindow` for Edge: `open_viewer` waits for it and brings it.
+  After any change here: `py tests/check_notification.py` (by hand: it uses the real mouse for about a minute; `popup` or `panel`
+  for half of it). Windows shows one pop-up at a time: one that stays (the Claude app's do) holds up the others until it is dealt
+  with or the panel is opened. **No pictures in a notification**: since an experiment on the owner's PC (a close message to
+  Windows' notification window: never do that) Windows draws nothing at all of every third one with a picture, which the older
+  kind always has, and always draws those without (28 of 28); so a problem has a sign in its title instead.
+- A game that was just saved opens
   in the viewer by itself (without bringing the window up), and so does clicking its "Game saved" notification:
   `status.request_show` -> `show` in the status -> app.js `useStatus`. The page hears of every status change at once: it keeps
   the event stream `/api/status/events` open (`status.wait_change`; the browser reconnects by itself after a restart), and
@@ -324,7 +344,8 @@ while `VOIDREC_TEST_DESKTOP_LOG` is set (run_all sets it for each test viewer).
 Things the automated tests can NOT prove (check by hand): filming the real League window (the `capture` suite films a test
 window; League's own window could behave differently, e.g. exclusive fullscreen), League's real sound (process loopback of the real game; the test uses a stand-in process), loudness, AMD/Intel encoders (only NVENC
 is on this PC), the real League process/API, Copy file and Show in folder (Windows clipboard / Explorer), real champion icons from Riot, audio loudness, the
-tray icon/menu/notifications, the real Start-menu entry and start-up entry, how the app window looks on the taskbar.
+tray icon/menu/notifications (a click on a notification, where it pops up or later in the panel: `py tests/check_notification.py`,
+by hand, plays the user with the real mouse in every situation), the real Start-menu entry and start-up entry, how the app window looks on the taskbar.
 
 ## Conventions
 - Python 3, minimal dependencies (requests, flask, psutil, imageio-ffmpeg). `.bat` files use CRLF.

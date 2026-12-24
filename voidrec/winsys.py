@@ -9,12 +9,13 @@ import os
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from pathlib import Path
 
 from . import oldname
 from .config import DATA, FROZEN, ROOT
-from .util import log, test_desktop
+from .util import log, short_error, test_desktop
 
 WINDOWS = sys.platform.startswith("win")
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -277,34 +278,25 @@ def _focus_viewer_window() -> bool:
     hwnd = found[0]
     if user32.IsIconic(hwnd):
         user32.ShowWindow(hwnd, 9)   # SW_RESTORE
-    if not _bring_to_front(hwnd):
-        log("Voidrec's window is open but Windows did not let it come to the front (it flashes on the taskbar instead).")
+    _bring_to_front(hwnd)
     return True       # it is open: never open a second one
 
 
-def _bring_to_front(hwnd) -> bool:
-    """SetForegroundWindow, which Windows refuses to a program in the background - such as Voidrec after a click on its
-    notification (the click goes to Windows, not to Voidrec). Joining the input of the window in front for a moment
-    makes it count as the user's own switch."""
+def _bring_to_front(hwnd) -> None:
+    """Windows allows this to the program the user just clicked something of (its tray icon, its notification) and refuses it
+    to one in the background. The window is then still put above the others, which is always allowed, but without the keyboard."""
     import ctypes
     from ctypes import wintypes
-    user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
-    user32.GetForegroundWindow.restype = wintypes.HWND
-    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.c_void_p]
-    user32.SetForegroundWindow.argtypes = [wintypes.HWND]
-    user32.BringWindowToTop.argtypes = [wintypes.HWND]
-    if user32.SetForegroundWindow(hwnd):
-        return True
-    front = user32.GetForegroundWindow()
-    theirs = user32.GetWindowThreadProcessId(front, None) if front else 0
-    mine = kernel32.GetCurrentThreadId()
-    joined = bool(theirs and theirs != mine and user32.AttachThreadInput(mine, theirs, True))
-    try:
-        user32.BringWindowToTop(hwnd)
-        return bool(user32.SetForegroundWindow(hwnd)) or user32.GetForegroundWindow() == hwnd
-    finally:
-        if joined:
-            user32.AttachThreadInput(mine, theirs, False)
+    user32 = ctypes.WinDLL("user32")
+    HWND = wintypes.HWND
+    user32.GetForegroundWindow.restype = HWND
+    user32.SetForegroundWindow.argtypes = [HWND]
+    user32.SetWindowPos.argtypes = [HWND, HWND, *[ctypes.c_int] * 4, wintypes.UINT]
+    if user32.GetForegroundWindow() == hwnd or user32.SetForegroundWindow(hwnd):
+        return
+    for place in (-1, -2):      # HWND_TOPMOST, then HWND_NOTOPMOST: above all other windows, but not for ever
+        user32.SetWindowPos(hwnd, place, 0, 0, 0, 0, 0x13)      # SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+    log("Voidrec's window was put on top, but Windows did not give it the keyboard.")
 
 
 def prepare_window_profile() -> None:
@@ -467,15 +459,21 @@ def open_viewer(url: str) -> None:
     try:
         if WINDOWS and _focus_viewer_window():
             return
-    except Exception:
-        pass
+    except Exception as e:
+        log(f"Could not bring Voidrec's window to the front ({short_error(e)}).")
     cmd = app_window_command(url)
     if cmd:
         prepare_window_profile()
         try:
             subprocess.Popen(cmd, creationflags=0x00000008 | 0x00000200,   # detached: it lives on if Voidrec restarts
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return
         except OSError as e:
             log(f"Could not open the app window ({e}); using the browser instead.")
+        else:
+            for _ in range(150):        # (Voidrec may bring a window to the front after a click; Edge by itself may not)
+                time.sleep(0.1)
+                if _focus_viewer_window():
+                    return
+            log("Voidrec's window did not appear within 15 s.")
+            return
     webbrowser.open(url)

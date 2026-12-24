@@ -27,6 +27,7 @@ Voidrec's data folder is `%LOCALAPPDATA%\voidrec` (the env variable `VOIDREC_DAT
 | `voidrec/analyzers.py` | Game events -> timeline markers |
 | `voidrec/storage.py`, `voidrec/move.py`, `voidrec/clips.py` | Library, clean-up, moving folders, clip export |
 | `voidrec/server.py`, `web/` | The viewer |
+| `voidrec/tray.py`, `voidrec/notifications.py` | The tray icon; Windows' notifications and what a click on one does |
 | `voidrec/config.py` | Defaults for every setting |
 | `build.py`, `tools/ffmpeg-build/` | The portable exe, and the slim ffmpeg inside it |
 | `voidrec/update.py`, `.github/` | voidrec.exe updating itself, and the workflow that makes releases |
@@ -81,11 +82,16 @@ Use `py` (the Python `Start Voidrec.bat` uses). The tests drive the viewer in a 
 notifications, change Windows start-up, or film your screen, except two suites that open small windows of their own for a few
 seconds (to test the recorder for real, and Voidrec's window).
 
+`py tests/check_notification.py` is run by hand, because it takes over the mouse for about a minute: it shows real
+notifications, clicks them where they pop up and later in Windows' notification panel, and checks that Voidrec comes to the
+front with the keyboard and on the right game, whether its window was behind others, minimised, maximised or closed, or Voidrec
+was not running at all. Run it after changing `voidrec/notifications.py`, or `_bring_to_front` in `voidrec/winsys.py`.
+
 ## Installing
 
 `voidrec/install.py`: the exe is its own installer (per user: `%LOCALAPPDATA%\Programs\Voidrec\voidrec.exe`, Start menu /
 desktop `Voidrec.lnk` made through PowerShell, an `HKCU` Uninstall entry that runs `voidrec.exe --uninstall`, the existing Run
-key for start-up). The welcome card and Settings button are `#dlgInstall` in `web/`; the server side is `/api/install`
+key for start-up; `voidrec/notifications.py` writes its own two entries, for every running copy). The welcome card and Settings button are `#dlgInstall` in `web/`; the server side is `/api/install`
 (`GET` state, `POST` install, `/decline`) and `/api/quit` (the uninstaller asks a running Voidrec to close). Installing copies
 the exe, then ~1 s later starts the installed copy with `--supervise --open --handover` and quits itself. `test_install.py`
 runs it all with `VOIDREC_INSTALL_DIR`, `VOIDREC_TEST_INSTALLABLE` and `VOIDREC_TEST_EXE`; only the file copy is real.
