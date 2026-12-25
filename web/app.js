@@ -1278,37 +1278,41 @@ $("#dlgSettings").addEventListener("change", stSync);
 /* ------------------------------------------------ the folders: free space by each one, and moving what is in them
    Changing a folder moves Voidrec's games / clips there when you save (voidrec/move.py). While you type, the note under the
    fields says what would move and whether it fits; while it moves, how far it is (here and under the list on the left). */
-const near = d => d.free < 20e9, full = d => d.free < 3e9;      // (an hour of 1080p takes about 2.3 GB)
-function driveNote(el, d, show = true) {
+// what the game being recorded may need: at least 3 GB, more if the last games were that big (storage.py, game_sizes)
+const gameRoom = () => Math.max(3e9, (stUsage && stUsage.nextGameBytes) || 0);
+// the same marks as the notification (watcher.py, check_space); games = this is the games' drive, not only the clips'
+const full = (d, games) => d.free < (games ? gameRoom() : 3e9), near = (d, games) => d.free < 20e9 || full(d, games);
+function driveNote(el, d, show = true, games = false) {
   if (!show || !d || d.free == null) { el.hidden = true; return; }
-  el.hidden = false; el.className = "drive" + (full(d) ? " full" : near(d) ? " near" : "");
+  el.hidden = false; el.className = "drive" + (full(d, games) ? " full" : near(d, games) ? " near" : "");
   el.querySelector(".v").textContent = `${fmtBytes(d.free)} free`;
   const bar = el.querySelector(".meter");
   bar.firstElementChild.style.width = clamp((d.total ? 1 - d.free / d.total : 0) * 100, 0, 100) + "%";
-  bar.classList.toggle("over", full(d)); bar.classList.toggle("near", near(d) && !full(d));
+  bar.classList.toggle("over", full(d, games)); bar.classList.toggle("near", near(d, games) && !full(d, games));
+  const hour = games && stUsage && stUsage.bytesPerHour;
   el.title = `${fmtBytes(d.free)} free of ${fmtBytes(d.total)}${d.drive ? " on " + d.drive : ""}` +
-    (near(d) ? ". The drive is getting full: an hour of 1080p games takes about 2.3 GB." : "");
+    (full(d, games) ? `. The drive is almost full${games ? `: the next game may not fit (recording one can take ${Math.ceil(gameRoom() / 1e9)} GB)` : ""}.`
+      : near(d, games) ? `. The drive is getting full${hour ? `: an hour of your games takes about ${fmtBytes(hour)}` : ""}.` : "");
 }
 function showDrives(dr) {
   if (!dr) return;
   stDrives = dr; if (stUsage) limitWarn(stRead());
-  driveNote($("#stLibDrive"), dr.games);
+  driveNote($("#stLibDrive"), dr.games, true, true);
   // the clips' drive only when it is another one than the games'
   driveNote($("#stClipsDrive"), dr.clips, !!dr.clips && (dr.clips.drive || "").toLowerCase() !== (dr.games && dr.games.drive || "").toLowerCase());
 }
 // a size limit bigger than the drive can hold: the drive would fill up before any old game is deleted. Only a warning
 // (other files on the drive come and go); the room is what the games use now plus what is free (if the games folder
-// moves to another drive: what is free there), less 3 GB for the game being recorded - clean-up runs after a game.
-const LIMIT_SPARE = 3e9;
+// moves to another drive: what is free there), less what the game being recorded may need - clean-up runs after a game.
 function limitWarn(f) {
   const el = $("#stLimitWarn"), d = stDrives && stDrives.games;
   if (f.limit.mode !== "gb" || !(f.limit.gb > 0) || !d || d.free == null) { el.hidden = true; return; }
   const here = (d.drive || "").toLowerCase() === stDrive0;
-  const room = Math.max(0, d.free + (here ? stUsage.usedBytes : 0) - LIMIT_SPARE);
+  const room = Math.max(0, d.free + (here ? stUsage.usedBytes : 0) - gameRoom());
   if (f.limit.gb * 1e9 <= room) { el.hidden = true; return; }
   const gb = Math.floor(room / 1e9), where = d.drive || "this drive";
   el.textContent = `${where} only has room for about ${gb} GB of games (${here ? "what they use now plus the free space" : "its free space"}, ` +
-    `minus 3 GB for the game being recorded). It would fill up before old games are deleted: choose ${Math.max(1, gb)} GB or less.`;
+    `minus ${Math.ceil(gameRoom() / 1e9)} GB for the game being recorded). It would fill up before old games are deleted: choose ${Math.max(1, gb)} GB or less.`;
   el.hidden = false;
 }
 const moveRunning = m => !!m && (m.state === "waiting" || m.state === "moving");

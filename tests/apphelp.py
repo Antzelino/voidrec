@@ -106,6 +106,7 @@ def kill(pid) -> None:
         p = psutil.Process(pid)
         if ours(p):
             p.kill()
+            p.wait(20)      # (Windows ends it a moment later, on a busy PC a long one: only then are its files let go)
     except psutil.Error:
         pass
 

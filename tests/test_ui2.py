@@ -186,6 +186,24 @@ with sync_playwright() as p:
     ok(pg.evaluate("getComputedStyle(document.getElementById('stLibDrive')).color") == "rgb(224, 166, 60)" and "getting full" in pg.get_attribute("#stLibDrive", "title"),
        "it stands out when the drive is getting full")
     pg.screenshot(path=str(SHOTS / "ui_settings_full.png"), clip=pg.locator(".st-grid").bounding_box())
+    # the same marks as the notification, from what the games on this PC really take (here: a game deleted by hand, so not listed)
+    rec = PROJ / "library" / "games" / "2026-12-01_20-00-00_Ahri.json"
+    rec.write_text(json.dumps({"id": rec.stem, "deleted": True, "video": {"file": "gone.mp4", "size": 4_000_000_000, "duration": 1500}}), encoding="utf-8")
+    pg.click("#stClose"); pg.click("#btnSettings"); pg.wait_for_selector("#dlgSettings[open]"); settle(pg)
+
+    def notes(gb):
+        """the notes for that much room on the games' drive X: and the clips' drive Y:"""
+        pg.evaluate("f => showDrives({games: {free: f, total: 1e12, drive: 'X:'}, clips: {free: f, total: 1e12, drive: 'Y:'}})", gb * 1e9)
+        return [(pg.get_attribute(i, "class"), pg.get_attribute(i, "title").split(". ", 1)[-1]) for i in ("#stLibDrive", "#stClipsDrive")]
+    ok(notes(9) == [("drive near", "The drive is getting full: an hour of your games takes about 9.6 GB."), ("drive near", "The drive is getting full.")],
+       f"orange, with the real size of an hour (nothing about games for the clips' drive): {notes(9)}")
+    ok(notes(7) == [("drive full", "The drive is almost full: the next game may not fit (recording one can take 8 GB)."), ("drive near", "The drive is getting full.")],
+       f"red as soon as the next game may not fit (it is on the drive twice while it is recorded): {notes(7)}")
+    pg.screenshot(path=str(SHOTS / "ui_settings_almost_full.png"), clip=pg.locator(".st-grid").bounding_box())
+    pg.check("input[name=limit][value=gb]"); pg.fill("#stMaxGb", "99999"); pg.evaluate("showDrives({games: {free: 50e9, total: 1e12, drive: 'Q:'}})")
+    ok("about 42 GB of games (its free space, minus 8 GB for the game being recorded)" in pg.inner_text("#stLimitWarn"),
+       "the size limit leaves room for such a game too: " + pg.inner_text("#stLimitWarn"))
+    rec.unlink()
     pg.evaluate("showDrives(null)"); pg.click("#stClose"); pg.click("#btnSettings"); pg.wait_for_selector("#dlgSettings[open]"); settle(pg)
     ok(pg.is_disabled("#stSave"), "Save is greyed out while nothing has changed")
     ok(pg.is_checked("input[name=limit][value=none]") and pg.is_disabled("#stMaxGames") and pg.is_disabled("#stMaxGb"), "with no limit set: 'Keep everything' is selected, number fields are off")
