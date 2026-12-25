@@ -106,7 +106,8 @@ and use the mouse wheel for 5% steps). The volume only affects the viewer, never
 
 **Layout:** drag the bar beside the History list, or the handle between the video and Events, to change their widths
 (double-click resets them; Voidrec remembers them). In a tall, narrow window (for example on a screen turned upright), Events
-moves under the timeline by itself, so the video can use the whole width.
+moves under the timeline by itself, so the video can use the whole width. The clip panel then takes its room from the Events
+list: it shows fewer events until you close the panel, or none in a very small window.
 
 **Settings > Viewer** sets how far before an event playback starts (default 3000 ms), and how much a clip includes before and
 after an event (default 4000 ms each).

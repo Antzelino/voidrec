@@ -133,6 +133,54 @@ with sync_playwright() as p:
                 off: ['btnPlay','btnMute','vol','zin','zout','zfit'].every(i => document.getElementById(i).disabled)}; })()""")
     ok(first=={"filters":"hidden","playhead":"hidden","row":"default","off":True}, f"before the first game: no empty filter buttons or playhead, controls greyed out, the empty note is not clickable: {first}")
     pg.screenshot(path=str(SHOTS / "layout_first_run.png"))
+    pg.close()
+
+    # ---------- small windows: the parts share the room and never lie over each other. Above all once the clip panel is open: it
+    # used to push the Show filters over the Play row and the bottom of the video (Dec 2026)
+    pg=watch(b.new_page(viewport={"width":1400,"height":900})); errs=[]; pg.on("pageerror",lambda e:errs.append(str(e))); pg.goto(BASE + "/")
+    pg.wait_for_function("document.querySelectorAll('#mlist2 .mrow').length>5 && document.getElementById('video').readyState>=1"); settle(pg)
+    # covered: parts that lie over each other; outside: not within the 16px margins; dead: buttons whose middle is under something
+    # else; panel: the whole clip panel is in the window; stray: something of an Events list that stepped aside still shows
+    LOOK="""(() => { const q=s=>document.querySelector(s), r=s=>q(s).getBoundingClientRect(), seen=e=>e.checkVisibility({visibilityProperty: true}), m=r('#main');
+        const names=['#gameHead','#stage','#transport','#evcol','#filters','#tlwrap','#clipPanel'].filter(s => seen(q(s))), covered=[];
+        names.forEach((s,i) => names.slice(i+1).forEach(t => { const a=r(s), b=r(t), y=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
+          if (y>0.5 && Math.min(a.right,b.right)-Math.max(a.left,b.left)>0.5) covered.push(`${s} and ${t}: ${Math.round(y)}px`); }));
+        return {below: q('#main').classList.contains('below'), covered, scrolled: q('#main').scrollTop,
+          outside: names.filter(s => r(s).left<m.left+15.5 || r(s).right>m.right-15.5 || r(s).top<15.5 || r(s).bottom>innerHeight-15.5),
+          dead: ['#btnPlay','#btnMute','#btnKeys','#tgOthers','#zfit','#cpClose','#cpCreate'].filter(s => { const b=r(s), hit=document.elementFromPoint(b.left+b.width/2, b.top+b.height/2);
+            return b.width && !q(s).contains(hit); }),
+          panel: seen(q('#clipPanel')) && r('#clipPanel').top>=0 && r('#clipPanel').bottom<=innerHeight,
+          stray: !seen(q('#evcol')) && [...q('#evcol').querySelectorAll('*')].some(seen),
+          rows: seen(q('#evcol')) ? Math.floor(q('#mlist2').clientHeight/30) : 0, video: Math.round(r('#stage').height),
+          places: ['#gameHead','#stage','#transport','#filters','#tlwrap'].map(s => [r(s).left, r(s).top, r(s).width, r(s).height].map(Math.round).join())}; })()"""
+    def press_clip(n=1):    # like a person: the mouse goes to the row, its Clip button shows up and is pressed (if it can be reached: nothing is scrolled for it)
+        at=lambda sel: pg.evaluate("([s,n]) => { const r=document.querySelectorAll('#mlist2 .mrow')[n].querySelector(s).getBoundingClientRect(); return [r.left+r.width/2, r.top+r.height/2]; }", [sel,n])
+        pg.mouse.move(*at(".mt")); x,y=at(".cut"); pg.mouse.move(x,y)
+        if not pg.evaluate("([x,y]) => { const e=document.elementFromPoint(x,y); return !!e && !!e.closest('.cut'); }", [x,y]): return False
+        pg.mouse.down(); pg.mouse.up(); pg.wait_for_selector("#clipPanel:not([hidden])"); settle(pg); return True
+    for column, sizes in ((320, ((980,760),(900,700),(980,860),(1280,720),(1280,480),(700,700),(800,560))), (400, ((1100,760),(980,760),(900,700),(860,560),(944,481)))):
+        pg.set_viewport_size({"width":1400,"height":900}); settle(pg)      # (the left column, dragged to that width)
+        x=pg.evaluate("document.getElementById('side').getBoundingClientRect().right"); pg.mouse.move(x,300); pg.mouse.down(); pg.mouse.move(column,300,steps=3); pg.mouse.up(); settle(pg)
+        for W,H in sizes:
+            pg.set_viewport_size({"width":W,"height":H}); settle(pg); a=pg.evaluate(LOOK); name=f"{W}x{H}, left column {column}px"
+            ok(not a["covered"] and not a["outside"] and not a["dead"], f"{name}: nothing covered, all inside the margins (covered {a['covered']}, outside {a['outside']}, not clickable {a['dead']})")
+            if not press_clip(): ok(False, f"{name}: an event's Clip button can be reached with the mouse"); continue
+            c=pg.evaluate(LOOK); pg.screenshot(path=str(SHOTS / f"layout_small_{W}x{H}_{column}.png"))
+            fits=(W,H)!=(944,481)      # (a quarter of a full HD screen and a wide left column: too low for all of it, so there only the header may go out of view)
+            ok(c["panel"] and not c["covered"] and not c["dead"] and not c["stray"] and (not fits or not c["outside"]) and c["below"]==a["below"],
+               f"{name}, clip panel open: nothing covered, the whole panel in view, Events stay {'under the timeline' if a['below'] else 'beside the video'} (covered {c['covered']}, outside {c['outside']}, not clickable {c['dead']}; video {a['video']} -> {c['video']}px, events {a['rows']} -> {c['rows']})")
+            if a["below"]: ok(c["places"]==a["places"], f"{name}: the panel takes its room from Events, nothing above it moves")
+            pg.click("#cpClose"); settle(pg); d=pg.evaluate(LOOK)
+            ok(d["places"]==a["places"] and d["rows"]==a["rows"] and not d["scrolled"], f"{name}: closing the panel puts everything back")
+    # ... and whatever the size of the window, with the panel closed and open
+    bad=[]; grid=[(W,H) for W in (660,800,1000) for H in (420,500,580,660,740,820,940)]
+    for W,H in grid:
+        pg.set_viewport_size({"width":W,"height":H})
+        for state, js in (("closed","closeClip()"),("open","clipFromMarker(S.shown[1])")):
+            c=pg.evaluate("async js => { eval(js); for (let i=0; i<3; i++) await new Promise(r => requestAnimationFrame(r)); return " + LOOK + "; }", js)
+            if c["covered"] or c["stray"] or (state=="open" and not c["panel"]): bad.append(f"{W}x{H} {state}: {c['covered'] or 'the panel is cut off'}")
+    ok(not bad, f"{len(grid)} more windows, 660x420 to 1000x940, panel closed and open: nothing covers anything, the panel is never cut off ({len(bad)} wrong: {bad[:4]})")
+    ok(not errs, f"no script errors: {errs}")
     b.close()
 print(sum(res),"passed",res.count(False),"failed")
 
