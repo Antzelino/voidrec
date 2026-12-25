@@ -31,8 +31,9 @@ Intel; the processor does it if there is none). A minimised game window cannot b
 **What is in the sound:** only the game's own sound. Your music, Discord and voice chat are not recorded, and it doesn't matter
 which speakers or headset you use.
 
-**Size:** about 2 GB per hour at 1080p and 3 GB at 1440p, a bit less when little happens. These figures are for NVIDIA cards;
-other cards make somewhat bigger files. The picture quality can be changed in `config.json` (see
+**Size:** about 2.3 GB per hour at 1080p and 3.9 GB at 1440p. A game of 20 to 25 minutes takes 0.8 to 1 GB at 1080p and 1.3 to
+1.6 GB at 1440p; a quiet game is about 10% smaller, a busy one up to 15% bigger. Measured with an NVIDIA RTX 3070 in ARAM Mayhem
+games; other graphics cards and game modes have not been measured. The picture quality can be changed in `config.json` (see
 [developing.md](developing.md#recording-quality)).
 
 **What it costs the game:** Windows itself takes a little as soon as anything films a window. With a frame-rate limit set in
@@ -51,8 +52,8 @@ Point at it to see what Voidrec is doing.
 - **Right-click** it for the menu: *Open Voidrec*, what it is doing, *Start with Windows*, *Open log*, *Save logs for support*,
   the version and *Quit Voidrec*, plus *Update to v...* when there is a newer one. Quitting during a game asks first, and saves the game as far as it got.
 
-**When the games drive is getting full** (under 20 GB free, about 10 hours of games), a notification says so, and again under
-3 GB. This only happens between games, never during one.
+**When the games drive is getting full** (under 20 GB free: 8 or 9 hours of games at 1080p, about 5 at 1440p), a notification
+says so, and again under 3 GB. This only happens between games, never during one.
 
 **Voidrec's window** is Microsoft Edge (or Chrome) showing Voidrec as an app, with no tabs or address bar. It doesn't touch your
 normal browser, its tabs or its sign-ins. The same page also opens at http://127.0.0.1:8765 in any browser on this PC.

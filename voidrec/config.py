@@ -51,9 +51,9 @@ DEFAULTS = {
     # League's local Live Client Data API.
     "live_client_url": "https://127.0.0.1:2999",
     # The built-in recorder films League's window (always at the loading screen, every game mode).
-    "video_fps": 30,               # 60 is smoother, but about 40% bigger
+    "video_fps": 30,               # 50 is smoother, but about 40% bigger (60: about 55%)
     "video_height": 0,             # 0 = the game window's own size; a number = scale a taller window down to it
-    "video_quality": 30,           # lower = better picture and bigger files (about 2 GB per hour at 30, 1080p)
+    "video_quality": 30,           # lower = better picture and bigger files (at 30 about 2.3 GB per hour at 1080p, 3.9 at 1440p)
     "video_bitrate_mbps": 10,      # the most a busy moment may use at 1080p (a bigger picture gets more, by its size)
     "record_audio": True,          # also record the game's own sound (not music, voice chat or other programs)
     # Start Voidrec in the background when you sign in to Windows (the Windows start-up list is kept in sync with this).

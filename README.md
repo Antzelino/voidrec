@@ -12,7 +12,7 @@ A small Windows app that runs in the background. You don't need OBS or any other
 - **Only the game.** It films the League window only (not your desktop or other windows) with only the game's own sound
   (no music, Discord or voice chat).
 - **Light on your PC.** Your graphics card does the recording (NVIDIA, AMD or Intel), at the size you play at.
-  An hour of 1080p is about 2 GB.
+  An hour of 1080p is about 2.3 GB on an NVIDIA card.
 - **A timeline of the game.** Your kills, deaths, assists and multikills are marked on a zoomable timeline and in a list
   beside the video. Click one to watch that moment.
 - **Clips in a few clicks.** Press *Clip* on any event, adjust the start and end to the exact frame, and save. There's also

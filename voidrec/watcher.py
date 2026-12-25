@@ -32,7 +32,7 @@ def processes() -> str:
     return ", ".join(proc.league_processes()) or "none"
 
 
-# Room left on the games folder's drive (the same marks as in Settings: orange, red). A game takes about 2 GB an hour.
+# Room left on the games folder's drive (the same marks as in Settings: orange, red). An hour of 1080p takes about 2.3 GB.
 SPACE_LOW = 20e9
 SPACE_FULL = 3e9
 

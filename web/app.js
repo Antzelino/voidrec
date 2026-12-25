@@ -1278,7 +1278,7 @@ $("#dlgSettings").addEventListener("change", stSync);
 /* ------------------------------------------------ the folders: free space by each one, and moving what is in them
    Changing a folder moves Voidrec's games / clips there when you save (voidrec/move.py). While you type, the note under the
    fields says what would move and whether it fits; while it moves, how far it is (here and under the list on the left). */
-const near = d => d.free < 20e9, full = d => d.free < 3e9;      // (a game takes about 2 GB an hour)
+const near = d => d.free < 20e9, full = d => d.free < 3e9;      // (an hour of 1080p takes about 2.3 GB)
 function driveNote(el, d, show = true) {
   if (!show || !d || d.free == null) { el.hidden = true; return; }
   el.hidden = false; el.className = "drive" + (full(d) ? " full" : near(d) ? " near" : "");
@@ -1287,7 +1287,7 @@ function driveNote(el, d, show = true) {
   bar.firstElementChild.style.width = clamp((d.total ? 1 - d.free / d.total : 0) * 100, 0, 100) + "%";
   bar.classList.toggle("over", full(d)); bar.classList.toggle("near", near(d) && !full(d));
   el.title = `${fmtBytes(d.free)} free of ${fmtBytes(d.total)}${d.drive ? " on " + d.drive : ""}` +
-    (near(d) ? ". The drive is getting full: a game takes about 2 GB an hour." : "");
+    (near(d) ? ". The drive is getting full: an hour of 1080p games takes about 2.3 GB." : "");
 }
 function showDrives(dr) {
   if (!dr) return;
