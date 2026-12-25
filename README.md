@@ -11,7 +11,8 @@ A small Windows app that runs in the background. You don't need OBS or any other
 - **Records automatically.** Every game, from the loading screen to the end screen. A notification tells you when it's saved.
 - **Only the game.** It films the League window only (not your desktop or other windows) with only the game's own sound
   (no music, Discord or voice chat).
-- **Light on your PC.** Your graphics card does the recording (NVIDIA, AMD or Intel), at the size you play at.
+- **Light on your PC.** Your graphics card does the recording, at the size you play at. (NVIDIA is what it's used with
+  every day. AMD and Intel should work too, but haven't been tried yet.)
   An hour of 1080p is about 2.3 GB on an NVIDIA card.
 - **A timeline of the game.** Your kills, deaths, assists and multikills are marked on a zoomable timeline and in a list
   beside the video. Click one to watch that moment.
@@ -27,21 +28,21 @@ A small Windows app that runs in the background. You don't need OBS or any other
 
 You need **Windows 10 (version 2004 or newer) or Windows 11**.
 
-1. Install **Python 3.10 or newer** from [python.org](https://www.python.org/downloads/). On the installer's first screen,
-   tick **"Add python.exe to PATH"**.
-2. Download Voidrec: the green **Code** button above, then **Download ZIP**. Unzip it anywhere.
-3. Double-click **`Start Voidrec.bat`**. The first time, it installs what it needs (a minute or two), then opens Voidrec's window.
+1. Download **[voidrec.exe](https://github.com/Antzelino/voidrec/releases/latest/download/voidrec.exe)** (about 19 MB) and open it.
+   There's nothing else to install.
+2. Windows may warn you, because Voidrec isn't signed with a paid certificate yet. On the blue "Windows protected your PC" screen,
+   click *More info*, then *Run anyway*. Defender may block the download as a virus too: allow it in *Windows Security > Protection
+   history*, then download it again. The [release page](https://github.com/Antzelino/voidrec/releases/latest) has a checksum if you
+   want to compare the file first.
+3. Choose **Install** (it gets a Start menu entry, and starts with Windows if you like) or **Keep running from here**. Both record.
 
-That's it. From now on Voidrec starts with Windows, and every game you play is recorded. To try it, play a minute of
-*Practice Tool* and quit: a "Game saved" notification should pop up.
+That's it. To try it, play a minute of *Practice Tool* and quit: a "Game saved" notification should pop up.
 
-**To update**, unzip the new version over the old folder. Your games and settings are kept (they're stored elsewhere).
-`voidrec.exe` (below) updates itself: it says when there is a newer version, and one click on **Update** does the rest.
+**To update:** Voidrec says when there is a newer version, and one click on **Update** does the rest. Your games and settings are kept.
 
-**Prefer a single file?** Get `voidrec.exe` from the [Releases page](https://github.com/Antzelino/voidrec/releases) (once
-there is a release there; no Python needed), or double-click `Build Voidrec.bat` to make it yourself (about 19 MB, with Python
-and everything else inside). It runs on any Windows 10/11 PC with nothing installed, from any folder - or choose **Install** the
-first time you open it: it puts itself in a standard place, with a Start menu entry (and a desktop one if you like).
+**To run it from the code instead**, you need [Python](https://www.python.org/downloads/) 3.10 or newer (tick "Add python.exe to PATH"
+in its installer). Download the code (green **Code** button, then **Download ZIP**), unzip it and double-click `Start Voidrec.bat`.
+To update, unzip the new version over the old folder. `Build Voidrec.bat` makes the exe.
 
 ## Using it
 
@@ -76,8 +77,8 @@ In `Videos\voidrec` unless you choose another folder in Settings > Storage. Chan
 Deleting a game in Voidrec moves its video to the Recycle Bin.
 
 **Does it upload anything?**
-No. Your games stay on your PC. Apart from the packages it installs the first time, Voidrec only downloads champion and
-monster pictures for the viewer, and `voidrec.exe` asks GitHub once a day whether there is a newer version (GitHub sees your
+No. Your games stay on your PC. Voidrec only downloads champion and monster pictures for the viewer (and, when run from the
+code, the packages it needs), and `voidrec.exe` asks GitHub once a day whether there is a newer version (GitHub sees your
 internet address, as for any download; nothing about you or your games is sent). A new version is downloaded only when you
 press *Update*.
 
