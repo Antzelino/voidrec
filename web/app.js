@@ -1023,7 +1023,6 @@ function markClip(which) {
 function clipFromMarker(m) {
   ensureVisible(m.t);
   setClip(m.t - S.cfg.clipBefore, (m.tEnd ?? m.t) + S.cfg.clipAfter);
-  $("#clipPanel").scrollIntoView({block: "nearest", behavior: "smooth"});
 }
 
 function renderClipPanel(keepInputs = false) {
@@ -1522,7 +1521,8 @@ loadInstall().then(i => { if (i && i.offer && !i.busy) openInstall(); });
    Events. The video always takes whatever width is left (and the top part whatever height is left), so the window never
    needs a scrollbar. Both widths are remembered in this browser (Voidrec's window keeps its profile in the data folder). */
 const rootEl = document.documentElement;
-const sideMax = () => Math.min(560, Math.round(innerWidth * 0.5));
+// at most 560px and half the window, and it leaves the main area room for the video beside Events (both at their narrowest)
+const sideMax = () => Math.min(560, Math.round(innerWidth * 0.5), innerWidth - ($("#main").clientWidth - mainW()) - vidLo - splitW() - evLo);
 let sideLo = 240;   // the narrowest the column may be: the width at which its widest row still fits completely
 // Measure both lists as if they had unlimited width; whatever the widest row needs (plus the column's own borders and
 // scrollbar space) is the minimum, so nothing is ever cut off and no horizontal scrollbar is needed.
@@ -1552,9 +1552,9 @@ function refitSide() { updateSideMin(); setSideW(prefs.sideW, false); renderTime
 // shows, and the button fits beside the icons. Starting width (until the user drags it): a typical row's text and the
 // button side by side.
 const VID_MIN_W = 320;            // the video never gets narrower than this
-let evLo = 240, evStart = 360;
+let evLo = 240, evStart = 360, vidLo = 200;   // (vidLo: the narrowest the video's column can be: its Play row)
 function measureEv() {
-  const list = $("#mlist2"), probe = document.createElement("div");
+  const list = $("#mlist2"), probe = document.createElement("div"), bar = $("#transport");
   probe.className = "mrow"; probe.style.cssText = "position:fixed;left:0;top:0;visibility:hidden;width:max-content";
   const ic = '<span class="ic s22 fb">AB</span>';
   probe.innerHTML = `<span class="sw"></span><span class="mt">88:88</span><span class="icons">${ic}<span class="arrow">&rsaquo;</span>${ic}</span>`
@@ -1568,7 +1568,10 @@ function measureEv() {
   evLo = Math.ceil(probe.getBoundingClientRect().width + gutter);
   probe.remove();
   rootEl.style.setProperty("--ev-min", evLo + "px");
+  bar.style.width = "min-content"; vidLo = Math.ceil(bar.getBoundingClientRect().width); bar.style.width = "";
 }
+// (the handle's width from its style: under the timeline it is hidden and would count as 0)
+const splitW = () => parseFloat(getComputedStyle($("#evSplit")).width) || 0;
 const mainW = () => { const m = $("#main"), c = getComputedStyle(m); return m.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); };
 const evMax = () => Math.max(evLo, mainW() - $("#evSplit").offsetWidth - VID_MIN_W);
 function setEvW(w, save) {
@@ -1613,20 +1616,32 @@ window.addEventListener("resize", () => { setSideW(prefs.sideW, false); measureE
    (a tall window, e.g. a portrait screen, where a column beside the video would squeeze the picture into a strip with black
    bars above and below). Whichever way the video comes out bigger wins; beside it wins ties and anything up to 10% (it shows
    many more events). Worked out from the window, the left column and the video's shape only - not from the Events width the
-   user dragged, nor from the clip panel opening - so the list never jumps while the user is doing something. */
-const BELOW_ROWS = 6;            // the fewest event rows under the timeline
+   user dragged, nor from the clip panel opening - so the list never jumps while the user is doing something.
+   It also shares out the height under the timeline (style.css does the rest). Events have at least six rows as long as that
+   leaves the video VID_MIN_H; in a smaller window the rows give way first, down to one, then the video. The clip panel takes
+   its room from Events too, and with no room for even one row beside such a video they step aside while it is open. */
+const BELOW_ROWS = 6;            // the fewest event rows under the timeline...
+const VID_MIN_H = 150;           // ...as long as the video is still this tall
 function pickLayout() {
   const m = $("#main"), c = getComputedStyle(m), gap = parseFloat(c.rowGap) || 8;
   const fixed = ["#gameHead", "#filters", "#tlwrap"].reduce((h, s) => h + $(s).offsetHeight + gap, 0);
   const h = m.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom) - fixed - $("#transport").offsetHeight - gap;
   const ar = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9, w = mainW();
-  // (the handle's width from its style: under the timeline it is hidden and would count as 0, which flipped the choice back
-  // and forth on every step of a window resize near the switch point)
-  const beside = Math.min(w - (parseFloat(getComputedStyle($("#evSplit")).width) || 0) - evStart, h * ar);
-  const below = Math.min(w, (h - $("#evcol .sectionhead").offsetHeight - 2 - BELOW_ROWS * cssPx(rootEl, "--row-h") - gap) * ar);   // (2: the frame)
+  // (splitW, not the handle's width as it is now: 0 under the timeline flipped the choice back and forth on every step of a
+  // window resize near the switch point)
+  const beside = Math.min(w - splitW() - evStart, h * ar);
+  // the height left for the video with so many event rows under the timeline (2: the frame)
+  const over = rows => h - gap - $("#evcol .sectionhead").offsetHeight - 2 - rows * cssPx(rootEl, "--row-h");
+  const below = Math.min(w, over(BELOW_ROWS) * ar);
   // a switch must win by a few pixels, so a window resting right at the switch point (or a zoom's rounding) cannot flicker
   const was = m.classList.contains("below"), now = below > beside * 1.1 + (was ? -4 : 4);
   if (was !== now) { m.classList.toggle("below", now); renderTimelineSoon(); }
+  const least = Math.min(VID_MIN_H, w / ar);    // (a narrow window: the whole picture can be less than that)
+  rootEl.style.setProperty("--vid-max", Math.max(over(BELOW_ROWS), Math.min(least, over(1)), 0) + "px");
+  const clip = $("#clipPanel").offsetHeight;    // (0 while it is closed)
+  m.classList.toggle("noev", now && clip > 0 && over(1) - clip - gap < least);
+  // a window too small even for that cuts off the bottom, or the top while the clip panel is open: that is the last part
+  m.scrollTop = clip ? m.scrollHeight : 0;
 }
 const cssPx = (el, prop) => parseFloat(getComputedStyle(el).getPropertyValue(prop)) || 0;
 function onVideoShape() {
@@ -1636,9 +1651,9 @@ function onVideoShape() {
 video.addEventListener("loadedmetadata", onVideoShape);
 // the main area got wider or narrower (window, left column): the Events column keeps its width while the video keeps its
 // minimum, and the list may move beside or under the video (also when the parts above/below the video change height, e.g.
-// once the timeline is drawn)
+// once the timeline is drawn, and when the clip panel opens or grows: is there still room for Events?)
 const layoutObs = new ResizeObserver(() => { pickLayout(); setEvW(evPref(), false); });
-for (const s of ["#main", "#gameHead", "#filters", "#tlwrap"]) layoutObs.observe($(s));
+for (const s of ["#main", "#gameHead", "#filters", "#tlwrap", "#clipPanel"]) layoutObs.observe($(s));
 delete prefs.evH;   // (the old events height, from when the list was under the timeline)
 updateSideMin(); setSideW(prefs.sideW, false); refitEv();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { refitSide(); refitEv(); pickLayout(); });

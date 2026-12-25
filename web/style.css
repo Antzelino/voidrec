@@ -157,24 +157,30 @@ label.chk { color: var(--text); }
 #main.nogame #filters, #main.nogame #hoverline, #main.nogame #playhead, #main.nogame #ovwin, #main.nogame #ovplay { visibility: hidden; }
 /* top part: the video (with Play/Mute under it) on the left, the Events list as a tall column on the right, like captions.
    The Events column has one width for the whole app (dragged, remembered); the video takes what is left of the width,
-   and the whole top part takes what is left of the height, so the window never shows a scrollbar */
-#main > #top { flex: 1 1 0; min-height: 0; display: flex; }
+   and the whole top part takes what is left of the height, so the window never shows a scrollbar. (No smallest height for
+   the video: in a short window that pushed the Play row over the filters) */
+#main > #top { flex: 1 1 0; min-height: 33px; display: flex; }   /* (33: the Play row; the Events' heading, its line, the frame) */
 #vidcol { flex: 1 1 0; min-width: min-content; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 #vidcol > * { flex: none; }
-#vidcol > #stage { flex: 1 1 0; min-height: 150px; background: #000; display: flex; justify-content: center; }
+#vidcol > #stage { flex: 1 1 0; min-height: 0; overflow: hidden; background: #000; display: flex; justify-content: center; }
 /* tall windows (a portrait screen, a narrow window): beside the video the Events column would squeeze the picture into a
    strip with black bars above and below, so the list goes under the timeline instead (app.js `pickLayout`: whichever way the
-   video comes out bigger). The video is then exactly as tall as its picture, and Events take all the height that is left */
-#main.below > #top { display: contents; }
-#main.below > #gameHead { order: 0; } #main.below #vidcol { order: 1; } #main.below > #filters { order: 2; }
+   video comes out bigger). The video is then exactly as tall as its picture, and Events take all the height that is left.
+   All parts are items of one column (display: contents), so none can lie over another. When they do not all fit: the video is
+   at most --vid-max tall (pickLayout: what leaves Events enough rows while the clip panel is closed); the clip panel takes its
+   room from Events, so nothing above it moves; and with no room for even one row, Events step aside until the panel is
+   closed (.noev; not display: none, because the list's widths are still measured) */
+#main.below > #top, #main.below #vidcol { display: contents; }
+#main.below > #gameHead { order: 0; } #main.below #stage, #main.below #transport { order: 1; } #main.below > #filters { order: 2; }
 #main.below > #tlwrap { order: 3; } #main.below > #clipPanel { order: 4; } #main.below #evcol { order: 5; }
-#main.below #vidcol { flex: 0 1 auto; min-width: 0; }
-#main.below #vidcol > #stage { flex: 0 1 auto; aspect-ratio: var(--ar, 16 / 9); }
+#main.below #stage { flex: 0 1 auto; aspect-ratio: var(--ar, 16 / 9); max-height: var(--vid-max, none); }
 #main.below #evSplit { display: none; }
-#main.below #evcol { flex: 1 0 calc(var(--row-h) * 6 + 34px); min-width: 0; }   /* (34: heading, its line, the frame) */
+#main.below #evcol { flex: 1 1 0; min-height: calc(var(--row-h) + 33px); min-width: 0; }   /* (one row; 33: heading, its line, the frame) */
+#main.noev #evcol { position: fixed; }
+#main.noev #evcol, #main.noev #evcol .cut { visibility: hidden; }   /* (.cut: the highlighted row's button is made visible by itself) */
 #stage video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
 #stage #novideo { flex: 1; align-self: stretch; display: flex; align-items: center; justify-content: center; }
-#novideo { padding: 40px; text-align: center; color: var(--muted); background: var(--panel); border: 1px dashed var(--line); }
+#novideo { padding: 0 40px; text-align: center; color: var(--muted); background: var(--panel); border: 1px dashed var(--line); }
 
 /* timeline */
 #tlwrap { background: var(--panel); border: 1px solid var(--line); }
@@ -237,11 +243,11 @@ label.chk { color: var(--text); }
 #evcol { flex: 0 1 var(--ev-w, 360px); min-width: var(--ev-min, 240px); min-height: 0; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); }
 #evcol > .sectionhead { flex: none; margin: 0; padding: 6px 10px; line-height: 18px; border-bottom: 1px solid var(--line); }
 #evwrap.full .mrow:last-child { border-bottom: 0; }   /* (rows that reach the box's bottom: its own border is under them) */
-#evwrap { flex: 1 1 0; min-height: 0; position: relative; display: flex; flex-direction: column; }
+#evwrap { flex: 1 1 0; min-height: 0; overflow: hidden; position: relative; display: flex; flex-direction: column; }
 #mlist2 { position: relative; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; }
 #btnFollow { position: absolute; left: 50%; transform: translateX(-50%); z-index: 5; background: var(--accent); color: #17140d; border-color: var(--accent); font-weight: 600; box-shadow: 0 2px 10px rgba(0,0,0,.6); }
 #btnFollow:hover { filter: brightness(1.08); }
-#btnFollow.top { top: 8px; } #btnFollow.bottom { bottom: 8px; }
+#btnFollow.top { top: min(8px, 50% - 14px); } #btnFollow.bottom { bottom: min(8px, 50% - 14px); }   /* (in a list of one row: its middle) */
 .clipitem[draggable=true] { cursor: grab; }
 
 /* dialogs */
@@ -347,8 +353,9 @@ dialog { will-change: transform; }
 .btn.icbtn.icon-only { width: 24px; padding: 0; }
 .btn.icbtn.icon-only svg.bi + svg.bi, .btn.icbtn.icon-only.alt svg.bi:first-child { display: none; }
 .btn.icbtn.icon-only.alt svg.bi + svg.bi { display: block; }
-/* own slider so the filled part runs exactly from the left end to the thumb, and the thumb reaches both ends */
-#vol { -webkit-appearance: none; appearance: none; width: 110px; height: 18px; background: transparent; margin: 0; --v: 1; --th: 14px; cursor: pointer; }
+/* own slider so the filled part runs exactly from the left end to the thumb, and the thumb reaches both ends. 110px long; in a
+   narrow window it gives way (down to 40px), so that the video's column still fits beside Events */
+#vol { -webkit-appearance: none; appearance: none; width: 40px; flex: 1000 1 auto; max-width: 110px; height: 18px; background: transparent; margin: 0; --v: 1; --th: 14px; cursor: pointer; }
 /* hover = "you can act here" (drag, click or use the mouse wheel): a soft pill behind it and a slightly bigger thumb */
 #vol { border-radius: 9px; padding: 0 4px; box-sizing: content-box; transition: background-color .12s; }
 #vol:hover:not(:disabled), .kbd #vol:focus-visible { background-color: rgba(255,255,255,.08); }
@@ -410,17 +417,12 @@ input[type=checkbox] { accent-color: var(--accent); }
 #sideSplit:focus { outline: none; }
 /* between the video and Events: the gap itself is the handle, with a small grip in its middle */
 #evSplit { flex: none; width: 14px; position: relative; z-index: 4; cursor: col-resize; touch-action: none; }
-#evSplit::after { content: ""; position: absolute; top: 50%; left: 5px; width: 4px; height: 56px; margin-top: -28px; border-radius: 2px; background: #3a3a42; }
+#evSplit::after { content: ""; position: absolute; inset: 0 auto 0 5px; margin: auto 0; width: 4px; height: 56px; max-height: 100%; border-radius: 2px; background: #3a3a42; }
 #evSplit:hover::after, #evSplit.drag::after, .kbd #evSplit:focus-visible::after { background: var(--accent); }
 #evSplit:focus { outline: none; }
 body.dragging, body.dragging * { user-select: none !important; }
 body.dragging.dx, body.dragging.dx * { cursor: col-resize !important; }
 body.dragging.dy, body.dragging.dy * { cursor: row-resize !important; }
-
-/* short windows: let the two flexible panes get smaller, so there is still never a scrollbar */
-@media (max-height: 700px) {
-  #vidcol > #stage { min-height: 64px; }
-}
 
 /* used only to measure how wide the left column has to be for nothing to be cut off */
 .panel.measure { position: fixed; left: 0; top: 0; visibility: hidden; width: max-content; height: auto; flex: none; }
