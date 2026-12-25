@@ -4,6 +4,8 @@
 
 A small Windows app that runs in the background. You don't need OBS or any other program, and there's nothing to set up.
 
+**Website:** [antzelino.github.io/voidrec-website](https://antzelino.github.io/voidrec-website/) (with a short video)
+
 ![The viewer: your games on the left, the video with the list of your kills, deaths, assists and multikills beside it, and the timeline below](docs/screenshots/main.jpg)
 
 ## Features
