@@ -178,6 +178,45 @@ ok(len(said) == 2, "a little room freed (still low): no new warning")
 room["free"] = 300e9; w.check_space(cfg); room["free"] = 15e9; w.check_space(cfg)
 ok(len(said) == 3, "room again, then low again: warned again")
 
+# ... and it goes by what the last games on this PC really took. (With a fixed 2 GB an hour, somebody whose games take 9 was
+# promised room for 10 hours where there was room for 2, and heard that the next game may not fit only when it was too late.)
+from voidrec import storage      # noqa: E402
+texts = []
+status_mod.subscribe(lambda kind, data: texts.append(data["text"]) if kind == "notify" else None)
+
+
+def warning(gb):
+    """what a Voidrec that has just been started says about this much room"""
+    texts.clear(); room["free"] = gb * 1e9
+    watcher.Watcher().check_space(cfg)
+    return texts[-1] if texts else ""
+
+
+def played(day, gb, minutes, **more):
+    video = {"file": "x.mp4", "size": int(gb * 1e9), "duration": minutes * 60} if gb else None
+    storage.save_game({"id": f"2026-12-{day:02}_20-00-00_Ahri", "video": video, **more})
+
+
+FULL = "the next game may not fit"
+ok(warning(15).startswith("15 GB left on X:. ") and "of games" not in texts[-1], f"no games yet: no guess how many would fit: {texts}")
+for day in range(1, 8):
+    played(day, 0.7, 20)                  # 2.1 GB an hour
+ok("(about 7 hours of games)" in warning(15), f"small recordings: {texts}")
+ok("(about 2 hours of games)" in warning(3.2) and FULL + " (recording one can take 3 GB)" in warning(2.9), f"small games fit until 3 GB are left: {texts}")
+for day, (gb, minutes) in enumerate([(4.77, 29.4), (3.33, 22.2), (2.99, 19.9), (2.34, 15.8), (3.97, 24.6)], 10):
+    played(day, gb, minutes)              # 1440p, 50 fps, better quality: 9.3 GB an hour
+ok("(about 2 hours of games)" in warning(19), f"only the last five games count, not the small ones before them: {texts}")
+ok("(about 80 minutes of games)" in warning(12), f"little room is given in minutes: {texts}")
+ok(FULL not in warning(9.7) and "getting full" in said[-1], f"twice the biggest of them still fits: {texts}")
+ok(FULL + " (recording one can take 10 GB)" in warning(9.4) and "almost full" in said[-1],
+   f"a game is on the drive twice while it is recorded: warned in time, and why: {texts}")
+played(20, None, 0); played(21, 0.05, 1.5)
+ok("(about 2 hours of games)" in warning(19), f"a game without a video and a minute of Practice Tool say nothing about sizes: {texts}")
+played(22, 11, 40, deleted=True)
+ok(FULL in warning(21) and warning(23) == "", "a game deleted by hand still counts; and huge games are warned about above 20 GB too")
+for f in storage.GAMES_DB.glob("*.json"):
+    f.unlink()
+
 # ---------------------------------------------------------------- the tray menu names the version
 from voidrec import app as app_mod      # noqa: E402
 items = [m for m in app_mod.App()._menu() if m]

@@ -24,6 +24,8 @@ _cache: dict = {}
 _adopting = threading.Lock()
 MOVING = threading.Event()     # the videos are being moved to new folders (voidrec/move.py): nothing may be deleted or renamed
 STALE_RECORDING_SECONDS = 300  # a game's record is re-saved every 30 s while recording
+SIZED_GAMES = 5                # game_sizes: go by this many games (few, so that new recording settings soon count alone)
+SIZED_SECONDS = 300            # ... and not by shorter videos (a try in Practice Tool, a remake): mostly loading screen
 
 
 def library_path(cfg) -> Path:
@@ -280,6 +282,26 @@ def delete_game(lib: Path, gid: str, to_bin: bool = False) -> int:
     raise OSError(f"could not delete {gid} (is the video still open somewhere?): {last}")
 
 
+def game_sizes() -> tuple:
+    """What games really take on this PC: (bytes an hour, bytes the next one may need), or (None, 0) without any to go by.
+    It depends on the size the game is played at, the recording settings and the graphics card, so it is taken from the last
+    SIZED_GAMES with a video - also deleted ones, whose records keep the size. The next one may need twice what the biggest
+    of them takes: until a game is saved it is on the drive twice, as the recording and as the video joined from it."""
+    seen = []
+    for p in sorted(GAMES_DB.glob("*.json"), reverse=True):     # (ids start with the time: newest first)
+        try:
+            v = _load_game(p).get("video") or {}
+        except Exception:
+            continue  # being written right now, or damaged - skip it
+        if v.get("size") and (v.get("duration") or 0) >= SIZED_SECONDS:
+            seen.append((v["size"], v["duration"]))
+            if len(seen) == SIZED_GAMES:
+                break
+    if not seen:
+        return None, 0
+    return sum(size for size, _ in seen) / sum(seconds for _, seconds in seen) * 3600, 2 * max(size for size, _ in seen)
+
+
 def usage(cfg) -> dict:
     lib = library_path(cfg)
     games = list(iter_games(lib))
@@ -291,9 +313,11 @@ def usage(cfg) -> dict:
         free = total = None
     clips = Path(cfg["clips_dir"])
     clips_bytes = folder_size(clips) if clips.is_dir() else 0
+    per_hour, next_game = game_sizes()
     return {"library": str(lib), "games": len(games), "usedBytes": used, "clipsDir": str(clips),
             "clipsBytes": clips_bytes, "freeBytes": free, "totalBytes": total,
-            "maxGames": cfg.get("max_games", 0), "maxGb": cfg.get("max_total_gb", 0)}
+            "maxGames": cfg.get("max_games", 0), "maxGb": cfg.get("max_total_gb", 0),
+            "bytesPerHour": per_hour, "nextGameBytes": next_game}
 
 
 def plan_prune(cfg, protect=()) -> list:

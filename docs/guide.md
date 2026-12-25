@@ -52,8 +52,10 @@ Point at it to see what Voidrec is doing.
 - **Right-click** it for the menu: *Open Voidrec*, what it is doing, *Start with Windows*, *Open log*, *Save logs for support*,
   the version and *Quit Voidrec*, plus *Update to v...* when there is a newer one. Quitting during a game asks first, and saves the game as far as it got.
 
-**When the games drive is getting full** (under 20 GB free: 8 or 9 hours of games at 1080p, about 5 at 1440p), a notification
-says so, and again under 3 GB. This only happens between games, never during one.
+**When the games drive is getting full** (under 20 GB free), a notification says so, with about how many hours of games still
+fit. A second one comes when the next game may not fit: with less free than twice your biggest recent game (while a game is
+recorded, it is on the drive twice), or under 3 GB. Voidrec goes by the size of your last five games. This only happens between
+games, never during one.
 
 **Voidrec's window** is Microsoft Edge (or Chrome) showing Voidrec as an app, with no tabs or address bar. It doesn't touch your
 normal browser, its tabs or its sign-ins. The same page also opens at http://127.0.0.1:8765 in any browser on this PC.

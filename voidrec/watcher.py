@@ -1,6 +1,7 @@
 """The recorder's main loop: notice a League game, start filming it right away, log it, clean up."""
 from __future__ import annotations
 
+import math
 import os
 import shutil
 import threading
@@ -13,7 +14,7 @@ from .capture import Capture
 from .config import DATA, load_config
 from .liveclient import LiveClient
 from .session import Session
-from .storage import prune, upgrade_games
+from .storage import game_sizes, prune, upgrade_games
 from .util import Changes, log, short_error
 
 # How often to look for League's game process (each look costs ~5 ms of CPU). Quick while the League client is open
@@ -32,7 +33,8 @@ def processes() -> str:
     return ", ".join(proc.league_processes()) or "none"
 
 
-# Room left on the games folder's drive (the same marks as in Settings: orange, red). An hour of 1080p takes about 2.3 GB.
+# Room left on the games folder's drive (the same marks as in Settings: orange, red): getting full; and almost full, when the
+# next game may not fit: under 3 GB, or less than it may need going by the last ones (storage.game_sizes).
 SPACE_LOW = 20e9
 SPACE_FULL = 3e9
 
@@ -180,26 +182,32 @@ class Watcher:
 
     def check_space(self, cfg) -> None:
         """Warn (a tray notification) while waiting for a game - at the start and after each saved game - when the games
-        folder's drive is getting full, so that a game is not lost to a full disk. Once per level, again if it gets worse."""
+        folder's drive is getting full, so that a game is not lost to a full disk. Once per level, again if it gets worse.
+        How much still fits is worked out from what the last games really took; without any, nothing is said about it."""
         free = free_space(cfg["library_dir"])
-        level = None if free is None or free >= SPACE_LOW else "full" if free < SPACE_FULL else "low"
+        per_hour, next_game = game_sizes()
+        next_game = max(SPACE_FULL, next_game)
+        level = None if free is None else "full" if free < next_game else "low" if free < SPACE_LOW else None
         if level == self.space_said:
             return
         if free is not None and (level is not None or self.space_said is not None):
-            log(f"Room on the games folder's drive: {free / 1e9:.1f} GB free ({level or 'enough again'}).")
+            log(f"Room on the games folder's drive: {free / 1e9:.1f} GB free ({level or 'enough again'}). " +
+                f"The next game may need {next_game / 1e9:.1f} GB; " +
+                (f"the last ones took {per_hour / 1e9:.1f} GB an hour." if per_hour else "there are none yet to go by."))
         said, self.space_said = self.space_said, level
         if level is None or (said == "full" and level == "low"):
             return
         drive = os.path.splitdrive(str(cfg["library_dir"]))[0] or "the drive"
-        hours = free / 2e9
         if level == "full":
             status.notify("Voidrec: the drive is almost full",
-                          f"Only {free / 1e9:.1f} GB left on {drive} - the next game may not fit. Delete old games, or "
-                          "set a clean-up limit in Settings.", "warning")
+                          f"Only {free / 1e9:.1f} GB left on {drive} - the next game may not fit (recording one can take "
+                          f"{math.ceil(next_game / 1e9)} GB). Delete old games, or set a clean-up limit in Settings.", "warning")
         else:
+            hours = free / per_hour if per_hour else 0
+            fits = f"{hours:.0f} hours" if hours >= 1.5 else f"{max(1, round(hours * 6)) * 10} minutes"
             status.notify("Voidrec: the drive is getting full",
-                          f"{free / 1e9:.0f} GB left on {drive} (about {hours:.0f} hours of games). Delete old games, or "
-                          "set a clean-up limit in Settings.", "warning")
+                          f"{free / 1e9:.0f} GB left on {drive}" + (f" (about {fits} of games)" if per_hour else "") +
+                          ". Delete old games, or set a clean-up limit in Settings.", "warning")
 
     # ------------------------------------------------------------ recording
 

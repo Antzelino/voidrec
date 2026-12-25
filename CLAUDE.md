@@ -138,8 +138,11 @@ every point is answered (fixed, or explained why not).
   `storage.MOVING` is set. A game that ends after the switch is saved in the new folder (`Session._store_video`).
 - `voidrec/version.py` - the version is `0.<number of commits>` (`+` = uncommitted changes), from git when run from source,
   from `version.json` that `build.py` puts into the exe. Shown in the Settings corner, the tray menu, `/api/status`, the log's first line.
-- Low disk space: `Watcher.check_space` notifies (tray) when the games drive has < 20 GB / < 3 GB free, at the recorder's start
-  and after each saved game (never mid-game), once per level; the same marks as the Settings drive note.
+- Low disk space: `Watcher.check_space` notifies (tray) when the games drive has < 20 GB free, and again when the next game may not
+  fit, at the recorder's start and after each saved game (never mid-game), once per level; the same marks as the Settings drive
+  note. How many hours still fit and what the next game may need come from the last five games' real sizes (`storage.game_sizes`;
+  a fixed 2 GB an hour was five times too little for the owner's settings): twice the biggest, because a game is on the drive
+  twice until it is saved (the raw recording and `joining.mp4`), and never less than 3 GB.
 - `voidrec/install.py` - the exe is its own installer (Dec 2026; owner's picks: no separate setup, per user, *Start with Windows* off
   unless chosen). First open of a copy that is not installed -> `#dlgInstall` card (Install / Keep running from here, remembered in
   `cache/install.declined`); Settings > Startup has "Install Voidrec...". Install = copy to `%LOCALAPPDATA%\Programs\Voidrec`,
