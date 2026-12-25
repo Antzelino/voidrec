@@ -82,8 +82,15 @@ every point is answered (fixed, or explained why not).
   spatial AQ**: at 1440p with the card busy that made recordings choppy (12% repeats; each alone was fine) - check a change here
   under load: a full-screen WebGL page that keeps the card at ~75 fps and shows its frame number, recorded
   like the app, then count the frame-number steps (an idle-card benchmark says nothing). Same test at 1440p: 30 fps
-  0% repeats, 50 fps 2-3%, 60 fps 10% (choppy; the pacing patch's hold mode is off above 33 fps) - the owner records at 50 - about 750 MB
-  per 20 min against 1.5 GB before, same look. Windows 10 hands a capture one picture per screen refresh: our ffmpeg is patched
+  0% repeats, 50 fps 2-3%, 60 fps 10% (choppy; the pacing patch's hold mode is off above 33 fps) - the owner records at 50.
+  **GB per hour** (measured 2026-12-25 on the owner's 62 games: RTX 3070, all ARAM Mayhem; sound and index included): the defaults
+  take 2.3 at 1080p (half of what it was before these settings, same look) and 3.9 at 1440p, a quiet game 10% less, a busy one up to
+  15% more; the owner's settings (1440p, 50 fps, quality 25, 20 Mbps) 9.5 (8.2-11.1). 50 fps is 1.4x 30 fps, 60 about 1.55x (continued
+  from 12.5, 25 and 50), quality 25 is 1.7x quality 30. How: 2 s blocks (one GOP) spread over every game, encoded with
+  `_encoder_args`, set against the same blocks' sizes in the mp4's index (+-0.5%); encoding a recording again comes out 2-3% smaller
+  than filming live. Checked against games really recorded that way (8 at 1080p with the defaults: 2.0-2.2, calmer games; one at
+  1440p): within 4%. Not measured: AMD, Intel, other modes, a game *played* at 1080p (these were 1440p windows scaled down; one is
+  estimated 3%, at most 10%, bigger). Windows 10 hands a capture one picture per screen refresh: our ffmpeg is patched
   (`tools/ffmpeg-build/gfxcapture-pacing.patch`) to take only what is needed; unpatched ffmpeg (running from source with imageio's)
   costs a little more. What is left is Windows itself compositing a captured game (~6% fps when the card is flat out and the game
   was presenting straight to the screen, ~1% when it was composited anyway, 0 with a frame cap and headroom). Tried and not

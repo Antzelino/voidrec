@@ -58,7 +58,7 @@ These are not in Settings; add the line to `config.json` (it only lists what dif
 
 | Setting | Default | |
 | --- | --- | --- |
-| `video_fps` | 30 | 60 is smoother and about 40% bigger |
+| `video_fps` | 30 | 50 is smoother and about 40% bigger, 60 about 55% |
 | `video_quality` | 30 | Lower = better picture, bigger files (25 is clearly sharper, about 1.7× bigger) |
 | `video_bitrate_mbps` | 10 | The most a busy moment may use at 1080p (more for a bigger picture); raise it with the quality |
 | `video_height` | 0 | Records a taller game window smaller (e.g. 1080); never enlarges |
