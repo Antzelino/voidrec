@@ -94,7 +94,10 @@ class _WaveFormat(ctypes.Structure):
 
 
 def _call(obj, index, *argtypes_and_args):
-    """Call method number `index` of the COM object `obj` (a pointer to a pointer to a function table)."""
+    """Call method number `index` of the COM object `obj` (a pointer to a pointer to a function table).
+    The argument types must be classes made once, at the top of a module, never inside a function: ctypes keeps every kind of
+    function it was ever asked for, with the classes in it, until the program ends. (Two made anew at each look at the viewer's
+    window, once a second, took 100 MB an hour: Dec 2026.)"""
     argtypes = [t for t, _ in argtypes_and_args]
     args = [a for _, a in argtypes_and_args]
     table = ctypes.cast(obj, POINTER(c_void_p))[0]
