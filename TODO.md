@@ -57,8 +57,8 @@ Things agreed on but not done yet.
   no API key. Do it under the name Voidrec, ask whether "Void" (a word from League's lore) is a problem, and do it before the first public release.
   - Making money from it needs Riot's *Approved* or *Acknowledged* status and a free tier. The ways to charge that Riot lists
     are subscriptions and donations/crowdfunding; a one-time purchase is not listed, so ask Riot before deciding the price model.
-  - Riot's "isn't endorsed by Riot Games..." disclaimer must be visible: it is at the bottom of the README and of Settings;
-    a future website needs it too.
+  - Riot's "isn't endorsed by Riot Games..." disclaimer must be visible: it is at the bottom of the README, of Settings
+    and of the website (https://antzelino.github.io/voidrec-website/).
   - Ask whether showing Riot's champion pictures (Data Dragon) and the game's own pictures (Community Dragon) is fine for this use.
 
 - **Sign voidrec.exe.** An unsigned exe downloaded from the internet gets Windows' blue "Windows protected your PC" screen
