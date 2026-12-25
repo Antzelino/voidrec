@@ -7,6 +7,7 @@ Parts, so that run_all can run them side by side:
     py test_window.py app        # the window itself
     py test_window.py dialog     # Windows' folder window behind "Browse..." """
 import ctypes
+import gc
 import json
 import sys
 import time
@@ -204,6 +205,19 @@ def taskbar_icon(hwnd):
     tray.user32.SendMessageTimeoutW(hwnd, tray.WM_SETICON, 1, 0, 0x2, 500, ctypes.byref(ctypes.c_size_t()))
     icons.apply()
     ok(tray._ask(hwnd, tray.WM_GETICON, 1) == big, "an icon the window lost is put back")
+    # Voidrec looks once a second for as long as the window is open, for days: nothing may stay in memory after a look (until
+    # Dec 2026 every one left 30 KB behind: 100 MB an hour). Measured over enough looks that Python taking a megabyte more
+    # now and then does not matter.
+    looks, me = 600, psutil.Process()
+    for _ in range(20):
+        icons.apply()
+    gc.collect()
+    before = me.memory_info().private
+    for _ in range(looks):
+        icons.apply()
+    gc.collect()
+    left = (me.memory_info().private - before) / 1024
+    ok(left < looks * 5, f"{looks} looks at the window (ten minutes of having it open) leave nothing in memory: {left:+.0f} KB")
     icons.close()
 
 

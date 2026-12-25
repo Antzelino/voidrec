@@ -12,11 +12,13 @@ import threading
 from ctypes import wintypes as W
 
 from . import icon, winsys
+from .procaudio import GUID, _call, _check, _guid, _release
 from .util import log
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 shell32 = ctypes.WinDLL("shell32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+ole32 = ctypes.WinDLL("ole32", use_last_error=True)
 
 LRESULT = ctypes.c_ssize_t
 WNDPROC = ctypes.WINFUNCTYPE(LRESULT, W.HWND, W.UINT, W.WPARAM, W.LPARAM)
@@ -42,15 +44,20 @@ class WNDCLASSW(ctypes.Structure):
                 ("lpszMenuName", W.LPCWSTR), ("lpszClassName", W.LPCWSTR)]
 
 
-class GUID(ctypes.Structure):
-    _fields_ = [("Data1", W.DWORD), ("Data2", W.WORD), ("Data3", W.WORD), ("Data4", ctypes.c_ubyte * 8)]
-
-
 class NOTIFYICONDATAW(ctypes.Structure):
     _fields_ = [("cbSize", W.DWORD), ("hWnd", W.HWND), ("uID", W.UINT), ("uFlags", W.UINT),
                 ("uCallbackMessage", W.UINT), ("hIcon", W.HICON), ("szTip", W.WCHAR * 128), ("dwState", W.DWORD),
                 ("dwStateMask", W.DWORD), ("szInfo", W.WCHAR * 256), ("uVersion", W.UINT),
                 ("szInfoTitle", W.WCHAR * 64), ("dwInfoFlags", W.DWORD), ("guidItem", GUID), ("hBalloonIcon", W.HICON)]
+
+
+# (these two are used every second: made anew each time, they stayed in memory for good, see procaudio._call)
+class PROPERTYKEY(ctypes.Structure):
+    _fields_ = [("set", GUID), ("pid", W.DWORD)]
+
+
+class PROPVARIANT(ctypes.Structure):          # as far as text goes
+    _fields_ = [("vt", W.WORD), ("reserved", W.WORD * 3), ("text", ctypes.c_void_p), ("rest", ctypes.c_void_p)]
 
 
 def _sig(fn, res, *args):
@@ -113,19 +120,12 @@ def _ask(hwnd, msg, wparam, lparam=0) -> int:
 
 def _window_property(store, pid: int, text: str = None):
     """One of the taskbar's settings of a window (System.AppUserModel.*): set it to text, or without text read it."""
-    from .procaudio import GUID, _call, _guid
-
-    class Key(ctypes.Structure):
-        _fields_ = [("set", GUID), ("pid", W.DWORD)]
-
-    class Value(ctypes.Structure):          # PROPVARIANT, as far as text goes
-        _fields_ = [("vt", W.WORD), ("reserved", W.WORD * 3), ("text", ctypes.c_void_p), ("rest", ctypes.c_void_p)]
-    key, value = Key(_guid("9f4c2855-9f79-4b39-a8d0-e1d42de1d5f3"), pid), Value()
-    pointers = (ctypes.POINTER(Key), ctypes.byref(key)), (ctypes.POINTER(Value), ctypes.byref(value))
+    key, value = PROPERTYKEY(_guid("9f4c2855-9f79-4b39-a8d0-e1d42de1d5f3"), pid), PROPVARIANT()
+    pointers = (ctypes.POINTER(PROPERTYKEY), ctypes.byref(key)), (ctypes.POINTER(PROPVARIANT), ctypes.byref(value))
     if text is None:
         _call(store, 5, *pointers)                                          # GetValue
         got = ctypes.wstring_at(value.text) if value.vt == 31 else None      # VT_LPWSTR
-        ctypes.WinDLL("ole32").PropVariantClear(ctypes.byref(value))
+        ole32.PropVariantClear(ctypes.byref(value))
         return got
     buffer = ctypes.create_unicode_buffer(text)
     value.vt, value.text = 31, ctypes.cast(buffer, ctypes.c_void_p)
@@ -169,9 +169,8 @@ class WindowIcon:
             self._say(f"Could not give the taskbar its icon ({e}); it may look blurry there.")
 
     def _taskbar(self, hwnd) -> None:
-        from .procaudio import _check, _guid, _release
         if not self._com:
-            ctypes.WinDLL("ole32").CoInitializeEx(None, 2)
+            ole32.CoInitializeEx(None, 2)
             self._com = True
         store = ctypes.c_void_p()
         _check(shell32.SHGetPropertyStoreForWindow(W.HWND(hwnd), ctypes.byref(_guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99")),

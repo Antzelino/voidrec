@@ -279,6 +279,12 @@ every point is answered (fixed, or explained why not).
   minimal installer later; see `PLAN-native-app.md`.
 - The recorder looks for League's processes every 2 s (0.5 s while the client is open): a scan costs ~5 ms CPU, and the app
   runs all day. Never pop up windows during a game (message boxes only after the user acts, or for repeated crashes).
+- **Never make a ctypes class (`Structure`...) inside a function that runs again and again**: ctypes keeps every `WINFUNCTYPE` it
+  was ever asked for, with the classes in it, until the program ends. `WindowIcon` made two at each question about Voidrec's
+  window: 30 KB a look, 100 MB an hour for as long as the window was open, in every release up to v0.74 (found 2026-12-25; the
+  owner's stood at 1.5 GB after half a day; `test_window.py` looks 600 times). Measured with it: nothing else grows - the process
+  scan, asking the game's API, the page's requests and event stream, recorded games, opening the sound capture anew (2 handles
+  each, but no memory). The app takes ~45 MB, plus ~0.3 MB for each game in the library (`storage._cache`).
 - Settings > Viewer shows times in **ms**; config.json still stores seconds (`seek_lead_seconds`, `clip_*_seconds`).
 
 ## Testing - do this for every change, before saying it is done
