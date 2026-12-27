@@ -109,7 +109,7 @@ every point is answered (fixed, or explained why not).
   quality 30 (the defaults then) takes 2.3 at 1080p (half of what it was before these settings, same look) and 3.9 at 1440p, a quiet game 10% less, a busy one up to
   15% more; the owner's settings (1440p, 50 fps, quality 25, 20 Mbps) 9.5 (8.2-11.1). 50 fps is 1.4x 30 fps, 60 about 1.55x (continued
   from 12.5, 25 and 50), quality 25 is 1.7x quality 30, and that rule holds within 10% from 16 to 51 (one whole 1440p game at 50 fps, 2026-12-27: 0.8 GB at 48, 2.8 at 36,
-  8.6 at 26; `gb_per_hour` says 0.8, 2.9, 8.4). How: 2 s blocks (one GOP) spread over every game, encoded with
+  8.6 at 26; `gb_per_hour` says 0.8, 2.9, 8.4). A second whole game (2026-12-27, recorded by v0.81 at Sharp: 9.4 at 1440p), encoded again at Normal: 2.5, scaled to 1080p 1.5; the published 2.9 and 1.7 were kept. How: 2 s blocks (one GOP) spread over every game, encoded with
   `_encoder_args`, set against the same blocks' sizes in the mp4's index (+-0.5%); encoding a recording again comes out 2-3% smaller
   than filming live. Checked against games really recorded that way (8 at 1080p with those defaults: 2.0-2.2, calmer games; one at
   1440p): within 4%. Same day after (36 pieces of 10 s from 12 of those games, the bitrate limit off): the busiest 2 s need at 1080p

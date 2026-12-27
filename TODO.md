@@ -4,14 +4,6 @@ Things agreed on but not done yet.
 
 ## Making the app
 
-- **Recording quality: check it on a real game.** v0.81 (2026-12-27) has the settings, 50 fps as the default and the three qualities the
-  owner picked by eye (48, 36, 25), and the website says so. Left:
-  - [ ] The owner updates their own Voidrec to v0.81 and plays one game: does the recording look and sound right? (Only automated
-    tests so far.)
-  - [ ] Claude measures GB per hour at Normal, 50 fps, from that game (the owner records at Sharp: encode it again at Normal with
-    `_encoder_args`, also scaled to 1080p) and corrects the website, `README.md` and `docs/guide.md` if they are off: they say about
-    1.7 GB at 1080p and 2.9 at 1440p, worked out from older measurements. Then delete this item.
-
 - **An in-game bookmark key.** Press a key while playing to drop a marker on the timeline, for moments that are not kills
   (a funny fight, a misplay). It must work while League has the keyboard (a global hotkey, nothing injected into the game)
   and show up as its own marker type.
