@@ -15,7 +15,7 @@ A small Windows app that runs in the background. You don't need OBS or any other
   (no music, Discord or voice chat).
 - **Light on your PC.** Your graphics card does the recording, at the size you play at. (NVIDIA is what it's used with
   every day. AMD and Intel should work too, but haven't been tried yet.)
-  An hour of 1080p is about 2.3 GB on an NVIDIA card.
+  50 fps, or 30 if you prefer smaller files. An hour of 1080p is roughly 1.7 GB on an NVIDIA card.
 - **A timeline of the game.** Your kills, deaths, assists and multikills are marked on a zoomable timeline and in a list
   beside the video. Click one to watch that moment.
 - **Clips in a few clicks.** Press *Clip* on any event, adjust the start and end to the exact frame, and save. There's also
@@ -57,7 +57,7 @@ Just play. Voidrec sits in the taskbar corner as a little gold creature with one
 
 In the viewer, click an event or a marker to jump a few seconds before it. Press **Clip** on an event (or `C`) to make a clip.
 Press the keyboard button under the video (or `?`) to see every shortcut. **Settings** (bottom left) holds where your
-games and clips are saved, the clean-up rule and a few viewer options.
+games and clips are saved, the clean-up rule, how smooth and sharp to record, and a few viewer options.
 
 The full guide, covering every setting, the timeline, clips, storage and the files Voidrec keeps, is in
 **[docs/guide.md](docs/guide.md)**.

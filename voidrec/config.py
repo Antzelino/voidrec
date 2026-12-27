@@ -11,6 +11,7 @@ import sys
 import threading
 from pathlib import Path
 
+from . import quality
 from .util import read_text, write_text_atomic
 
 FROZEN =bool(getattr(sys, "frozen", False))   # the packaged voidrec.exe (see build.py), not "py app.pyw"
@@ -51,10 +52,11 @@ DEFAULTS = {
     # League's local Live Client Data API.
     "live_client_url": "https://127.0.0.1:2999",
     # The built-in recorder films League's window (always at the loading screen, every game mode).
-    "video_fps": 30,               # 50 is smoother, but about 40% bigger (60: about 55%)
+    # Smoothness and picture quality are in Settings; what the numbers mean and the names for them: voidrec/quality.py
+    "video_fps": quality.DEFAULT_FPS,
     "video_height": 0,             # 0 = the game window's own size; a number = scale a taller window down to it
-    "video_quality": 30,           # lower = better picture and bigger files (at 30 about 2.3 GB per hour at 1080p, 3.9 at 1440p)
-    "video_bitrate_mbps": 10,      # the most a busy moment may use at 1080p (a bigger picture gets more, by its size)
+    "video_quality": quality.NORMAL,       # lower = better picture and bigger files
+    "video_bitrate_mbps": 0,       # the most a busy moment may use at 1080p; 0 = follows the two above
     "record_audio": True,          # also record the game's own sound (not music, voice chat or other programs)
     # Start Voidrec in the background when you sign in to Windows (the Windows start-up list is kept in sync with this).
     # Off until the user chooses it (the welcome card or Settings).
@@ -146,7 +148,8 @@ def _write(raw: dict) -> None:
 def _migrate() -> None:
     """One-time changes to an existing config.json (config.json from v1 spelled out every default)."""
     raw = _read_raw()
-    if not raw or raw.get("config_version", 1) >= CONFIG_VERSION:
+    version = raw.get("config_version", 1)
+    if not raw or version >= CONFIG_VERSION:
         return
     if raw.get("seek_lead_seconds") == 5:   # the old default; the new one is 3
         raw["seek_lead_seconds"] = 3
@@ -157,11 +160,13 @@ def _migrate() -> None:
     # v4: Voidrec records by itself - OBS is no longer used, so its settings go
     for k in ("obs", "obs_autostart", "obs_path", "remux_mkv_to_mp4"):
         raw.pop(k, None)
-    # v5: much smaller recordings, at 30 pictures a second instead of 60
-    if raw.get("video_fps") == 60:   # the old default
-        raw["video_fps"] = 30
-    # v6: multikills are the game's own; earlier versions wrote every default into the file
+    # v6: multikills are the game's own; earlier versions wrote every default into the file. What says the default of its
+    # time was never chosen, and gets today's (60 pictures a second until v5, then 30); from v6 on, a number is a choice.
     raw.pop("multikill_window", None)
+    if version < 6:
+        for k, default_then in (("video_fps", 60 if version < 5 else 30), ("video_quality", 30), ("video_bitrate_mbps", 10)):
+            if raw.get(k) == default_then:
+                del raw[k]
     # v7: starting with Windows is now something the user chooses (off for a new user); those who have it keep it
     raw.setdefault("start_with_windows", True)
     raw = _only_changes(raw)

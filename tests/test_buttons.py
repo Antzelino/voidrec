@@ -37,6 +37,8 @@ PAINT = """(() => {
 # and of every visible text box and dropdown (their name starts with "box:")
 RECTS = """(() => { const dlg = [...document.querySelectorAll('dialog[open]')].pop(), top = dlg || document;
   const boxes = [...top.querySelectorAll('input:not([type]), input[type=number], select')].flatMap(e => { const r = e.getBoundingClientRect();
+    const list = e.closest('.st-grid')?.getBoundingClientRect();     // (a box whose frame is cut off by the scrolling is not measured)
+    if (list && (r.top < list.top || r.bottom > list.bottom)) return [];
     if (!r.width || r.bottom > innerHeight || r.top < 0 || ![2, r.height - 2].every(dy => document.elementFromPoint(r.left + r.width / 2, r.top + dy) === e)) return [];
     return [['box:' + (e.id || e.type), r.x, r.y, r.width, r.height, r.left + 3, r.left + 42, false]]; });
   return boxes.concat([...top.querySelectorAll('.btn, .tog, #tabs button')].flatMap(b => {

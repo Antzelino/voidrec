@@ -60,17 +60,34 @@ path.unlink()
 cfg = config.load_config()
 ok(read() == {"library_dir": config.DEFAULTS["library_dir"], "config_version": config.CONFIG_VERSION},
    f"a new config.json says only where the games go: {read()}")
-ok(cfg["video_fps"] == 30 and cfg["clips_follow"], "everything else comes from the defaults")
+ok(cfg["video_fps"] == 50 and cfg["video_quality"] == 36 and cfg["video_bitrate_mbps"] == 0 and cfg["clips_follow"], "everything else comes from the defaults")
 
 # an earlier version's file, with everything spelled out and one own choice
 lib = str(PROJ / "games")
-old = {**config.DEFAULTS, "config_version": 5, "library_dir": lib, "clips_dir": lib + "\\clips", "multikill_window": 10.0,
+old = {**config.DEFAULTS, "video_fps": 30, "video_quality": 30, "video_bitrate_mbps": 10, "config_version": 5, "library_dir": lib, "clips_dir": lib + "\\clips", "multikill_window": 10.0,
        "clip_before_seconds": 6, "viewer": {"host": "127.0.0.1", "port": 9000, "open_browser": True}}
 path.write_text(json.dumps(old), encoding="utf-8")
 cfg = config.load_config()
 ok(read() == {"config_version": config.CONFIG_VERSION, "library_dir": lib, "clip_before_seconds": 6, "viewer": {"port": 9000}},
    f"an older file is cut down to your own choices: {read()}")
 ok(cfg["clip_before_seconds"] == 6 and cfg["viewer"] == {"host": "127.0.0.1", "port": 9000, "open_browser": True}, "and means the same as before")
+
+# pictures a second: what was only the default of its time follows today's; a choice stays, whichever number it is
+for was, now in (({"config_version": 4, "video_fps": 60}, None), ({"config_version": 4, "video_fps": 30}, 30), ({"video_fps": 60}, None),
+                 ({"config_version": 5, "video_fps": 30}, None), ({"config_version": 5, "video_fps": 60}, 60),
+                 ({"config_version": 6, "video_fps": 60}, 60), ({"config_version": 7, "video_fps": 30}, 30),
+                 ({"config_version": 7}, None)):
+    path.write_text(json.dumps({"library_dir": lib, **was}), encoding="utf-8")
+    config.load_config(); config.update_config({"seek_lead_seconds": 2})
+    ok(read().get("video_fps") == now and config.load_config()["video_fps"] == (now or 50), f"{was} -> {read()}")
+config.update_config({"video_fps": 30, "video_quality": 25})
+ok(read()["video_fps"] == 30 and read()["video_quality"] == 25, "30 fps chosen today is kept, although it was the default once")
+path.write_text(json.dumps({"library_dir": lib, "config_version": 7, "video_fps": 50, "video_quality": 25, "video_bitrate_mbps": 20}), encoding="utf-8")
+config.update_config({"max_games": 9})
+cfg = config.load_config()
+ok((cfg["video_fps"], cfg["video_quality"], cfg["video_bitrate_mbps"]) == (50, 25, 20) and read()["video_bitrate_mbps"] == 20,
+   f"the owner's own numbers mean the same after saving something else: {read()}")
+path.write_text(json.dumps({"config_version": config.CONFIG_VERSION, "library_dir": lib, "viewer": {"port": 9000}}), encoding="utf-8")
 
 config.update_config({"clip_before_seconds": 4.0, "seek_lead_seconds": 3, "max_games": 5, "clips_dir": lib + "/clips/"})
 ok(read() == {"config_version": config.CONFIG_VERSION, "library_dir": lib, "max_games": 5, "viewer": {"port": 9000}},
@@ -238,8 +255,69 @@ def ceiling(size):
     return float(a[a.index("-maxrate") + 1].rstrip("M"))
 
 
+d = dict(config.DEFAULTS, video_fps=30, video_quality=30)
 ok(ceiling((1920, 1080)) == 10 and ceiling((1600, 900)) == 10 and abs(ceiling((2560, 1440)) - 17.8) < 0.01,
    f"the busy-moment ceiling grows with a bigger picture, never shrinks: {ceiling((2560, 1440))}")
+
+# ---------------------------------------------------------------- smoothness and picture quality, for every encoder
+from voidrec import quality      # noqa: E402
+FULL_HD = (1920, 1080)
+
+
+def asked(enc, size=FULL_HD, **choice):
+    """What ffmpeg is told: {option: value}, Mbps as numbers."""
+    capture.FAKE = False       # (the real command, only looked at: nothing is started)
+    cmd = capture._video_command("ffmpeg", (1, *size), enc, dict(config.DEFAULTS, **choice), Path("x.mkv"), size)
+    capture.FAKE = True
+    out = {k: v for k, v in zip(cmd, cmd[1:]) if k.startswith("-")}
+    grab = cmd[cmd.index("-i") + 1]
+    out["capture"] = int(re.search(r"(?:max_framerate|rate)=(\d+)", grab)[1])
+    return {k: float(v[:-1]) if k in ("-b:v", "-maxrate", "-bufsize") and v.endswith("M") else v for k, v in out.items()}
+
+
+for enc in capture.ENCODERS:
+    a, b = asked(enc), asked(enc, video_fps=30)
+    want = 30 if enc == "libx264" else 50
+    ok((a["capture"], a["-r"], a["-g"]) == (want, str(want), str(want * 2)) and (b["capture"], b["-r"]) == (30, "30"),
+       f"{enc}: {want} fps by default, 30 when chosen")
+    small, sharp = asked(enc, video_quality=quality.SMALLER), asked(enc, video_quality=quality.SHARP)
+    ok(small["-maxrate"] < a["-maxrate"] < sharp["-maxrate"] and (a["-maxrate"] > b["-maxrate"] or want == 30),
+       f"{enc}: the limit follows both choices: {small['-maxrate']} < {a['-maxrate']} < {sharp['-maxrate']}; at 30 fps {b['-maxrate']}")
+    if enc in quality.BITRATE_ENCODERS:
+        ok(small["-b:v"] < a["-b:v"] < sharp["-b:v"] and asked(enc, video_fps=30, video_quality=30)["-b:v"] == 6 and 1.35 < a["-b:v"] / b["-b:v"] < 1.45,
+           f"{enc}: so does the bitrate it aims for (at 30 fps and quality 30 as before): {small['-b:v']} < {a['-b:v']} < {sharp['-b:v']}")
+        own = asked(enc, video_bitrate_mbps=20)
+        ok(own["-b:v"] == 12 and own["-maxrate"] == 20, f"{enc}: a limit in config.json wins: {own['-b:v']}, at most {own['-maxrate']}")
+    else:
+        key = "-crf" if enc == "libx264" else "-cq"
+        ok(int(small[key]) > int(a[key]) > int(sharp[key]), f"{enc}: the quality reaches it: {small[key]}, {a[key]}, {sharp[key]}")
+owner = asked("h264_nvenc", (2560, 1440), video_fps=50, video_quality=25, video_bitrate_mbps=20)
+ok((owner["-cq"], owner["-maxrate"], owner["-bufsize"], owner["-g"], owner["-r"]) == ("25", 35.6, 71.2, "100", "50"),
+   f"the owner's own numbers give the same numbers as before there were choices")
+ok(asked("libx264", video_fps=24)["-r"] == "24", "fewer than 30 stays fewer, also on the processor")
+
+# what Settings is told: the pictures a second that are really recorded, and sizes only where they hold
+cache = PROJ / "enc-cache"; cache.mkdir(exist_ok=True)
+ok(capture.last_encoder(cache) is None, "no game recorded yet: no encoder is known")
+(cache / "encoder.txt").write_text("h264_amf", encoding="utf-8")
+ok(capture.last_encoder(cache) == "h264_amf", "an older version's note counts until the next game")
+capture._note_encoder(cache / "encoder.txt", "libx264")
+ok(capture.last_encoder(cache) == "libx264" and capture._encoder_order(cache / "encoder.txt")[0] == "h264_amf",
+   "a game recorded by the processor is known to Settings, but the graphics card is still tried first")
+D = config.DEFAULTS
+s = quality.for_settings(D, "libx264")
+ok(s["fps"] == 30 and s["byProcessor"], "recorded by the processor: Settings says 30 fps, although 50 is the default")
+gb = lambda enc=None, **c: quality.gb_per_hour(dict(D, **c), c.get("video_fps", 50), c.get("video_quality", 36), enc)
+ok(gb(video_fps=30, video_quality=30) == {"1080p": 2.3, "1440p": 3.9}, f"what was measured is shown as measured: {gb(video_fps=30, video_quality=30)}")
+for q, measured in ((16, 26.5), (20, 16.4), (26, 8.6), (30, 5.5), (36, 2.8), (41, 1.6), (48, 0.8), (51, 0.6)):     # (one whole game)
+    ok(abs(gb(video_quality=q)["1440p"] - measured) <= max(0.1, measured * 0.1), f"quality {q}: about {gb(video_quality=q)['1440p']} GB, measured {measured}")
+ok(gb() == {"1080p": 1.7, "1440p": 2.9} and abs(gb(video_quality=25, video_bitrate_mbps=20)["1440p"] - 9.5) < 0.4,
+   f"the defaults, and the owner's settings (measured: 9.5 at 1440p): {gb()}, {gb(video_quality=25, video_bitrate_mbps=20)}")
+ok(gb("h264_amf")["1080p"] == round((asked("h264_amf")["-b:v"] + 0.16) * 0.45, 1) and gb("h264_amf") != gb(),
+   f"AMD's size comes from the bitrate it is asked for, not from NVIDIA's files: {gb('h264_amf')}")
+s = quality.for_settings(dict(D, video_fps=60, video_quality=27), "h264_nvenc")
+ok([c["name"] for c in s["smoothness"]] == ["30 fps", "50 fps", "60 fps"] and [c["name"] for c in s["levels"]] == ["Smaller files", "Normal", "Custom", "Sharp"],
+   "a number of one's own is placed among the names")
 
 # ---------------------------------------------------------------- "Game saved - click to watch it"
 heard = []

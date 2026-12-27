@@ -26,6 +26,7 @@ import time
 from collections import deque
 from pathlib import Path
 
+from . import quality
 from .diag import free_gb
 from .ffmpegutil import find_ffmpeg
 from .soundfix import Mender
@@ -44,9 +45,13 @@ _NORMAL = 0x00000020         # the others use little processor, but must be on t
 # Order to try the video encoders in (the one that worked last time goes first; see _encoder_order).
 # "h264_nvenc_basic" is for older NVIDIA cards that cannot do the extra compression tricks.
 ENCODERS = ["h264_nvenc", "h264_nvenc_basic", "h264_amf", "h264_qsv", "libx264"]
+LAST_ENCODER = "last_encoder.txt"      # in cache/, see _note_encoder
 # With "B-frames" ffmpeg reports its progress this many pictures behind (it counts in decoding order), which would put
 # video second 0 that much too late.
-REORDER_FRAMES = {"h264_nvenc": 2, "libx264": 2}
+REORDER_FRAMES = {"h264_nvenc": 2}
+# The processor's encoder holds back more: it looks ahead, and each of its threads works on a picture of its own. Measured
+# with 2 to 16 threads: this many pictures more than it has threads (so their number is always given: _x264_threads).
+X264_HELD_BACK = 16
 # room kept at the front of a finished video for its index (see Capture._mux)
 MOOV_PER_PACKET = 40
 MOOV_BASE = 1_000_000
@@ -240,31 +245,42 @@ def video_size(win_w: int, win_h: int, cfg: dict):
 MAX_WIDTH = 4096
 
 
+def _x264_threads(height: int) -> int:
+    """As many as x264 takes by itself (no more than 16, and fewer for a low picture), but known."""
+    return max(2, min(16, (os.cpu_count() or 4) * 3 // 2, (height + 15) // 16 // 2))
+
+
+def _held_back(enc: str, size) -> int:
+    """How many pictures ffmpeg's progress report is behind the picture that was just taken."""
+    return X264_HELD_BACK + _x264_threads(size[1]) if enc == "libx264" else REORDER_FRAMES.get(enc, 0)
+
+
 def _encoder_args(enc: str, cfg: dict, size=(1920, 1080)):
-    """(output options, filter to add after the capture) for one encoder."""
-    fps = int(cfg.get("video_fps") or 30)
-    quality = int(cfg.get("video_quality") or 30)      # lower = better picture, bigger file
-    # the most a busy moment may use; the setting is for 1080p, a bigger picture gets more (never less)
-    mbps = round(float(cfg.get("video_bitrate_mbps") or 10) * max(1.0, size[0] * size[1] / (1920 * 1080)), 1)
+    """(output options, filter to add after the capture) for one encoder (the numbers: voidrec/quality.py)."""
+    fps = quality.fps(cfg, enc)
+    level = quality.level(cfg)                         # lower = better picture, bigger file
+    mbps = quality.limit_mbps(cfg, fps, size[0] * size[1])       # the most a busy moment may use
     peak = ["-maxrate", f"{mbps:g}M", "-bufsize", f"{mbps * 2:g}M", "-g", str(fps * 2)]
     if enc.startswith("h264_nvenc"):
         # p4, no spatial AQ: p6 + spatial AQ (a slightly better picture) at 1440p made the recording choppy while the
         # graphics card was busy with the game (12% repeated pictures, uneven steps; measured Dec 2026, RTX 3070) -
         # either one alone was fine, but p4 is enough
         args = ["-c:v", "h264_nvenc", "-preset", "p4", "-tune", "hq", "-multipass", "disabled", "-rc", "vbr",
-                "-cq", str(quality), "-b:v", "0", "-delay", "0", *peak]
+                "-cq", str(level), "-b:v", "0", "-delay", "0", *peak]
         if enc == "h264_nvenc":       # about 15% smaller at the same quality (RTX 20 series and newer)
             args += ["-bf", "3", "-b_ref_mode", "middle", "-temporal-aq", "1"]
         else:
             args += ["-bf", "0"]
         return args, ""
-    rate = ["-b:v", f"{mbps * 0.6:g}M", *peak]
+    # AMD and Intel aim for a bitrate, which follows the pictures a second and the quality as NVIDIA's files do
+    rate = ["-b:v", f"{quality.aim_mbps(cfg, fps, size[0] * size[1]):g}M", *peak]
     if enc == "h264_amf":
         return ["-c:v", enc, "-quality", "balanced", "-rc", "vbr_peak", *rate], ""
     if enc == "h264_qsv":
         return ["-c:v", enc, "-preset", "medium", *rate], ",hwmap=derive_device=qsv,format=qsv"
     # no usable graphics-card encoder: the processor does it (more work for it, so a lighter setting)
-    return (["-c:v", "libx264", "-preset", "veryfast", "-crf", str(quality - 4), *peak, "-pix_fmt", "yuv420p"],
+    return (["-c:v", "libx264", "-preset", "veryfast", "-crf", str(max(1, level - 4)), *peak,
+             "-threads", str(_x264_threads(size[1])), "-pix_fmt", "yuv420p"],
             ",hwdownload,format=bgra,scale=out_color_matrix=smpte170m:out_range=tv,format=yuv420p")
 
 
@@ -275,7 +291,7 @@ _COLOR_TAGS = ["-vf", "setparams=colorspace=smpte170m:color_primaries=bt709:colo
 
 def _video_command(ff, win, enc, cfg, out: Path, size):
     hwnd = win[0]
-    fps = int(cfg.get("video_fps") or 30)
+    fps = quality.fps(cfg, enc)
     args, tail = _encoder_args(enc, cfg, size)
     if FAKE:
         # a moving test picture instead of the window; always the processor
@@ -298,6 +314,27 @@ def _read_encoder_choice(path: Path):
         return None
 
 
+def _note_encoder(path: Path, enc: str) -> None:
+    """Which encoder recorded last, whichever it was, for Settings (last_encoder). Not the one to try first next time."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        (path.parent / LAST_ENCODER).write_text(enc, encoding="utf-8")
+    except OSError as e:
+        log(f"(could not note which encoder recorded: {e})")
+
+
+def last_encoder(cache: Path):
+    """The encoder that made the last recording on this PC (one of ENCODERS), or None before the first."""
+    for name in (LAST_ENCODER, "encoder.txt"):       # (encoder.txt: a recording from before the other file existed)
+        try:
+            e = (Path(cache) / name).read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError):
+            continue
+        if e in ENCODERS:
+            return e
+    return None
+
+
 def _encoder_order(path: Path):
     first = _read_encoder_choice(path)
     return ([first] if first else []) + [e for e in ENCODERS if e != first]
@@ -316,6 +353,7 @@ class Capture:
         self.dir = Path(workdir)
         self.find = finder or find_game_window
         self.encoder_file = Path(encoder_file) if encoder_file else None
+        self.fps = quality.fps(cfg)   # of the recording (_run_video: it depends on the encoder)
         self.problem = None
         self.audio_problem = None      # why there is no sound (the picture is recorded anyway)
         self._stop = threading.Event()
@@ -557,7 +595,7 @@ class Capture:
                     return
                 try:
                     self._live = livejoin.LiveJoin(find_ffmpeg(), self.dir, out, vp, self.audio_file if sound else None,
-                                                   ap, shift, int(self.cfg.get("video_fps") or 30))
+                                                   ap, shift, self.fps)
                 except Exception as e:
                     log(f"Capture: could not start joining during the game ({type(e).__name__}: {e}); "
                         f"it will be done at the end.")
@@ -644,7 +682,7 @@ class Capture:
         # MOOV_PER_PACKET, plus MOOV_BASE. Too little room makes ffmpeg fail, and then the old way is used.
         started = parts[0][1] if parts[0][1] is not None else self._rec_start
         seconds = time.monotonic() - started if started is not None else 6 * 3600
-        packets = seconds * (int(self.cfg.get("video_fps") or 30) + 100)
+        packets = seconds * (self.fps + 100)
         for how in (["-moov_size", str(int(packets * MOOV_PER_PACKET) + MOOV_BASE)], ["-movflags", "+faststart"]):
             # stdin: never Voidrec's own. Under the launcher that is a pipe Voidrec is reading from, and an ffmpeg that has
             # it freezes for good. The time limit is far above what even a very long game needs.
@@ -693,6 +731,8 @@ class Capture:
                 started = time.monotonic()
                 got, why = self._run_video(ff, win, enc, out, size)
                 if got:
+                    if self.encoder_file and not FAKE:
+                        _note_encoder(self.encoder_file, enc)
                     # (not remembered: "basic", so the full one is tried next time; and the processor's libx264, or one bad
                     # graphics driver would keep the card unused for ever, also after it was fixed)
                     if self.encoder_file and not FAKE and enc not in ("h264_nvenc_basic", "libx264"):
@@ -731,6 +771,7 @@ class Capture:
 
     def _run_video(self, ff, win, enc, out: Path, size):
         """Run ffmpeg once. Returns (it produced pictures, why it ended)."""
+        self.fps = quality.fps(self.cfg, enc)      # (once there is a picture, the encoder stays the same for the whole game)
         cmd = _video_command(ff, win, enc, self.cfg, out, size)
         out.unlink(missing_ok=True)
         log("Capture: starting ffmpeg: " + subprocess.list2cmdline(cmd))
@@ -747,7 +788,7 @@ class Capture:
         out_time = None
         frames = 0
         best = None
-        lag = 0.0 if FAKE else REORDER_FRAMES.get(enc, 0) / int(self.cfg.get("video_fps") or 30)
+        lag = 0.0 if FAKE else _held_back(enc, size) / self.fps
         for line in p.stdout:     # progress report: key=value lines, a block every 0.25 s
             key, _, val = line.strip().partition("=")
             if key == "out_time_us" and val.lstrip("-").isdigit():
@@ -776,7 +817,7 @@ class Capture:
                     part = [out, best]
                     self.parts.append(part)
                     self._first_frame.set()
-                    log(f"Recording the game window ({enc}). First picture after {time.monotonic() - started:.1f} s.")
+                    log(f"Recording the game window ({enc}, {self.fps} fps). First picture after {time.monotonic() - started:.1f} s.")
         p.wait()
         reader.join(2)
         log(f"Capture: ffmpeg (video) ended with exit code {p.returncode} after {time.monotonic() - started:.0f} s, "

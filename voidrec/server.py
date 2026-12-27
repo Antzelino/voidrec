@@ -17,7 +17,8 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.serving import ThreadedWSGIServer
 
 from voidrec import clips as clipmod
-from voidrec import filedrag, icon, icons, install, move, status, update, version, winsys
+from voidrec import filedrag, icon, icons, install, move, quality, status, update, version, winsys
+from voidrec.capture import last_encoder
 from voidrec.config import BUNDLE, DATA, load_config, update_config
 from voidrec.ffmpegutil import find_ffmpeg, probe
 from voidrec.storage import (MOVING, delete_game, find_game, iter_games, library_path, plan_prune, prune, same_folder,
@@ -387,6 +388,7 @@ def api_settings_get():
         "clip_before_seconds": c["clip_before_seconds"], "clip_after_seconds": c["clip_after_seconds"],
         "seek_lead_seconds": c["seek_lead_seconds"],
         "start_with_windows": bool(c["start_with_windows"]),
+        "recording": quality.for_settings(c, last_encoder(DATA / "cache")),
         "usage": usage(c), "ffmpeg": bool(find_ffmpeg()), "move": move.status_now(), "version": version.info(), "canCheck": update.can_check() and bool(update.quit_hook),
         "drives": {"games": move.disk(c["library_dir"]), "clips": move.disk(c["clips_dir"])},
     })
@@ -451,6 +453,11 @@ def api_settings_set():
                 if not 0 <= v <= 120:
                     raise ValueError(f"{what} must be between 0 and 120 seconds")
                 upd[key] = v
+        for key, choices in (("video_fps", quality.SMOOTHNESS), ("video_quality", [n for n, _ in quality.LEVELS])):
+            if key in b:
+                if b[key] not in choices:
+                    raise ValueError(f"{key} must be one of {', '.join(map(str, choices))}")
+                upd[key] = int(b[key])
         if "start_with_windows" in b:
             if not isinstance(b["start_with_windows"], bool):
                 raise ValueError("start_with_windows must be true or false")

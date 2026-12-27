@@ -278,6 +278,10 @@ class Watcher:
                 lc = LiveClient(cfg["live_client_url"])
                 status.set_state("waiting")
                 stats, via_process = self._wait_for_game(cfg, lc)
+                try:
+                    cfg = load_config()  # again: what was saved while waiting counts for this game too
+                except SystemExit as e:  # (a config.json being edited by hand must not cost a game)
+                    log(f"Recording with the settings from before: {e}")
                 session = self._record_one(cfg, lc, stats, via_process)
                 if session is not None and session.id is not None:
                     removed = prune(load_config(), protect={session.id})   # (the folder may have changed meanwhile)
