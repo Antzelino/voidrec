@@ -121,6 +121,30 @@ r = requests.post(B + "/api/settings", headers=H, json={"library_dir": UNWRITABL
 ok(r.status_code == 400 and "cannot write" in r.json()["error"], f"unwritable folder rejected: {r.json()}")
 r = requests.post(B + "/api/settings", headers=H, json={"max_games": -3}); ok(r.status_code == 400, "negative limit rejected")
 r = requests.post(B + "/api/settings", headers=H, json={"start_with_windows": "yes"}); ok(r.status_code == 400, "a non-boolean start_with_windows is rejected")
+# --- smoothness and picture quality
+raw = lambda: json.loads(cf.read_text(encoding="utf-8"))
+rec_of = lambda: requests.get(B + "/api/settings").json()["recording"]
+save = lambda **b: requests.post(B + "/api/settings", headers=H, json=b)
+before = raw()
+r = rec_of()
+ok((r["fps"], r["quality"], [c["value"] for c in r["smoothness"]], [c["name"] for c in r["levels"]]) ==
+   (50, 36, [30, 50], ["Smaller files", "Normal", "Sharp"]) and r["encoder"] is None, f"50 fps and Normal are the defaults: {r}")
+for bad in ({"video_fps": 60}, {"video_fps": "50"}, {"video_quality": 27}, {"video_quality": None}, {"video_quality": [36]}):
+    ok(save(**bad).status_code == 400 and raw() == before, f"only what Settings offers is taken: {bad}")
+ok(save(video_fps=30, video_quality=25).status_code == 200 and (raw()["video_fps"], raw()["video_quality"]) == (30, 25)
+   and (rec_of()["fps"], rec_of()["quality"]) == (30, 25), f"30 fps and Sharp are kept: {raw()}")
+save(video_fps=50, video_quality=36)
+ok(not {"video_fps", "video_quality"} & set(raw()), "back to the defaults: nothing of it in config.json")
+cf.write_text(json.dumps({**before, "video_fps": 60, "video_quality": 27, "video_bitrate_mbps": 20}), encoding="utf-8")
+r = rec_of()
+ok((r["fps"], r["quality"], r["ownLimit"]) == (60, 27, 20) and [c["name"] for c in r["smoothness"]] == ["30 fps", "50 fps", "60 fps"]
+   and [c["name"] for c in r["levels"]] == ["Smaller files", "Normal", "Custom", "Sharp"],
+   f"numbers written by hand are shown as they are: {r['smoothness']} {r['levels']}")
+save(seek_lead_seconds=2)
+ok((raw()["video_fps"], raw()["video_quality"], raw()["video_bitrate_mbps"]) == (60, 27, 20), "and stay when something else is saved")
+cf.write_text(json.dumps({**before, "video_fps": "fast", "video_quality": -1, "video_bitrate_mbps": "x"}), encoding="utf-8")
+ok((rec_of()["fps"], rec_of()["quality"], rec_of()["ownLimit"]) == (50, 36, 0), "nonsense in config.json counts as the default")
+cf.write_text(json.dumps(before), encoding="utf-8")
 r = requests.post(B + "/api/settings/test-obs", headers=H, json={}); ok(r.status_code == 404, "the OBS test endpoint is gone")
 ok("obs" not in requests.get(B + "/api/settings").json(), "the settings no longer mention OBS")
 cfgfile = json.loads((PROJ / "config.json").read_text())

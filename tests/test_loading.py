@@ -48,10 +48,18 @@ def start_api_later():
 import voidrec.proc as proc
 import voidrec.watcher as W
 # the "game process" exists until the player has clicked Continue on the end screen
-proc.game_running = lambda: not END.closed()
+def game_running():
+    if not looked:      # the recorder is waiting for a game: somebody saves a choice in Settings just before it starts
+        looked.append(1); config.update_config({"video_fps": 25})
+    return not END.closed()
+
+
+looked = []
+proc.game_running = game_running
 proc.available = lambda: True
 
 import voidrec.capture as C
+from voidrec import config
 REC = {}
 
 
@@ -59,6 +67,11 @@ class Rec(C.Capture):      # the real recorder; we only note which one it was
     def start(self):
         REC["cap"] = self
         super().start()
+        threading.Thread(target=self.change_settings, daemon=True).start()
+
+    def change_settings(self):       # somebody saves other choices in Settings while this game is recorded
+        self.wait_for_picture(90)
+        config.update_config({"video_fps": 30, "video_quality": 25})
 
 
 W.Capture = Rec
@@ -76,7 +89,9 @@ print("expected offset ~ +%.2f" % expected)
 assert g["status"] == "complete" and g["result"] == "Win"
 assert abs(g["video"]["offset"] - expected) < 0.5, (g["video"]["offset"], expected)
 assert g["video"]["offset"] > 0.3, "recording must have started on the loading screen, before game time 0"
-assert g["video"]["fps"] == 30 and g["video"]["file"] == g["id"] + ".mp4", g["video"]
+assert config.load_config()["video_fps"] == 30, "(the settings were changed during the game)"
+assert g["video"]["fps"] == 25, f"a setting saved while waiting counts for the game that starts then: {g['video']}"
+assert g["video"]["file"] == g["id"] + ".mp4", g["video"]
 assert sorted(p.name for p in (PROJ / "games").iterdir() if p.is_file()) == [g["id"] + ".mp4"], "the games folder holds only the video"
 assert not [p for p in (PROJ / "games").iterdir() if p.is_dir() and p.name != ".recording"], "no per-game folders"
 assert g["video"]["duration"] > expected + ENDS, g["video"]      # loading screen + the whole game

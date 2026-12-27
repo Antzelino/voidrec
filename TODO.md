@@ -4,6 +4,22 @@ Things agreed on but not done yet.
 
 ## Making the app
 
+- **Recording quality: release it, then the website.** Smoothness and picture quality are in Settings, and 50 fps is the default.
+  The owner picked the three qualities by eye on 2026-12-27 (one 1440p game at 32 qualities): Smaller files 48, Normal 36, Sharp 25.
+  They are in the app, its docs and its tests, and `dist\voidrec.exe` has them.
+
+  **Where it stands** (tick off as it happens):
+  - [x] 2026-12-27: the test game, the comparison, the picks, and the picks in the app. The owner's own values are back in
+    `config.json` (`video_quality` 25, which is Sharp, and `video_bitrate_mbps` 20).
+  - [ ] The owner looks at a 50 fps recording on the 60 Hz screen: is it smooth enough to stay the default?
+  - [ ] The owner deletes the big test game (`2026-12-26_23-20-10_Ashe`, 11.1 GB), if they don't want it.
+  - [ ] Release. Say in the notes that 50 fps is now the default and the picture is compressed more: for who never changed anything,
+    files get about 25% smaller (1080p: from 2.3 to about 1.7 GB per hour). Once it is out, changing what a name means needs
+    `config._migrate` (see `voidrec/quality.py`).
+  - [ ] The website (`C:\Users\j-one\voidrec-website`, `index.html`, under "What it does"), after the release: new GB per hour
+    figures for the new defaults (measured, not calculated), and say that quality and fps can be changed in Settings. Same figures
+    in `docs/guide.md`. Then delete this item.
+
 - **An in-game bookmark key.** Press a key while playing to drop a marker on the timeline, for moments that are not kills
   (a funny fight, a misplay). It must work while League has the keyboard (a global hotkey, nothing injected into the game)
   and show up as its own marker type.

@@ -56,7 +56,7 @@ except Exception:
 import winsound                                               # noqa: E402
 
 W, H = 640, 360
-cfg = {"video_fps": 30, "video_height": 1080, "video_bitrate_mbps": 10, "loading_timeout_seconds": 20, "record_audio": True}
+cfg = {"video_fps": 50, "video_height": 1080, "video_bitrate_mbps": 10, "loading_timeout_seconds": 20, "record_audio": True}
 enc_file = PROJ / "cache" / "encoder.txt"
 capture.LIVE_JOIN_AFTER = 0.5     # (join during the recording almost at once: these recordings last seconds, games minutes)
 from voidrec import livejoin                                   # noqa: E402
@@ -276,7 +276,7 @@ if "video" in PARTS:
     ok(cap.joined == "live", f"it was joined during the recording, so it is ready at once: {cap.joined}")
     info = probe(out)
     ok((info["width"], info["height"]) == (w.win[1] // 2 * 2, w.win[2] // 2 * 2), f"the picture has the window's size: {info.get('width')}x{info.get('height')} (window {w.win[1]}x{w.win[2]})")
-    ok(abs(info["fps"] - 30) < 1, f"constant 30 fps: {info['fps']}")
+    ok(abs(info["fps"] - 50) < 1 and cap.fps == 50, f"constant 50 fps: {info['fps']}")
     ok(abs(info["duration"] - recorded) < 0.75, f"duration {info['duration']:.1f} s for {recorded:.1f} s of recording")
     ok(enc_file.exists() and enc_file.read_text().strip() in capture.ENCODERS, f"the encoder that worked is remembered: {enc_file.read_text().strip()}")
     meta = subprocess.run([ff, "-hide_banner", "-i", str(out)], capture_output=True, text=True).stderr
@@ -306,7 +306,7 @@ if "video" in PARTS:
     window = f"the window itself: {len(gaps) / sum(gaps):.0f} a second, longest gap {gaps[-1] * 1000:.0f} ms"
     # (a recording cannot show more new pictures than the test window draws: when the PC is busy the window draws less, and
     # that is the PC's, not the recorder's. What the recorder must do is keep up with what is drawn.)
-    ok(rate > min(25, 0.8 * len(gaps) / sum(gaps)), f"no stutter: {rate:.1f} new pictures a second at 30 fps ({window})")
+    ok(rate > min(41, 0.8 * len(gaps) / sum(gaps)), f"no stutter: {rate:.1f} new pictures a second at 50 fps ({window})")
     # and a browser can play what the graphics card made: Edge, which Voidrec's own window is made of. The picture is dark
     # just before the flash and white just after it, so jumping lands where it should.
     import base64
@@ -582,6 +582,31 @@ if "edges" in PARTS:
     drawn = [t - cap2.rec_start for t in w.drawn if resized + 0.2 <= t - cap2.rec_start <= recorded]
     drawing = (len(drawn) - 1) / (drawn[-1] - drawn[0]) if len(drawn) > 1 else 0.0     # (see the smoothness check above)
     ok(rate > min(20, 0.7 * drawing), f"the picture goes on after the window changed size: {rate:.1f} new pictures a second (the window itself drew {drawing:.0f} a second)")
+
+    # no graphics-card encoder works: the processor records, at 30 pictures a second, and everything counts in those
+    w = Window(3)
+    real = capture._encoder_args
+    capture._encoder_args = lambda enc, *a: real(enc, *a) if enc == "libx264" else (["-c:v", "no_such_encoder"], "")
+    enc2 = PROJ / "cache2" / "encoder.txt"
+    cap7 = capture.Capture(dict(cfg), PROJ / "rec7", finder=lambda: w.win, encoder_file=enc2)
+    cap7.start()
+    t = time.monotonic()
+    while not cap7.wait_for_picture(0.02) and time.monotonic() - t < 30:
+        w.messages()
+    flash = {}
+    w.pump(3.0, flash_at=2.0, out=flash)
+    out7 = cap7.stop()
+    w.close()
+    info7 = probe(out7) if out7 else {}
+    ok(out7 is not None and abs(info7["fps"] - 30) < 0.5 and cap7.fps == 30, f"without a graphics card 30 fps, although 50 is set: {info7.get('fps')}")
+    p = subprocess.run([full_ffmpeg(), "-hide_banner", "-i", str(out7), "-map", "0:v", "-vf", "signalstats,metadata=print:key=lavfi.signalstats.YAVG",
+                        "-f", "null", "-"], capture_output=True, text=True)
+    seen = re.findall(r"pts_time:([\d.]+)\s.*?YAVG=([\d.]+)", p.stderr, re.S)
+    white = next((float(at) for at, light in seen if float(light) > 128), None)
+    exp = flash["flash"] - cap7.rec_start
+    ok(white is not None and abs(white - exp) < 0.15, f"its clock is right too: the flash is at {white} s, the clock says {exp:.2f} s")
+    ok(capture.last_encoder(enc2.parent) == "libx264" and not enc2.exists(), "Settings knows the processor did it; the graphics card is still tried first next time")
+    capture._encoder_args = real
 
     # a window that never appears: nothing is saved, and the reason is told
     cap3 = capture.Capture(dict(cfg, loading_timeout_seconds=0.5), PROJ / "rec3", finder=lambda: None, encoder_file=enc_file)

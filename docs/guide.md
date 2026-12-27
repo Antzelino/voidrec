@@ -25,16 +25,29 @@ Windows' notification panel (the speech bubble at the end of the taskbar), and V
 works after you have quit Voidrec: Windows starts it again. Windows keeps a notification in the panel for up to three days.
 
 **What is in the video:** only the League window, not the rest of your screen. Windows on top of it are not in the video.
-It is recorded at the size you play at (a 1440p game in 1440p), 30 frames per second, by your graphics card (NVIDIA, AMD or
-Intel; the processor does it if there is none). A minimised game window cannot be filmed.
+It is recorded at the size you play at (a 1440p game in 1440p), 50 frames per second, by your graphics card (NVIDIA, AMD or
+Intel; if none can, the processor does it, at 30 frames per second). A minimised game window cannot be filmed.
 
 **What is in the sound:** only the game's own sound. Your music, Discord and voice chat are not recorded, and it doesn't matter
 which speakers or headset you use.
 
-**Size:** about 2.3 GB per hour at 1080p and 3.9 GB at 1440p. A game of 20 to 25 minutes takes 0.8 to 1 GB at 1080p and 1.3 to
-1.6 GB at 1440p; a quiet game is about 10% smaller, a busy one up to 15% bigger. Measured with an NVIDIA RTX 3070 in ARAM Mayhem
-games; other graphics cards and game modes have not been measured. The picture quality can be changed in `config.json` (see
-[developing.md](developing.md#recording-quality)).
+**Smoothness and picture quality:** choose them in **Settings > Recording**. Smoothness is 30 or 50 fps (50 unless you change
+it); picture quality is *Smaller files*, *Normal* or *Sharp*. Below them is about how much an hour of playing takes. A change
+counts from the next game: one that is being recorded goes on as it began. If your screen runs at 60 Hz, 50 fps has more
+pictures but not perfectly even steps (50 does not divide into 60), and 30 fps is even: try both and keep what you like.
+
+**Size:** roughly, for an hour of playing with an NVIDIA card:
+
+| | 1080p | 1440p |
+| --- | --- | --- |
+| 50 fps, Normal | about 1.7 GB | about 2.9 GB |
+| 50 fps, Smaller files | about 0.5 GB | about 0.8 GB |
+| 50 fps, Sharp | about 5.5 GB | about 9.3 GB |
+| 30 fps, Normal | about 1.2 GB | about 2.1 GB |
+
+These are calculated from measurements with an RTX 3070 in ARAM Mayhem games. A quiet game is about 10% smaller, a busy one up
+to 15% bigger. AMD and Intel cards work differently and have not been measured: for those, Settings shows
+sizes calculated from what the card is asked for. Other game modes have not been measured either.
 
 **What it costs the game:** Windows itself takes a little as soon as anything films a window. With a frame-rate limit set in
 League and some headroom on the graphics card, no frames are lost. With the card at 100%, expect 1-7% fewer frames

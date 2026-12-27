@@ -76,27 +76,45 @@ every point is answered (fixed, or explained why not).
   B-frames are flushed and out_time jumps: before Dec 2026 that put sound and markers ~2 frames late).
   **Picture size** = the game window's own size (the owner's choice, Dec 2026: whoever plays at a lower resolution
   needs those resources), never enlarged; `video_height` (0 by default) only scales a taller window down; never wider
-  than `MAX_WIDTH` 4096 (H.264 hardware limit). The `video_bitrate_mbps` ceiling is for 1080p and grows with the pixel count.
-  **Cost and size** (measured Dec 2026, RTX 3070, 144 Hz, at 1080p): 30 fps (`video_fps`), NVENC p4 constant quality (`video_quality` 30,
-  `video_bitrate_mbps` is the ceiling) with B-frames + temporal AQ (`h264_nvenc_basic` without them for old cards). **Not p6 +
+  than `MAX_WIDTH` 4096 (H.264 hardware limit).
+  **Smoothness and quality** (`voidrec/quality.py`, Settings > Recording; Dec 2026): 50 fps is the default (the owner's choice),
+  *Smaller files* / *Normal* / *Sharp* are quality 48 / 36 / 25: the owner's picks by eye (2026-12-27; 26 passed for Sharp too, 25 is what they already used; one whole 1440p game at 32
+  qualities from 16 to 51 beside the same game at 15; not judged at 1080p). The rule, always the smallest file where: Smaller files looks worse but
+  does not annoy, Normal shows no difference while it plays, Sharp none when paused. The names and their numbers are only there. The bitrate
+  ceiling follows both by itself (`weight`: at 1080p and 50 fps 2.1 Mbps, 7.4 and 23.8; 10 for 30 fps and quality 30) and grows
+  with the pixel count; a `video_bitrate_mbps` in config.json wins. AMF and QSV aim for 60% of it, so there both choices work
+  through the bitrate alone. libx264 never gets more than 30 fps: `Capture.fps` is what is really recorded (use that, never
+  `video_fps`), and `cache/last_encoder.txt` (whichever encoder recorded last; `encoder.txt` is only the one to try first) tells
+  Settings, which then shows 30. Numbers in config.json that are none of the choices get a choice of their own and are only replaced
+  when the user picks another.
+  **Cost and size** (measured Dec 2026, RTX 3070, 144 Hz, at 1080p): NVENC p4 constant quality with a ceiling, with B-frames + temporal AQ (`h264_nvenc_basic` without them for old cards). **Not p6 +
   spatial AQ**: at 1440p with the card busy that made recordings choppy (12% repeats; each alone was fine) - check a change here
   under load: a full-screen WebGL page that keeps the card at ~75 fps and shows its frame number, recorded
   like the app, then count the frame-number steps (an idle-card benchmark says nothing). Same test at 1440p: 30 fps
   0% repeats, 50 fps 2-3%, 60 fps 10% (choppy; the pacing patch's hold mode is off above 33 fps) - the owner records at 50.
-  **GB per hour** (measured 2026-12-25 on the owner's 62 games: RTX 3070, all ARAM Mayhem; sound and index included): the defaults
-  take 2.3 at 1080p (half of what it was before these settings, same look) and 3.9 at 1440p, a quiet game 10% less, a busy one up to
+  **50 fps on a 60 Hz screen is uneven** (measured 2026-12-26 on the owner's second screen, 59.95 Hz, idle card, a small window
+  redrawn at every refresh): the pictures are 1,1,1,1,2 refreshes apart, so ten times a second one step is twice as long, and
+  1.7% are repeats. 30 fps there: an even 2,2,2. At 144 Hz 50 fps goes 3,3,3,3,3,3,2, no repeats. Whether anybody minds has
+  not been judged by eye.
+  **GB per hour** (measured 2026-12-25 on the owner's 62 games: RTX 3070, all ARAM Mayhem; sound and index included): 30 fps at
+  quality 30 (the defaults then) takes 2.3 at 1080p (half of what it was before these settings, same look) and 3.9 at 1440p, a quiet game 10% less, a busy one up to
   15% more; the owner's settings (1440p, 50 fps, quality 25, 20 Mbps) 9.5 (8.2-11.1). 50 fps is 1.4x 30 fps, 60 about 1.55x (continued
-  from 12.5, 25 and 50), quality 25 is 1.7x quality 30. How: 2 s blocks (one GOP) spread over every game, encoded with
+  from 12.5, 25 and 50), quality 25 is 1.7x quality 30, and that rule holds within 10% from 16 to 51 (one whole 1440p game at 50 fps, 2026-12-27: 0.8 GB at 48, 2.8 at 36,
+  8.6 at 26; `gb_per_hour` says 0.8, 2.9, 8.4). How: 2 s blocks (one GOP) spread over every game, encoded with
   `_encoder_args`, set against the same blocks' sizes in the mp4's index (+-0.5%); encoding a recording again comes out 2-3% smaller
-  than filming live. Checked against games really recorded that way (8 at 1080p with the defaults: 2.0-2.2, calmer games; one at
-  1440p): within 4%. Not measured: AMD, Intel, other modes, a game *played* at 1080p (these were 1440p windows scaled down; one is
+  than filming live. Checked against games really recorded that way (8 at 1080p with those defaults: 2.0-2.2, calmer games; one at
+  1440p): within 4%. Same day after (36 pieces of 10 s from 12 of those games, the bitrate limit off): the busiest 2 s need at 1080p
+  7.5 Mbps at 30 fps and quality 30, 11 at 50 fps, 19.4 with quality 25 too (1440p: 12.2, 18.6, 32.2), so the limits of 10, 14
+  and 23.8 leave them alone; at 50 fps the old 10 did not. `h264_nvenc_basic` makes files 1.1x as big, libx264 as we use it ~0.85x. Not measured: AMD, Intel, other modes, a game *played* at 1080p (these were 1440p windows scaled down; one is
   estimated 3%, at most 10%, bigger). Windows 10 hands a capture one picture per screen refresh: our ffmpeg is patched
   (`tools/ffmpeg-build/gfxcapture-pacing.patch`) to take only what is needed; unpatched ffmpeg (running from source with imageio's)
   costs a little more. What is left is Windows itself compositing a captured game (~6% fps when the card is flat out and the game
   was presenting straight to the screen, ~1% when it was composited anyway, 0 with a frame cap and headroom). Tried and not
   better: Desktop Duplication (same cost), GPU priority, HEVC (4% smaller than this H.264, less compatible). The monitor must be
   awake when measuring (asleep, Windows composes at 64 Hz and the numbers flatter). ffmpeg's `out_time` counts in decoding order,
-  so with B-frames `rec_start` is corrected by `REORDER_FRAMES`. Every ffmpeg/PowerShell the app starts needs its own
+  so with B-frames `rec_start` is corrected by `REORDER_FRAMES`. libx264 holds back far more (its look-ahead and one picture per
+  thread: 16 + threads, `_held_back`; until Dec 2026 only 2 were allowed for, and sound and markers were up to a second off when the
+  processor recorded), so its number of threads is always given. Every ffmpeg/PowerShell the app starts needs its own
   `stdin` (`DEVNULL`/`PIPE`): under the launcher Voidrec's stdin is a pipe it is reading, and an ffmpeg that inherits it
   freezes (games stuck at "Saving..."). If the video ffmpeg ends while the game is on, a new part (`video.1.mkv`) is started
   and the parts are joined with the concat demuxer. Recordings are never deleted on failure (game folder, or
@@ -270,9 +288,10 @@ every point is answered (fixed, or explained why not).
   only - never the dragged Events width or the clip panel, so the list does not jump while the user does something.
 - Event rows always read: killer icon, arrow, victim icon(s), then text ("You killed Ahri", "Zed killed you", "Kai'Sa: Penta Kill").
 - Removed on purpose (do not bring back unasked): Keep, Moments tab, "multikills at least" filter, Download/Drag buttons,
-  the Settings "Recording" section (always records from the loading screen; always records every game mode),
+  the old Settings "Recording" options (always records from the loading screen; always records every game mode; today's section
+  of that name is only smoothness and picture quality),
   recorder.bat / viewer.bat / setup.bat (replaced by Start Voidrec.bat and the automatic package install), OBS and
-  every OBS setting (replaced by `voidrec/capture.py`; the quality knobs are config-only: `video_fps`, `video_height`, `video_quality`, `video_bitrate_mbps`, `record_audio`),
+  every OBS setting (replaced by `voidrec/capture.py`; config-only: `video_height`, `video_bitrate_mbps`, `record_audio`),
   a "Pause recording" option (the whole game is always recorded so the timeline stays game time + offset), and any
   fallback capture of the whole monitor (a recording failure must be found and fixed, not hidden).
 - Packaging goal: a single small portable `voidrec.exe` with Python bundled (File Pilot is the size/simplicity example), a

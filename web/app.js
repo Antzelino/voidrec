@@ -1212,6 +1212,7 @@ const LIMIT_DEFAULT = {games: 50, gb: 100};
 let stSnap = null, stUsage = null, stBoth = false, stDrives = null, stDrive0 = "";
 const stMode = () => (document.querySelector('#stLimit input[name=limit]:checked') || {}).value || "none";
 
+const stRadio = name => { const e = document.querySelector(`#dlgSettings input[name=${name}]:checked`); return e ? Number(e.value) : null; };
 const msField = sel => Math.round(Number($(sel).value) || 0) / 1000;   // the fields show milliseconds, config stores seconds
 const toMs = s => Math.round((Number(s) || 0) * 1000);
 function stRead() {
@@ -1222,7 +1223,33 @@ function stRead() {
     nums: [$("#stMaxGames").value, $("#stMaxGb").value],      // both rules' numbers (each is remembered, also while off)
     before: msField("#stBefore"), after: msField("#stAfter"), lead: msField("#stLead"),   // seconds (the fields show ms)
     autostart: $("#stAutostart").checked,
+    fps: stRadio("fps"), quality: stRadio("quality"),
   };
+}
+/* smoothness and picture quality: the choices, their names and sizes come from voidrec/quality.py. A number written in
+   config.json by hand that is none of them gets a choice of its own, so that Settings shows what is really used. */
+let stRec = null;
+function recFill(r) {
+  stRec = r;
+  const fill = (box, name, list, now, only) => {      // only: nothing but `now` can be had
+    box.querySelectorAll("label").forEach(e => e.remove());
+    for (const c of list) {
+      const l = document.createElement("label"); l.className = "chk";
+      l.innerHTML = `<input type="radio" name="${name}" value="${c.value}"> <span></span>`;
+      l.lastElementChild.textContent = c.name; l.firstElementChild.checked = c.value === now; l.firstElementChild.disabled = !!only && c.value !== now;
+      box.append(l);
+    }
+  };
+  fill($("#stFps"), "fps", r.smoothness, r.fps, r.byProcessor); fill($("#stQuality"), "quality", r.levels, r.quality);
+}
+// one short line: about how much an hour takes with what is chosen, and what else decides (the rest is in docs/guide.md)
+function recSync(f) {
+  const g = stRec.gb[f.fps][f.quality], limit = stRec.ownLimit;
+  let text = `About ${g["1080p"]} GB per hour at 1080p, ${g["1440p"]} GB at 1440p. Applies from the next game.`;
+  if (stRec.byProcessor) text += " No graphics card encoder: 30 fps at most.";
+  if (limit) text += ["h264_amf", "h264_qsv"].includes(stRec.encoder) ? ` Bitrate set to ${limit} Mbps in config.json: picture quality has no effect.`
+    : ` Bitrate limited to ${limit} Mbps in config.json.`;
+  $("#stRecNote").textContent = text;
 }
 function stFill(s) {
   $("#stLib").value = s.library_dir; $("#stClips").value = s.clips_dir;
@@ -1234,6 +1261,7 @@ function stFill(s) {
   $("#stMaxGb").value = s.max_total_gb || s.last_max_total_gb || LIMIT_DEFAULT.gb;
   $("#stAutostart").checked = s.start_with_windows;
   $("#stBefore").value = toMs(s.clip_before_seconds); $("#stAfter").value = toMs(s.clip_after_seconds); $("#stLead").value = toMs(s.seek_lead_seconds);
+  recFill(s.recording);
   stUsage = s.usage; stDrive0 = ((s.drives && s.drives.games && s.drives.games.drive) || "").toLowerCase();
   showDrives(s.drives); stPlan = null;
   const v = s.version || {};       // which Voidrec this is (for bug reports), quietly in the corner
@@ -1262,7 +1290,7 @@ function stSync() {
   if (frac != null && frac > 1) text += " Over the limit: the oldest games are deleted after your next recording.";
   if (stBoth && JSON.stringify(f.limit) === JSON.stringify(stSnap && stSnap.limit)) text += " (config.json sets both limits and whichever is reached first applies; choosing one here replaces that.)";
   $("#stUsageText").textContent = text; setMeter($("#stUsageMeter"), frac);
-  limitWarn(f);
+  limitWarn(f); recSync(f);
   const dirty = !stSnap || JSON.stringify(f) !== JSON.stringify(stSnap);
   $("#stSave").disabled = !dirty;
   if (dirty) $("#stMsg").textContent = "";
@@ -1446,6 +1474,8 @@ $("#stSave").onclick = async () => {
     ...($("#stLib").disabled ? {} : {library_dir: f.lib, clips_dir: f.clips}),     // (not while they are being moved)
     clip_before_seconds: f.before, clip_after_seconds: f.after, seek_lead_seconds: f.lead,
     start_with_windows: f.autostart,
+    // (only when chosen here: a number of your own in config.json stays when something else is saved)
+    ...(f.fps !== stSnap.fps ? {video_fps: f.fps} : {}), ...(f.quality !== stSnap.quality ? {video_quality: f.quality} : {}),
   };
   if (JSON.stringify(f.limit) !== JSON.stringify(stSnap.limit) || !stBoth) {
     if (f.limit.mode !== "none" && !(f.limit.n > 0 || f.limit.gb > 0)) { $("#stMsg").textContent = "Enter a number above 0 for the limit."; return; }

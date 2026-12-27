@@ -54,17 +54,25 @@ translates them. A mode not on the list shows its code until a line is added the
 
 ## Recording quality
 
-These are not in Settings; add the line to `config.json` (it only lists what differs from the defaults in `voidrec/config.py`):
+**Settings > Recording** offers 30 or 50 fps and three picture qualities. The names, the numbers behind them, the bitrate limit
+and the sizes shown under the choices are all in `voidrec/quality.py`. `config.json` keeps plain numbers (it only lists what
+differs from the defaults in `voidrec/config.py`), and you can write others there: Settings then shows it as a choice of its own
+and leaves it alone until you choose something else. The rest is not in Settings:
 
 | Setting | Default | |
 | --- | --- | --- |
-| `video_fps` | 30 | 50 is smoother and about 40% bigger, 60 about 55% |
-| `video_quality` | 30 | Lower = better picture, bigger files (25 is clearly sharper, about 1.7× bigger) |
-| `video_bitrate_mbps` | 10 | The most a busy moment may use at 1080p (more for a bigger picture); raise it with the quality |
+| `video_fps` | 50 | In Settings: 30 or 50. 50 makes files about 1.4× as big as 30, 60 about 1.55× |
+| `video_quality` | 36 | In Settings: *Smaller files* (48), *Normal* (36), *Sharp* (25). Lower = better picture, bigger files (5 lower is about 1.7× as big) |
+| `video_bitrate_mbps` | 0 | The most a busy moment may use at 1080p (more for a bigger picture). 0 = follows the two above (7.4 at 50 fps and quality 36, 23.8 at quality 25). A number of your own always wins |
 | `video_height` | 0 | Records a taller game window smaller (e.g. 1080); never enlarges |
 | `record_audio` | true | false = no sound |
 | `post_game_max_seconds` | 180 | Longest time to keep recording on the end screen |
 | `sync_adjust_seconds` | 0 | Moves the markers if they are always early or late |
+
+NVIDIA and the processor encode at a constant quality, with the bitrate limit on top. AMD and Intel are given a bitrate to aim
+for (60% of the limit), so there the choices work through the limit, and a `video_bitrate_mbps` of your own replaces the choice
+of quality. When no graphics card can record, the processor does it, at 30 fps at most. `cache/last_encoder.txt` says what
+recorded the last game; Settings goes by it.
 
 ## Tests
 

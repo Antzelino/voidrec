@@ -278,6 +278,9 @@ dialog { will-change: transform; }
 .st-grid input[type=radio], .st-grid input[type=checkbox], .inst-grid input[type=checkbox] { margin: 0; }   /* flush with the headings and boxes above */
 #stPlan .btn { display: flex; width: max-content; margin-top: 8px; }
 .st-grid input[type=number] { width: 66px; }     /* five digits plus the up/down arrows */
+.st-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }   /* a name and its choices on one line */
+.st-pick > span { width: 90px; color: var(--muted); }
+.st-grid label.chk:has(input[type=radio]:disabled) { color: #5c5c63; }
 .st-line { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }   /* one sentence: no extra gap between its parts */
 .notice { border: 1px solid var(--accent); padding: 8px 10px; }
 .notice.bad { border-color: var(--danger); color: #ee8a85; }
