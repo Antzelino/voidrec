@@ -297,6 +297,9 @@ class App:
         if install.is_installed_copy():
             install.refresh_uninstall_entry()      # (an update changes the version and size Windows shows)
         winsys.sync_autostart(cfg["start_with_windows"])
+        if sys.platform.startswith("win"):
+            from . import pins
+            threading.Thread(target=pins.tend, daemon=True, name="taskbar-shortcuts").start()
         status.set_recorder(True)
         if self._use_tray():
             from . import notifications, tray

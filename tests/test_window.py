@@ -9,6 +9,7 @@ Parts, so that run_all can run them side by side:
 import ctypes
 import gc
 import json
+import os
 import sys
 import time
 from ctypes import wintypes
@@ -17,6 +18,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import BASE, DESKTOP_LOG, PROJ
 from hidden_desktop import HiddenDesktop
+
+os.environ["VOIDREC_INSTALL_DIR"] = str(PROJ / "not-installed")      # (whether Voidrec is installed on this PC makes no difference)
 
 sys.path.insert(0, str(PROJ))
 import psutil                                         # noqa: E402

@@ -27,6 +27,15 @@ every point is answered (fixed, or explained why not).
   `AppUserModel` settings - one 32 px icon shrunk into 24 was blurry, one 24 px icon stretched in Alt+Tab too), `voidrec/icon.py` (icon drawn in code: tray, exe icon, favicon),
   `voidrec/winsys.py` (Run key `HKCU\...\Run\voidrec`, message boxes, Voidrec's own window = Edge/Chrome `--app` with a profile in `cache/window` of the data folder),
   `voidrec/status.py` (recorder state -> tray + `/api/status` + the viewer's bottom-left line + notifications).
+- `voidrec/pins.py` - the shortcut Windows itself writes of Voidrec's window at the **first right-click on its taskbar button**, pinned or
+  not (`%APPDATA%\Microsoft\Internet Explorer\Quick Launch\User Pinned\ImplicitAppShortcuts\<number>\Voidrec.lnk`, with the window's id,
+  icon and start command of that moment), and keeps for good. The button of every later window with that id gets the *shortcut's*
+  icon: when its file is gone the button is a blank page (the owner's, Dec 2026: `icon.file()` deleted the file of the drawing
+  before). So old icon files stay, and at every start `tend()` gives these shortcuts today's icon and the installed program;
+  uninstalling removes them (`forget()`). Only shortcuts with our id are touched. Do not change the id `Voidrec.Window`: a pinned
+  button would no longer belong to the window. Windows can be one window late in noticing a changed shortcut.
+  `test_pins.py` works in a folder of its own (`VOIDREC_TEST_PINNED`) and has Windows draw the shortcuts' icons in memory. That the
+  real button follows was checked with real clicks on 2026-12-27; the owner wants no test that uses the real taskbar or mouse.
 - `voidrec/notifications.py` - Windows' notifications (WinRT "toasts" through ctypes, no packages; Dec 2026). A click, on the pop-up or
   up to 3 days later in Windows' notification panel, arrives as a COM call to Voidrec's own class, with the game's id **and with the
   right to bring the window to the front**. If Voidrec is not running, Windows starts it first (`LocalServer32` = the start-up

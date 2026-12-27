@@ -72,6 +72,7 @@ SUITES = {
     "app2": Suite("plain"),                   # the whole app recording a game (never restarting during one), status in the viewer
     "app3": Suite("plain", ("relaunch", "console")),   # a launcher replacing itself, crashes, launcher killed, Start Voidrec.bat
     "install": Suite("plain"),                # installing and uninstalling: the welcome card, Settings, shortcuts, --uninstall
+    "pins": Suite("plain"),                   # the shortcuts Windows makes of the window (a pinned button) keep a good icon
     "update": Suite("plain", ("check", "swap")),      # finding, downloading and putting in place a newer voidrec.exe; going back
     "ui": Suite("browser"),                   # the big browser test, part 1: timeline, seeking, dragging, zoom, shortcuts, frame steps
     "ui2": Suite("browser"),                  # part 2: History, event rows, player controls, deleting games, settings

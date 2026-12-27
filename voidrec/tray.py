@@ -11,7 +11,7 @@ import subprocess
 import threading
 from ctypes import wintypes as W
 
-from . import icon, winsys
+from . import icon, install, winsys
 from .procaudio import GUID, _call, _check, _guid, _release
 from .util import log
 
@@ -135,7 +135,8 @@ def _window_property(store, pid: int, text: str = None):
 class WindowIcon:
     """The icons of Voidrec's window. Edge gives it a 16 and a 32 px one; the taskbar shows 24 px (at 100 % scaling), and
     32 squeezed into 24 is blurry. But the old-style Alt+Tab shows 32, so one window icon cannot suit both:
-    the window gets the logo at 16 and 32 px, and the taskbar is pointed at an .ico file with every size, to take its own."""
+    the window gets the logo at 16 and 32 px, and the taskbar is pointed at an .ico file with every size, to take its own.
+    (A shortcut Windows made of the window, when it was pinned, comes before all this: pins.py.)"""
     APP_ID = "Voidrec.Window"       # the window's taskbar group; the settings below only count with an id of our own
 
     def __init__(self):
@@ -181,7 +182,7 @@ class WindowIcon:
                 return
             # relaunch command (2) and name (4): what pinning the button to the taskbar would start; icon (3); id (5),
             # last: the taskbar reads the others when the id changes
-            for pid, text in ((2, subprocess.list2cmdline(winsys.launch_command())), (4, winsys.PAGE_TITLE), (3, wanted),
+            for pid, text in ((2, subprocess.list2cmdline(install.start_command())), (4, winsys.PAGE_TITLE), (3, wanted),
                               (5, self.APP_ID)):
                 _check(_window_property(store, pid, text), "a window setting")
             self._say(f"Gave Voidrec's window its taskbar icon (screen scaling {round((user32.GetDpiForWindow(hwnd) or 96) / .96)} %).")

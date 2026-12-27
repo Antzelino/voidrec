@@ -136,7 +136,8 @@ _drawing = threading.Lock()
 def file():
     """The icon as a file, for what Windows itself shows of Voidrec: the taskbar button of its window (tray.py) and its
     notifications. Drawn once (half a second) and kept in the cache. Its name changes with the drawing, because Windows
-    remembers icons by file name; the one before it goes."""
+    remembers icons by file name. The files of older drawings stay (50 KB each): a shortcut that Windows made of the window
+    names the one of its day, and the taskbar button is a blank page once that is gone (see pins.py)."""
     import zlib
     from .config import DATA
     with _drawing:
@@ -144,9 +145,6 @@ def file():
             path = DATA / "cache" / f"icon-{zlib.crc32(png(32) + repr(FILE_SIZES).encode()):08x}.ico"
             if not path.is_file():
                 write_ico(path, FILE_SIZES)
-                for old in path.parent.glob("*.ico"):
-                    if old != path:
-                        old.unlink(missing_ok=True)
             _cache["file"] = path
         return _cache["file"]
 
