@@ -26,5 +26,5 @@ applies.
 (`--enable-filter=`, `--enable-decoder=` ...), or voidrec.exe fails with "no such filter/decoder". The `package` and `capture`
 test suites show it (run them with the slim ffmpeg). The tests that *measure* videos use the complete ffmpeg on purpose.
 
-**Licence:** it includes x264, so the ffmpeg is GPL. Nothing is sold, but when voidrec.exe is handed to other people, say so and
+**License:** it includes x264, so the ffmpeg is GPL. Nothing is sold, but when voidrec.exe is handed to other people, say so and
 offer the sources (ffmpeg 9.0.2 from ffmpeg.org, x264 from MSYS2), `build.sh` and the patch.

@@ -85,6 +85,8 @@ def main(argv=None) -> int:
            "--distpath", str(DIST), "--workpath", str(BUILD / "work"), "--specpath", str(BUILD),
            "--add-data", f"{HERE / 'web'}{sep}web",
            "--add-binary", f"{STAGE / 'ffmpeg.exe'}{sep}.",
+           "--add-data", f"{HERE / 'LICENSE'}{sep}.",            # (the licenses travel with the exe: Settings > Licenses)
+           "--add-data", f"{HERE / 'THIRD-PARTY.txt'}{sep}.",
            "--add-data", f"{STAGE / 'voidrec.marker'}{sep}.",
            "--add-data", f"{STAGE / 'version.json'}{sep}.",
            *[a for m in EXCLUDE for a in ("--exclude-module", m)],

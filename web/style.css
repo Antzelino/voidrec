@@ -402,6 +402,9 @@ dialog { will-change: transform; }
 kbd { display: inline-block; min-width: 22px; padding: 0 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px;
       background: var(--panel2); color: var(--text); font: 600 12px/18px "Segoe UI", system-ui, sans-serif; text-align: center; }
 
+/* Settings > Licenses: a long plain text */
+#licText { margin: 0; padding: 14px; max-height: calc(100vh - 140px); overflow: auto; white-space: pre-wrap; font-size: 12px; }
+
 /* settings polish */
 fieldset { border: 1px solid var(--line); padding: 8px 12px 10px; margin: 6px 0 0; display: flex; flex-direction: column; gap: 7px; }
 legend { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: 0 6px; }

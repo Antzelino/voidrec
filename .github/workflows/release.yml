@@ -87,7 +87,7 @@ jobs:
 
           **Third-party software:** voidrec.exe contains [FFmpeg](https://ffmpeg.org) built with x264, under the GNU GPL.
           The source code, our change to it and how it is built: [$tag]($sources) and ``tools/ffmpeg-build`` in this repository.
-          It also contains Python and the packages listed in ``.github/constraints.txt``, under their own licences.
+          It also contains Python and the packages listed in ``.github/constraints.txt``, under their own licenses.
 
           SHA-256 of voidrec.exe: ``$sha``
           "@ | Set-Content out/notes.md -Encoding utf8NoBOM

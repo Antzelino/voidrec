@@ -93,6 +93,11 @@ no player names) that you can send along with your report.
 Voidrec is Python (Flask, psutil, requests) with a plain HTML/JS viewer, and ffmpeg for recording and clips. See
 **[docs/developing.md](docs/developing.md)** for how it's put together, how to add timeline markers, the tests, and building the exe.
 
+## License
+
+Voidrec is free and open source under the [GNU General Public License v3.0](LICENSE).
+`voidrec.exe` includes FFmpeg, also under the GPL: see [THIRD-PARTY.txt](THIRD-PARTY.txt).
+
 ---
 
 <sub>Voidrec isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in

@@ -216,6 +216,7 @@
   <div class="dlg-foot">
     <span id="stVersion" class="sub"></span>
     <button type="button" class="btn sm" id="stCheck" hidden><span class="t">Check for updates</span></button>
+    <button type="button" class="btn sm" id="stLicenses"><span class="t">Licenses</span></button>
     <span class="grow"></span>
     <span id="stMsg" class="sub"></span>
     <button class="btn primary" id="stSave" disabled><span class="t">Save</span></button>
@@ -250,6 +251,12 @@
       <button class="btn danger" id="askOk" value="ok"><span class="t">Delete</span></button>
     </div>
   </form>
+</dialog>
+
+<!-- Voidrec's license and those of what is inside it (Settings > Licenses) -->
+<dialog id="dlgLicenses" aria-labelledby="licTitle">
+  <div class="dlg-head"><b id="licTitle">Licenses</b><span class="grow"></span><button class="btn sm" id="licClose"><span class="t">Close</span></button></div>
+  <pre id="licText"></pre>
 </dialog>
 
 <!-- what the mouse and the keys do (the "keyboard" button by the player controls, or the ? key) -->

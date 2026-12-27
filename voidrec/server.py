@@ -92,6 +92,12 @@ def index():
     return send_from_directory(WEB, "index.html")
 
 
+@app.get("/licenses")
+def licenses():
+    text = "\n\n".join((BUNDLE / name).read_text(encoding="utf-8") for name in ("THIRD-PARTY.txt", "LICENSE"))
+    return Response(text, mimetype="text/plain")
+
+
 @app.get("/favicon.ico")
 def favicon():
     resp = Response(icon.favicon(), mimetype="image/x-icon")

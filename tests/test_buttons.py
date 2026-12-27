@@ -109,6 +109,9 @@ def states(pg):
     pg.evaluate("inst = {installable: true, dir: 'C:\\\\Programs\\\\Voidrec', from: 'C:\\\\Downloads'}; openInstall()")
     yield "install card"
     pg.evaluate("document.getElementById('dlgInstall').close(); document.getElementById('dlgSettings').showModal()")
+    pg.click("#stLicenses"); pg.wait_for_selector("#dlgLicenses[open]")
+    yield "licenses"
+    pg.evaluate("document.getElementById('dlgLicenses').close()")
     pg.evaluate(OPEN_ASK); pg.wait_for_selector("#dlgAsk[open]")
     yield "confirm box"
     pg.evaluate("document.getElementById('dlgAsk').close(); document.getElementById('dlgClip').showModal()")

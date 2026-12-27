@@ -180,7 +180,7 @@ def digest(deps, files: dict, env: str) -> str:
 # The exe suite builds from every file, so "what it used" would be everything and it would run after any change. It is run
 # for changes to what can differ between the exe and the source: how it is built, started and finds its files, what it
 # imports, what it asks of ffmpeg (the exe carries a cut-down one), and anything printed (the exe has no console).
-EXE_WHOLE = ("build.py", "requirements.txt", "requirements-build.txt", "app.pyw", "voidrec/launcher.py", "voidrec/config.py",
+EXE_WHOLE = ("build.py", "LICENSE", "THIRD-PARTY.txt", "requirements.txt", "requirements-build.txt", "app.pyw", "voidrec/launcher.py", "voidrec/config.py",
              "voidrec/winsys.py", "voidrec/update.py", "voidrec/ffmpegutil.py", "voidrec/capture.py", "voidrec/clips.py", "voidrec/procaudio.py",
              "tests/test_package.py", "tests/common.py", "tests/run_all.py")
 EXE_LINES = re.compile(r"^\s*(import|from)\s|FROZEN|BUNDLE|\bROOT\b|_MEIPASS|__file__|sys\.(executable|argv|stdout|stderr|stdin)"

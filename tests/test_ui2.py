@@ -176,6 +176,11 @@ with sync_playwright() as p:
     ok(pg.input_value("#stLib").endswith("games"), f"settings show the games folder: {pg.input_value('#stLib')}")
     import re
     ok(re.fullmatch(r"v0\.\d+\+?", pg.inner_text("#stVersion")) is not None, f"the version is in the corner: {pg.inner_text('#stVersion')!r}")
+    pg.click("#stLicenses"); pg.wait_for_selector("#dlgLicenses[open]")
+    lic = pg.inner_text("#licText")
+    ok("x264" in lic and "GNU GENERAL PUBLIC LICENSE" in lic, "Settings > Licenses shows ffmpeg's notice and the license")
+    pg.screenshot(path=str(SHOTS / "licenses.png"))
+    pg.click("#licClose"); settle(pg); ok(not pg.is_visible("#dlgLicenses") and pg.is_visible("#dlgSettings"), "...and Close goes back to Settings")
     drive = pg.inner_text("#stLibDrive")
     ok(re.fullmatch(r"[\d.]+ [KMGT]B free", drive) is not None and pg.is_visible("#stLibDrive .meter") and pg.is_hidden("#stClipsDrive"),
        f"the games folder says only how much is free on its drive (the clips' drive is the same: not repeated): {drive!r}")

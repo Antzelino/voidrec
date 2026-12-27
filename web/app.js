@@ -1457,6 +1457,12 @@ async function showCleanupPlan() {
     };
   } catch {}
 }
+$("#stLicenses").onclick = async () => {
+  try { $("#licText").textContent = await (await fetch("/licenses")).text(); } catch (e) { return toast(e.message, true); }
+  $("#dlgLicenses").showModal(); $("#dlgLicenses").focus();   // (not Close: a key would ring it)
+  $("#licText").scrollTop = 0;
+};
+$("#licClose").onclick = () => $("#dlgLicenses").close();
 $("#btnSettings").onclick = openSettings;
 $("#stClose").onclick = () => $("#dlgSettings").close();
 
@@ -1467,7 +1473,7 @@ function closeOnBackdrop(dlg) {
   dlg.addEventListener("mousedown", e => { downOutside = e.target === dlg && outside(e); });
   dlg.addEventListener("mouseup", e => { if (downOutside && e.target === dlg && outside(e)) dlg.close(); downOutside = false; });
 }
-closeOnBackdrop($("#dlgSettings")); closeOnBackdrop($("#dlgClip")); closeOnBackdrop($("#dlgAsk")); closeOnBackdrop($("#dlgKeys"));
+closeOnBackdrop($("#dlgSettings")); closeOnBackdrop($("#dlgClip")); closeOnBackdrop($("#dlgAsk")); closeOnBackdrop($("#dlgKeys")); closeOnBackdrop($("#dlgLicenses"));
 
 $("#stSave").onclick = async () => {
   const f = stRead(), body = {

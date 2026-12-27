@@ -182,6 +182,8 @@ try:
     html = requests.get(BASE + "/").text
     ok("Voidrec" in html and requests.get(BASE + "/static/app.js").status_code == 200
        and requests.get(BASE + "/static/style.css").status_code == 200, "the web viewer files are inside the exe")
+    lic = requests.get(BASE + "/licenses").text
+    ok("x264" in lic and "GNU GENERAL PUBLIC LICENSE" in lic, "the licenses are inside the exe")
     ok(requests.get(BASE + "/api/config").json().get("ffmpeg") is True, "it has its own ffmpeg")
     import re
     from voidrec.version import from_git
