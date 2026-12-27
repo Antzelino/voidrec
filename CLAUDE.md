@@ -94,8 +94,8 @@ every point is answered (fixed, or explained why not).
   0% repeats, 50 fps 2-3%, 60 fps 10% (choppy; the pacing patch's hold mode is off above 33 fps) - the owner records at 50.
   **50 fps on a 60 Hz screen is uneven** (measured 2026-12-26 on the owner's second screen, 59.95 Hz, idle card, a small window
   redrawn at every refresh): the pictures are 1,1,1,1,2 refreshes apart, so ten times a second one step is twice as long, and
-  1.7% are repeats. 30 fps there: an even 2,2,2. At 144 Hz 50 fps goes 3,3,3,3,3,3,2, no repeats. Whether anybody minds has
-  not been judged by eye.
+  1.7% are repeats. 30 fps there: an even 2,2,2. At 144 Hz 50 fps goes 3,3,3,3,3,3,2, no repeats. The owner
+  finds it smooth and keeps 50 as the default (2026-12-27).
   **GB per hour** (measured 2026-12-25 on the owner's 62 games: RTX 3070, all ARAM Mayhem; sound and index included): 30 fps at
   quality 30 (the defaults then) takes 2.3 at 1080p (half of what it was before these settings, same look) and 3.9 at 1440p, a quiet game 10% less, a busy one up to
   15% more; the owner's settings (1440p, 50 fps, quality 25, 20 Mbps) 9.5 (8.2-11.1). 50 fps is 1.4x 30 fps, 60 about 1.55x (continued
