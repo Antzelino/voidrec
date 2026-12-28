@@ -184,6 +184,9 @@ try:
        and requests.get(BASE + "/static/style.css").status_code == 200, "the web viewer files are inside the exe")
     lic = requests.get(BASE + "/licenses").text
     ok("x264" in lic and "GNU GENERAL PUBLIC LICENSE" in lic, "the licenses are inside the exe")
+    from voidrec.licenses import PACKAGES
+    ok(all(w in lic for w in ("PYTHON SOFTWARE FOUNDATION LICENSE", "OpenSSL", "Zstandard", *(f"\n{p} " for p in PACKAGES))),
+       "...with those of Python and of every package in it")
     ok(requests.get(BASE + "/api/config").json().get("ffmpeg") is True, "it has its own ffmpeg")
     import re
     from voidrec.version import from_git

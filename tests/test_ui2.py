@@ -179,6 +179,9 @@ with sync_playwright() as p:
     pg.click("#stLicenses"); pg.wait_for_selector("#dlgLicenses[open]")
     lic = pg.inner_text("#licText")
     ok("x264" in lic and "GNU GENERAL PUBLIC LICENSE" in lic, "Settings > Licenses shows ffmpeg's notice and the license")
+    sys.path.insert(0, str(PROJ)); from voidrec.licenses import PACKAGES   # (the copy in PROJ)
+    ok(all(w in lic for w in ("PYTHON SOFTWARE FOUNDATION LICENSE", "OpenSSL", "Zstandard", *(f"\n{p} " for p in PACKAGES))),
+       "...and those of Python and its packages")
     pg.screenshot(path=str(SHOTS / "licenses.png"))
     pg.click("#licClose"); settle(pg); ok(not pg.is_visible("#dlgLicenses") and pg.is_visible("#dlgSettings"), "...and Close goes back to Settings")
     drive = pg.inner_text("#stLibDrive")

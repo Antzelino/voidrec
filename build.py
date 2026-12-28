@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -51,6 +52,17 @@ def bundled_ffmpeg() -> Path:
     return Path(imageio_ffmpeg.get_ffmpeg_exe())
 
 
+def unlisted_packages() -> list[str]:
+    """Packages that ended up in the exe but are not in voidrec/licenses.py (so their license would be missing)."""
+    from importlib.metadata import packages_distributions
+    from voidrec.licenses import PACKAGES
+    inside = {m.split(".")[0] for m in re.findall(r"\('([\w.]+)',", (BUILD / "work" / NAME / "PYZ-00.toc").read_text(encoding="utf-8"))}
+    if "flask" not in inside:
+        raise RuntimeError("could not read what PyInstaller put into the exe")
+    owners = packages_distributions()
+    return sorted({d for m in inside for d in owners.get(m, ())} - set(PACKAGES))
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ffmpeg", help="the ffmpeg.exe to put inside")
@@ -79,6 +91,9 @@ def main(argv=None) -> int:
         ver = {"version": None}
     (STAGE / "version.json").write_text(json.dumps({**ver, "built": built}))
 
+    from voidrec.licenses import PACKAGES_FILE, packages_text
+    (STAGE / PACKAGES_FILE).write_text(packages_text(), encoding="utf-8")
+
     sep = ";"
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile", "--noconsole",
            "--name", NAME, "--icon", str(STAGE / "voidrec.ico"),
@@ -87,6 +102,8 @@ def main(argv=None) -> int:
            "--add-binary", f"{STAGE / 'ffmpeg.exe'}{sep}.",
            "--add-data", f"{HERE / 'LICENSE'}{sep}.",            # (the licenses travel with the exe: Settings > Licenses)
            "--add-data", f"{HERE / 'THIRD-PARTY.txt'}{sep}.",
+           "--add-data", f"{HERE / 'THIRD-PARTY-PYTHON.txt'}{sep}.",
+           "--add-data", f"{STAGE / PACKAGES_FILE}{sep}.",
            "--add-data", f"{STAGE / 'voidrec.marker'}{sep}.",
            "--add-data", f"{STAGE / 'version.json'}{sep}.",
            *[a for m in EXCLUDE for a in ("--exclude-module", m)],
@@ -96,6 +113,10 @@ def main(argv=None) -> int:
         print("The build failed (see above).")
         return 1
     exe = DIST / f"{NAME}.exe"
+    if missing := unlisted_packages():
+        exe.unlink()
+        print(f"Not built: {', '.join(missing)} is inside but its license is not. Add it to PACKAGES in voidrec/licenses.py.")
+        return 1
     print(f"\nDone: {exe}, version {ver.get('version') or 'unknown'}  ({exe.stat().st_size / 1e6:.1f} MB; ffmpeg inside is "
           f"{ffmpeg.stat().st_size / 1e6:.1f} MB)")
     return 0

@@ -17,6 +17,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.serving import ThreadedWSGIServer
 
 from voidrec import clips as clipmod
+from voidrec import licenses as licensetext
 from voidrec import filedrag, icon, icons, install, move, quality, status, update, version, winsys
 from voidrec.capture import last_encoder
 from voidrec.config import BUNDLE, DATA, load_config, update_config
@@ -94,8 +95,7 @@ def index():
 
 @app.get("/licenses")
 def licenses():
-    text = "\n\n".join((BUNDLE / name).read_text(encoding="utf-8") for name in ("THIRD-PARTY.txt", "LICENSE"))
-    return Response(text, mimetype="text/plain")
+    return Response(licensetext.text(), mimetype="text/plain")
 
 
 @app.get("/favicon.ico")

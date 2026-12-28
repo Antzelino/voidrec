@@ -169,6 +169,9 @@ new one instead. A red cross under **Actions**: click it to read which step fail
 After rebuilding the slim ffmpeg (`tools/ffmpeg-build`), make a new pre-release with a new tag (for example `ffmpeg-9.0.2-2`),
 with the sources of what is in it, and put the tag and the file's SHA-256 (PowerShell: `Get-FileHash build\ffmpeg\ffmpeg.exe`)
 into `.github/ffmpeg-release.json`. After updating Python packages on this PC, update `.github/constraints.txt`.
+Their licenses (**Settings** > **Licenses**) follow by themselves; the build stops if a new package's license would be missing.
+After moving to a new Python version, check `THIRD-PARTY-PYTHON.txt` against Python's `LICENSE.txt` and its documentation page
+"History and License".
 
 ## Security
 

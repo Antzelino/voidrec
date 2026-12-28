@@ -96,7 +96,8 @@ Voidrec is Python (Flask, psutil, requests) with a plain HTML/JS viewer, and ffm
 ## License
 
 Voidrec is free and open source under the [GNU General Public License v3.0](LICENSE).
-`voidrec.exe` includes FFmpeg, also under the GPL: see [THIRD-PARTY.txt](THIRD-PARTY.txt).
+`voidrec.exe` includes FFmpeg, also under the GPL (see [THIRD-PARTY.txt](THIRD-PARTY.txt)), and Python with a few packages:
+all their licenses are in **Settings** > **Licenses**.
 
 ---
 

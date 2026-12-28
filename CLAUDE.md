@@ -191,6 +191,9 @@ every point is answered (fixed, or explained why not).
   Releases: `.github/workflows/release.yml`, run by hand, makes a draft; the owner publishes. It downloads the slim ffmpeg
   from a pre-release named in `.github/ffmpeg-release.json` (change both after rebuilding it) and installs
   `.github/constraints.txt` (keep in step with this PC's packages). Steps: `docs/developing.md`, "Releasing".
+- `voidrec/licenses.py` - the text of Settings > Licenses: `THIRD-PARTY.txt` (ffmpeg), `LICENSE`, `THIRD-PARTY-PYTHON.txt` (Python and the
+  libraries built into it; by hand, check it when Python's version changes) and the packages' own license files, collected at
+  every build. A new package in the exe must be added to `PACKAGES` there; `build.py` stops otherwise.
 - `voidrec/clips.py`, `ffmpegutil.py` - frame-accurate clip export (ffmpeg bundled via imageio-ffmpeg). Balanced/Best are CRF with a
   bitrate ceiling taken from that stretch of the recording; "fit under N MB" is a limit, not a goal (two-pass only if needed).
   `run_ffmpeg` runs at below normal priority (a clip can be made while a game is played) and in Voidrec's job (it ends with Voidrec).

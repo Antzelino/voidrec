@@ -1,5 +1,5 @@
 Voidrec is free software under the GNU General Public License v3.0 (its full text follows
-this notice).
+this notice, then the licenses of Python and of the Python packages inside voidrec.exe).
 Source code: https://github.com/Antzelino/voidrec
 
 FFmpeg
