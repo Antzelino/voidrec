@@ -30,6 +30,18 @@ Things agreed on but not done yet.
 - **Voice chat in the recording.** Today the recording has only League's own sound. Riot's voice chat is played by another
   program; a second "process loopback" of that program could be mixed in, as an option. See `PLAN-native-app.md`, item 2.
 
+- **A better-looking Licenses window** (Settings > Licenses, `#dlgLicenses`). It does not look symmetrical: there is too much
+  empty space on the right side, at least at the owner's window size and zoom. Likely why: the license files have fixed line
+  breaks, so their lines end well before the window's edge. Look at it at several window sizes and zoom steps.
+
+- **The timeline shifts a little when a game is opened.** For some dozens to hundreds of milliseconds it is drawn one way, and
+  when the video's picture appears it moves slightly. It should be drawn in its final place the first time.
+  - *Likely cause* (from reading the code, not yet reproduced; delay the video in a test to see it): until the video has loaded,
+    `domain()` in `app.js` ends the timeline at the *game's* length, then `onVideoMeta` fits it again to the *video's*, which is
+    a little different. The video's length is already in the game's record (`video.duration`), so it can be used from the start.
+  - *Check too:* `onVideoShape` sets the video's real shape only once it has loaded (before that: 16:9, or the last game's), which can move the
+    parts around it.
+
 - **Themes** (low priority). Let users change the viewer's colours. Colours only: layout, sizes, fonts and the logo stay.
   Chosen in Settings, seen at once, kept with the viewer's preferences. Three levels, each building on the one before:
   1. *Ready-made themes.* A short list, each fixing every colour: today's look (the default), a light one, and a few others.
