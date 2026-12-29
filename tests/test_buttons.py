@@ -127,6 +127,10 @@ def states(pg):
     yield "clips tab"
     pg.evaluate("toast('Clip saved', false, [{label: 'Show in folder', fn() {}}, {label: 'Copy file', fn() {}}])")
     yield "pop-up message"
+    gone = {"error": "It cannot be opened.", "folder": {"what": "games", "problem": "drive"}}
+    pg.route("**/api/games", lambda r: r.fulfill(status=503, json=gone))       # (the page looks again every 10 s)
+    pg.evaluate("look()"); pg.wait_for_selector("#btnElsewhere:visible"); settle(pg)
+    yield "games folder not there"
 
 
 ZOOMS = {"100": 1, "110": 1.1, "125": 1.25, "150": 1.5, "175": 1.75}

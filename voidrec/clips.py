@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .ffmpegutil import find_ffmpeg, probe, run_ffmpeg
-from .storage import CLIPS_DB, MOVING, VideoFolder, find_game, library_path, plain_name
+from .storage import CLIPS_DB, MOVING, VideoFolder, find_game, library_path, open_folder, plain_name
 from .util import log, read_json, test_desktop, write_json_atomic
 from .winsys import recycle
 
@@ -34,9 +34,7 @@ class ClipError(Exception):
 
 
 def clips_dir(cfg) -> Path:
-    d = Path(cfg["clips_dir"])
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    return open_folder(cfg["clips_dir"])
 
 
 def safe_name(s: str) -> str:

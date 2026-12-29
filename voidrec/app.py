@@ -59,6 +59,8 @@ def _describe(s: dict) -> str:
     st = s.get("state")
     if st == "recording":
         return f"Recording {s.get('champion') or 'a game'}" + (f" ({s['mode']})" if s.get("mode") else "")
+    if st == "waiting" and s.get("folder"):
+        return "Not recording: " + ("the games drive is missing" if s["folder"]["problem"] == "drive" else "cannot write to the games folder")
     return {"waiting": "Waiting for a game", "loading": "Recording (loading screen)", "saving": "Saving the game...",
             None: "The recorder is not running"}.get(st, str(st))
 

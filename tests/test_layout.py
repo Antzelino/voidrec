@@ -180,6 +180,17 @@ with sync_playwright() as p:
             c=pg.evaluate("async js => { eval(js); for (let i=0; i<3; i++) await new Promise(r => requestAnimationFrame(r)); return " + LOOK + "; }", js)
             if c["covered"] or c["stray"] or (state=="open" and not c["panel"]): bad.append(f"{W}x{H} {state}: {c['covered'] or 'the panel is cut off'}")
     ok(not bad, f"{len(grid)} more windows, 660x420 to 1000x940, panel closed and open: nothing covers anything, the panel is never cut off ({len(bad)} wrong: {bad[:4]})")
+    # the games folder cannot be opened: what the window says about it, and above all the button, is inside its box
+    # (the page looks for the games again every 10 s: it must not find them meanwhile)
+    pg.route("**/api/games", lambda r: r.fulfill(status=503, json={"error": "It cannot be opened.", "folder": {"what": "games", "problem": "drive"}}))
+    for problem in ("drive", "folder"):
+        pg.evaluate("p => showAway({message: 'The games folder C:\\\\Users\\\\Somebody Else\\\\Videos\\\\voidrec cannot be opened. Is its drive connected?', folder: {what: 'games', problem: p}})", problem); bad=[]
+        for W,H in (sizes:=[*grid,(980,760),(1280,720),(1280,480),(944,481),(1440,2560)]):
+            pg.set_viewport_size({"width":W,"height":H})
+            c=pg.evaluate("""async () => { for (let i=0; i<3; i++) await new Promise(r => requestAnimationFrame(r)); const r=s=>document.querySelector(s).getBoundingClientRect(), a=r('#away'), t=r('#away > div'), k=r('#btnElsewhere');
+                return {over: t.top<a.top || t.bottom>a.bottom || t.left<a.left || t.right>a.right, hit: !!document.elementFromPoint(k.left+k.width/2, k.top+k.height/2)?.closest('#btnElsewhere')}; }""")
+            if c["over"] or not c["hit"]: bad.append(f"{W}x{H}: {c}")
+        ok(not bad, f"the games folder cannot be opened ({problem}): the explanation fits and its button can be clicked in all of {len(sizes)} windows: {bad[:4]}")
     ok(not errs, f"no script errors: {errs}")
     b.close()
 print(sum(res),"passed",res.count(False),"failed")

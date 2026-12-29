@@ -280,8 +280,12 @@ class Session:
                 why = cap.problem or "the recording could not be found."
                 log(f"WARNING: no video - {why}")
                 raw = self.library / "unfinished" / self.id
-                raw.mkdir(parents=True, exist_ok=True)
-                kept = cap.keep(raw)     # whatever was recorded stays
+                try:
+                    raw.mkdir(parents=True, exist_ok=True)
+                    kept = cap.keep(raw)     # whatever was recorded stays
+                except OSError as e:         # (its drive was unplugged: what is on it is found when it is back, watcher.keep_unfinished)
+                    kept = []
+                    log(f"The games folder cannot be opened any more ({short_error(e)}).")
                 if kept:
                     log(f"The raw recording is in {raw} ({', '.join(kept)}).")
                     why += " The raw recording is in the games folder, under 'unfinished'."

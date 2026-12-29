@@ -70,6 +70,9 @@
       <div id="stage">
         <video id="video" preload="metadata" disablepictureinpicture></video>
         <div id="novideo" hidden></div>
+        <!-- the games folder cannot be opened, most likely because its drive is not connected (app.js, showAway) -->
+        <div id="away" hidden><div><div id="awayWhat"></div><div id="awayHow"></div>
+          <button id="btnElsewhere" class="btn"><span class="t">Choose another folder...</span></button></div></div>
       </div>
 
       <div id="transport">
@@ -176,6 +179,7 @@
     <div class="st-cap"><label for="stLib">Games folder</label><span id="stLibDrive" class="drive" hidden><i class="meter"><i></i></i><span class="v"></span></span></div>
     <div class="st-folder"><input autocomplete="off" id="stLib" class="wide">
       <button type="button" class="btn sm" id="stLibPick"><span class="t">Browse...</span></button></div>
+    <div id="stLibNote" class="notice" hidden></div>
     <div class="st-cap"><label for="stClips">Clips folder</label><span id="stClipsDrive" class="drive" hidden><i class="meter"><i></i></i><span class="v"></span></span></div>
     <div class="st-folder"><input autocomplete="off" id="stClips" class="wide">
       <button type="button" class="btn sm" id="stClipsPick"><span class="t">Browse...</span></button></div>

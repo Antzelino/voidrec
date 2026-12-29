@@ -63,6 +63,8 @@ LIVE_SHIFT_TOLERANCE = 0.015
 LIVE_RESTART_WITHIN = 300.0  # (later, starting over would mean reading the whole recording again during the game)
 LIVE_RESTARTS = 5
 TIDY = True                  # tests: False keeps the raw picture and sound after saving
+FIRST_PICTURE = 20.0         # seconds a recording may take to get its first picture (every encoder may be tried)
+FOLDER_GONE = 3.0            # ... and that its folder may be out of reach (a network drive can be for a moment)
 # Every so often: this many gaps in the game's sound since the last look mean it is breaking up (it should not: its
 # capture is opened anew in time, see procaudio), and the capture is opened anew at once.
 BREAKUP_SECONDS = 5.0
@@ -361,6 +363,8 @@ class Capture:
         self._vproc = self._aproc = None
         self.parts = []               # [file, clock time of its first picture]; more than one if the picture had to be restarted
         self._first_frame = threading.Event()
+        self._began = 0.0             # when start() was called
+        self._gone_since = None       # since when the folder cannot be opened any more
         self._rec_start = None
         self._audio_t0 = None
         self._audio_ok = False
@@ -389,7 +393,9 @@ class Capture:
         return self._rec_start
 
     def start(self) -> None:
+        """Raises OSError if the games folder cannot be used (watcher.py waits for it then)."""
         self.dir.mkdir(parents=True, exist_ok=True)
+        self._began = time.monotonic()
         log(f"Capture: working in {self.dir} ({free_gb(self.dir)}).")
         if find_ffmpeg() is None:
             self.problem = "ffmpeg was not found."
@@ -472,9 +478,15 @@ class Capture:
         yet is a failure too: the game window is up by then.)"""
         if self.problem:
             return self.problem
-        if game_seconds > 45 and not self._first_frame.is_set():
+        # (when the recording was started in the middle of the game, the picture needs a moment, too)
+        if game_seconds > 45 and time.monotonic() - self._began > FIRST_PICTURE and not self._first_frame.is_set():
             return "the game window could not be recorded."
-        return None
+        gone, now = self._folder_gone(), time.monotonic()       # (the drive was unplugged in the middle of the game)
+        self._gone_since = (self._gone_since or now) if gone else None
+        return gone if gone and now - self._gone_since >= FOLDER_GONE else None
+
+    def _folder_gone(self):
+        return None if self.dir.is_dir() else "the games folder cannot be opened any more (is its drive connected?)."
 
     def stop(self):
         """End the recording and join video + sound. Returns the finished file, or None (see .problem)."""
@@ -484,7 +496,7 @@ class Capture:
         live = self._take_live()
         try:
             if not self._video_parts():
-                self.problem = self.problem or "the game window could not be recorded."
+                self.problem = self.problem or self._folder_gone() or "the game window could not be recorded."
                 return None
             a_ok = self._audio_ok and self.audio_file.exists() and self.audio_file.stat().st_size > 0
             if live is not None and self._live_usable(live, a_ok) and live.finish():

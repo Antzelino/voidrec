@@ -14,10 +14,6 @@ Things agreed on but not done yet.
   - *Patch-day delay.* Data Dragon is often updated hours after the patch is live. A failed icon is retried only every
     10 minutes, and the page keeps showing initials until it is reloaded (`noArt` in `app.js`). Make it retry later by
     itself (e.g. when the window gets focus again), and don't let the browser remember the missing icon.
-  - *Other client languages.* The Live Client API's `championName` is in the player's language, but the lookup uses
-    the English list, so on a non-English client every icon could fall back to initials. Store the language-independent
-    id as well (`rawChampionName`, e.g. `game_character_displayname_MonkeyKing`) and look the icon up by that.
-    Check this on a non-English client before sharing voidrec.
   - *New game modes and map objects* (`voidrec/names.py`: `GAME_MODES`, `MONSTERS`) are written into voidrec by hand.
     A new mode shows its internal code (e.g. "KIWI"), and a new monster shows a guessed name until someone adds a line and
     ships a new version; users get it through a new release. Log unknown codes/names once, so they are easy

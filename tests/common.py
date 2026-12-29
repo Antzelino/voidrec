@@ -6,6 +6,7 @@ variable set) is tests/.work/proj on port 8799, for running one test script by h
 import json
 import os
 import shutil
+import string
 import subprocess
 import sys
 import time
@@ -48,6 +49,8 @@ if not _nf.is_file():
     except OSError:
         pass   # another suite running at the same moment is writing it
 UNWRITABLE = str(_nf / "library")
+# ... and one on a drive that is not there, as when an external drive is not connected
+NO_DRIVE = next(c for c in reversed(string.ascii_uppercase) if not os.path.exists(f"{c}:\\")) + r":\voidrec\games"
 DDRAGON_PORT = 29992
 
 

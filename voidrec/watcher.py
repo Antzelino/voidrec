@@ -14,7 +14,7 @@ from .capture import Capture
 from .config import DATA, load_config
 from .liveclient import LiveClient
 from .session import Session
-from .storage import game_sizes, prune, upgrade_games
+from .storage import folder_problem, game_sizes, prune, same_folder, upgrade_games
 from .util import Changes, log, short_error
 
 # How often to look for League's game process (each look costs ~5 ms of CPU). Quick while the League client is open
@@ -37,6 +37,12 @@ def processes() -> str:
 # next game may not fit: under 3 GB, or less than it may need going by the last ones (storage.game_sizes).
 SPACE_LOW = 20e9
 SPACE_FULL = 3e9
+
+# The games folder cannot be used, most likely because its drive is not connected (seconds):
+FOLDER_GRACE = 10.0           # it is notified when it has been so for this long: some drives come a little after the PC has started
+FOLDER_AGAIN = 3600.0         # and again when League is opened another time, but not more often than this
+FOLDER_TEST = 60.0            # Windows does not let us write to it: try again this often (it may tell the user about every try)
+FOLDER_WAIT = 1.0             # a game is on and not being recorded: look this often whether it can be now
 
 
 def free_space(folder) -> float | None:
@@ -75,6 +81,11 @@ class Watcher:
         self.stop = stop or threading.Event()
         self.changes = Changes()
         self.space_said = None       # the last warning about room on the drive ("low" / "full"), so it is not repeated
+        self.trouble = None          # the games folder cannot be used: {"path", "problem", "since", "told": when it was notified}
+        self.folder_tested = False   # a file has been put into it to see whether that works
+        self.write_failed = None     # ... and when that last failed (None: it did not)
+        self.client_since = None     # when League's client was opened (None: it is not open)
+        self.tidied = False          # tidy_up() has been done since the games folder could be opened
 
     def _sleep(self, seconds: float) -> None:
         before = time.time()
@@ -96,13 +107,17 @@ class Watcher:
         api = "not asked yet"
         while True:
             now = time.monotonic()
-            if use_proc and now - last_client >= CLIENT_CHECK:
+            if now - last_client >= CLIENT_CHECK:
                 last_client = now
-                client = proc.client_running()
-                self.changes("client", client, f"League client is {'open' if client else 'not open'}.")
+                if use_proc:
+                    client = proc.client_running()
+                    self.changes("client", client, f"League client is {'open' if client else 'not open'}.")
+                if self.check_folder(client) and not self.tidied:
+                    self.tidy_up(self._fresh(cfg))
             if now - last_alive >= (ALIVE_CLIENT_OPEN if client else ALIVE_IDLE):
                 last_alive = now
-                log(f"Still waiting for a game. League programs: {processes()}. Game API: {api}.")
+                log(f"Still waiting for a game. League programs: {processes()}. Game API: {api}."
+                    + (f" The games folder still cannot be used: {self.trouble['path']}." if self.trouble else ""))
             # first the quick look at the processes (a few ms), then the API (a refused connection takes ~0.6 s)
             if use_proc and now - last_scan >= (SCAN_CLIENT_OPEN if client else SCAN_IDLE):
                 last_scan = now
@@ -209,7 +224,117 @@ class Watcher:
                           f"{free / 1e9:.0f} GB left on {drive}" + (f" (about {fits} of games)" if per_hour else "") +
                           ". Delete old games, or set a clean-up limit in Settings.", "warning")
 
+    # ------------------------------------------------------------ the games folder
+
+    def check_folder(self, client: bool = False, playing: bool = False) -> bool:
+        """Can games be recorded into the games folder? If not, the window and the tray icon say so, and a notification does
+        once League is open: before a game, while there is still time to connect the drive. Another one says when it is back.
+        Returns whether it can. playing: a game is on that is not being recorded because of this."""
+        now = time.monotonic()
+        opened = client and self.client_since is None
+        self.client_since = (now if opened else self.client_since) if client else None
+        if not client and not playing and self.tidied and status.snapshot()["folder"] is None:
+            return True                                 # (nothing is going on: a sleeping disk or a network drive is left alone)
+        try:
+            folder = load_config()["library_dir"]       # (another one may have been chosen in Settings meanwhile)
+        except SystemExit as e:                         # (config.json is being edited by hand)
+            self.changes("config", str(e), f"The games folder was not looked at: {e}")
+            return self.trouble is None
+        was = self.trouble
+        same = was is not None and same_folder(was["path"], folder)
+        problem = folder_problem(folder, write=False)
+        if problem is None and (was or opened or not self.folder_tested):       # it opens: can files be put into it, too?
+            if same and self.write_failed is not None and not opened and now - self.write_failed < FOLDER_TEST:
+                problem = "folder"
+            else:
+                problem, self.folder_tested = folder_problem(folder), True
+                self.write_failed = now if problem else None
+        status.set_folder(folder, problem)
+        if problem is None:
+            if was:
+                self.trouble = None
+                log(f"Games can be recorded again, into {folder}.")
+                if same and was["told"] is not None:
+                    status.notify("Voidrec: the games drive is back" if was["problem"] == "drive" else "Voidrec: the games folder can be used again",
+                                  "The rest of this game is recorded." if playing else "Your games are recorded again.")
+            return True
+        if not same or was["problem"] != problem:
+            was = self.trouble = {"path": folder, "problem": problem, "since": now, "told": None}
+            self.tidied = False         # (what was being recorded when the drive was unplugged is looked for when it is back)
+            log("WARNING: games cannot be recorded: " + ("the drive of the games folder is not there" if problem == "drive" else
+                                                         "Windows does not let Voidrec write to the games folder") + f" ({folder}).")
+        if client and not playing and now - was["since"] >= FOLDER_GRACE and (
+                was["told"] is None or (was["told"] < self.client_since and now - was["told"] >= FOLDER_AGAIN)):
+            was["told"] = now
+            if problem == "drive":
+                status.notify("Voidrec: the games drive is missing", f"{folder} cannot be opened, so games are not recorded. "
+                              "Connect the drive, or click to choose another folder.", "warning")
+            else:
+                status.notify("Voidrec: games are not recorded", f"Windows does not let Voidrec write to {folder}. "
+                              "Click to choose another folder.", "warning")
+        return False
+
+    @staticmethod
+    def _fresh(cfg):
+        """The settings as they are now. (While somebody edits config.json by hand: those from before. It must not cost a game.)"""
+        try:
+            return load_config()
+        except SystemExit as e:
+            log(f"Going on with the settings from before: {e}")
+            return cfg
+
+    def tidy_up(self, cfg) -> None:
+        """What is done with the games folder once it can be opened: at the start, or when its drive is connected later."""
+        self.tidied = True
+        try:
+            n = upgrade_games(cfg)
+            if n:
+                log(f"Updated the event data of {n} older game(s).")
+        except Exception:
+            log("Could not update older games:\n" + traceback.format_exc().rstrip())
+        keep_unfinished(Path(cfg["library_dir"]))
+        self.check_space(cfg)
+
     # ------------------------------------------------------------ recording
+
+    def _start_capture(self, cfg, lc):
+        """Start filming the game. While the games folder cannot be used, a notification says that this game is not recorded, and
+        Voidrec looks for the folder for as long as the game is on, to record the rest of it. Returns the recording (None: the
+        game ended first) and the settings it is made with (another folder may have been chosen meanwhile)."""
+        said, gone, failed = False, 0, 0
+        while True:
+            if self.check_folder(self.client_since is not None, playing=True):
+                if said:
+                    cfg = self._fresh(cfg)
+                cap = Capture(cfg, Path(cfg["library_dir"]) / ".recording" / time.strftime("%Y%m%d-%H%M%S"),
+                              encoder_file=DATA / "cache" / "encoder.txt")
+                try:
+                    cap.start()
+                    return cap, cfg
+                except OSError as e:
+                    failed += 1
+                    if failed == 3:
+                        raise                     # (nothing is wrong with the folder: this is something else)
+                    log(f"The recording cannot be started ({short_error(e)}).")
+                    self.folder_tested = False    # (look again whether files can be put into the folder)
+            elif not said:
+                said = True
+                self._tell_not_recorded()
+            self._sleep(FOLDER_WAIT)
+            gone = 0 if lc.reachable() or proc.game_running() else gone + 1
+            if gone == 3:
+                log("The game is over; it was not recorded.")
+                return None, cfg
+
+    def _tell_not_recorded(self) -> None:
+        folder, again = self.trouble["path"], self.trouble["told"] is not None
+        self.trouble["told"] = time.monotonic()
+        if self.trouble["problem"] == "drive":
+            text = ("The games drive is still missing. Connect it now, and the rest of the game is recorded." if again else
+                    f"{folder} cannot be opened. Connect the drive now, and the rest of the game is recorded.")
+        else:
+            text = f"Voidrec cannot write to {folder}. Click to choose another folder, and the rest of the game is recorded."
+        status.notify("Voidrec: this game is not recorded", text, "warning")
 
     def _discard(self, cap, why: str) -> None:
         log(f"Not keeping this recording: {why}")
@@ -225,9 +350,9 @@ class Watcher:
             log("(Could not check whether this is a replay: the game's command line cannot be read.)")
         cap = None
         if self.record_video:
-            cap = Capture(cfg, Path(cfg["library_dir"]) / ".recording" / time.strftime("%Y%m%d-%H%M%S"),
-                          encoder_file=DATA / "cache" / "encoder.txt")
-            cap.start()
+            cap, cfg = self._start_capture(cfg, lc)
+            if cap is None:
+                return None
             log("Recording started" + (" (loading screen)." if via_process else "."))
             status.clear_warning()
         status.set_state("loading" if stats is None else "recording")
@@ -260,17 +385,11 @@ class Watcher:
     def run(self) -> None:
         cfg = load_config()
         log(f"Recorder running. Library: {cfg['library_dir']}")
-        try:
-            n = upgrade_games(cfg)
-            if n:
-                log(f"Updated the event data of {n} older game(s).")
-        except Exception:
-            log("Could not update older games:\n" + traceback.format_exc().rstrip())
+        if self.check_folder():
+            self.tidy_up(cfg)
         clientresult.catch_up(self.stop)
         if proc.psutil is None:
             log("Note: 'psutil' is not installed, so recording starts about 1 second into the game.")
-        keep_unfinished(Path(cfg["library_dir"]))
-        self.check_space(cfg)
         log("Waiting for a League game to start...")
         try:
             while True:
@@ -278,16 +397,17 @@ class Watcher:
                 lc = LiveClient(cfg["live_client_url"])
                 status.set_state("waiting")
                 stats, via_process = self._wait_for_game(cfg, lc)
-                try:
-                    cfg = load_config()  # again: what was saved while waiting counts for this game too
-                except SystemExit as e:  # (a config.json being edited by hand must not cost a game)
-                    log(f"Recording with the settings from before: {e}")
+                cfg = self._fresh(cfg)   # again: what was saved while waiting counts for this game too
                 session = self._record_one(cfg, lc, stats, via_process)
                 if session is not None and session.id is not None:
-                    removed = prune(load_config(), protect={session.id})   # (the folder may have changed meanwhile)
-                    for r in removed:
-                        log(f"Clean-up: deleted old game {r['id']} ({r['size'] / 1e6:.0f} MB).")
-                    self.check_space(load_config())       # (after the clean-up: what is left for the next game)
+                    cfg = self._fresh(cfg)                # (the folder may have changed meanwhile)
+                    try:
+                        for r in prune(cfg, protect={session.id}):
+                            log(f"Clean-up: deleted old game {r['id']} ({r['size'] / 1e6:.0f} MB).")
+                    except OSError as e:                  # (its drive was unplugged during the game)
+                        log(f"No clean-up: the games folder cannot be opened ({short_error(e)}).")
+                        self.tidied = False               # (so that check_folder looks at it now)
+                    self.check_space(cfg)                 # (after the clean-up: what is left for the next game)
                     if self.once or self.stop.is_set():
                         return
                 status.set_state("waiting")

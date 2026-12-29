@@ -85,4 +85,47 @@ s = res.get("s")
 saved = json.loads((PROJ / "library/games" / f"{s.id}.json").read_text(encoding="utf-8")) if s and s.id else {}
 ok(not th.is_alive() and time.time() - t < 12 and saved.get("status") == "complete" and saved.get("video"),
    f"quit during a game: stopped in {time.time() - t:.1f} s, game saved with its video")
+# the games folder cannot be used when a game starts (its drive is not connected, say): said at once, and the rest of the game is
+# recorded as soon as it can be used. (It was not recorded at all, and nobody was told.) Here the "drive" is a file in the way.
+from voidrec import config, status
+told = []
+status.subscribe(lambda kind, data: told.append(f"{data['title']} | {data['text']}") if kind == "notify" else None)
+class OnDisk(FakeCapture):
+    def start(self): self.dir.mkdir(parents=True); super().start()      # like the real one: it needs its folder
+drive, other = PROJ / "drive", PROJ / "other"
+W.Capture, W.Session, W.FOLDER_WAIT = OnDisk, FakeSession, 0.05
+def game_without_folder(change, lc=lc):
+    """A game starts while the folder cannot be used; once that has been said, change() happens. What became of the game,
+    what was said, and where recordings were started."""
+    told.clear(); drive.write_text("not connected"); n = config.update_config({"library_dir": str(drive / "games")}) and len(starts); got = {}
+    th = threading.Thread(target=lambda: got.setdefault("session", W.Watcher()._record_one(load_config(), lc, {"gameMode": "ARAM", "gameTime": 300}, False)))
+    th.start(); t = time.time()
+    while not told and time.time() - t < 20: time.sleep(0.01)
+    said_first, early = [*told], len(starts) - n
+    change(); th.join(20)
+    drive.unlink() if drive.is_file() else shutil.rmtree(drive, ignore_errors=True)
+    return {"recorded": bool(got.get("session")), "ended": not th.is_alive(), "first": said_first, "then": told[len(said_first):], "early": early, "started": len(starts) - n}
+def connect(): drive.unlink(); drive.mkdir()
+r = game_without_folder(connect)
+ok(r["first"] and r["first"][0].startswith("Voidrec: this game is not recorded") and not r["early"], f"a game starts and the games folder cannot be used: said at once: {r['first']}")
+ok(r["recorded"] and r["started"] == 1 and r["then"] == ["Voidrec: the games folder can be used again | The rest of this game is recorded."], f"... the folder is back during the game: the rest is recorded: {r['then']}")
+r = game_without_folder(lambda: config.update_config({"library_dir": str(other)}))
+ok(r["recorded"] and r["started"] == 1 and list(other.glob(".recording/*")) and not r["then"], f"... or another folder is chosen in Settings during the game: recorded there ({r})")
+r = game_without_folder(lambda: None, lc=type("Over", (), {"reachable": lambda self: False})())
+ok(r["ended"] and not r["recorded"] and not r["started"] and len(r["first"]) == 1 and not r["then"], f"... or the game is over first: no recording, and Voidrec goes on ({r})")
+config.update_config({"library_dir": str(PROJ / "games")})
+# the drive is unplugged during the game: said at once, and what happened in the game is saved (it was lost, without a word)
+class Unplugged(OnDisk):
+    def trouble(self, s): return "the games folder cannot be opened any more"
+    def stop(self):
+        self.problem = self.trouble(0); shutil.rmtree(drive); drive.write_text("not connected"); return None
+W.Capture, W.Session, sessions[:] = Unplugged, Watched, []
+drive.mkdir(); cfg = dict(cfg, library_dir=str(drive / "games")); told.clear(); stop = threading.Event(); res = {}
+th = threading.Thread(target=lambda: res.setdefault("s", W.Watcher(stop=stop)._record_one(cfg, lc, {"gameMode": "ARAM", "gameTime": 5}, False)))
+th.start(); t = time.time()
+while not (told and sessions and len(sessions[0].samples) >= 2) and time.time() - t < 30: time.sleep(0.02)
+first = [*told]; stop.set(); th.join(15); drive.unlink(missing_ok=True)
+saved = json.loads((PROJ / "library/games" / f"{sessions[0].id}.json").read_text(encoding="utf-8")) if sessions and sessions[0].id else {}
+ok(first and first[0].startswith("Voidrec: recording without video") and saved.get("status") == "complete" and saved.get("video") is None,
+   f"the drive is unplugged during a game: said at once, and the game is saved without its video: {first} {saved.get('status')}")
 print("EDGE TESTS OK")

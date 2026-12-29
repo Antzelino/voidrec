@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import PROJ, BASE, SLOT, UNWRITABLE, DESKTOP_LOG, ffmpeg
+from common import NO_DRIVE, PROJ, BASE, SLOT, UNWRITABLE, DESKTOP_LOG, ffmpeg
 FFMPEG = ffmpeg()
 import json, requests, shutil, time
 from pathlib import Path
@@ -219,13 +219,36 @@ ok(requests.get(B + "/api/games/..%2F..%2Fconfig").status_code == 404, "game id 
 # --- the games folder is not there (its drive was unplugged): the answer says which folder, instead of "see the log"; the log
 # says it too, but not every time the page asks (every 10 s)
 good = cf.read_text(encoding="utf-8")
-cf.write_text(json.dumps({**json.loads(good), "library_dir": UNWRITABLE}), encoding="utf-8")
+def use(**folders): cf.write_text(json.dumps({**json.loads(good), **{k: str(v) for k, v in folders.items()}}), encoding="utf-8")
+use(library_dir=NO_DRIVE)
 gone = [requests.get(B + p) for p in ("/api/games", "/api/storage", "/api/games")]
-cf.write_text(good, encoding="utf-8")
-ok([r.status_code for r in gone] == [503] * 3 and all(r.json()["error"] == f"The games folder {UNWRITABLE} cannot be opened. Is its drive connected?" for r in gone),
+ok([r.status_code for r in gone] == [503] * 3 and all(r.json() == {"error": f"The games folder {NO_DRIVE} cannot be opened. Is its drive connected?", "folder": {"what": "games", "problem": "drive"}} for r in gone),
    f"no games folder: the answer says so: {gone[0].json()['error']}")
 said = [ln for ln in (PROJ.parent / f"viewer{SLOT}.log").read_text(encoding="utf-8").splitlines() if "the games folder cannot be opened" in ln]
-ok(len(said) == 1 and requests.get(B + "/api/games").status_code == 200, f"... and the log says it once: {said}")
+ok(len(said) == 1, f"... and the log says it once: {said}")
+
+# ... and Settings works all the same: it did not open, and nothing could be saved
+def folders(lib, clips=""): return requests.get(B + "/api/folders", params={"library_dir": lib, "clips_dir": clips}).json()
+def put(**b): r = requests.post(B + "/api/settings", headers=H, json=b); return r.status_code, r.json()
+s = requests.get(B + "/api/settings").json()
+ok(s["library_dir"] == NO_DRIVE and s["problem"] == "drive" and s["usage"]["away"] and s["drives"]["games"] == {"drive": NO_DRIVE[:2], "free": None, "total": None}, f"Settings opens, and knows that the drive is not there: {s['drives']['games']}")
+code, s = put(library_dir=NO_DRIVE, clips_dir="", video_quality=25, seek_lead_seconds=2)
+ok(code == 200 and json.loads(cf.read_text(encoding="utf-8")).get("video_quality") == 25 and s["library_dir"] == NO_DRIVE, f"other settings can be saved meanwhile: {code}")
+spare = PROJ / "used meanwhile"
+f = folders(str(spare))
+ok(f["problem"] is None and f["stay"] == f"on {NO_DRIVE[:2]}" and not (f["plan"] or {}).get("games") and f["drives"]["games"]["free"] > 0 and not spare.exists(), f"another folder is typed: the games on the missing drive stay there, and nothing is made yet: {f}")
+ok(folders(NO_DRIVE)["problem"] == "drive" and folders(NO_DRIVE + " 2")["problem"] == "drive", "the folder in use, or another one on a drive that is not there")
+code, s = put(library_dir=str(spare), clips_dir="")
+ok(code == 200 and s["library_dir"] == str(spare) and s["problem"] is None and requests.get(B + "/api/games").json() == [] and requests.get(B + "/api/clips").status_code == 200, f"the other folder is used from now on: {code} {s['library_dir']}")
+# a folder that is there, but that Windows does not let us into: the same, without asking about its drive
+use(library_dir=UNWRITABLE); r = requests.get(B + "/api/games")
+ok(r.status_code == 503 and r.json()["folder"]["problem"] == "folder" and "drive" not in r.json()["error"] and folders(str(spare))["stay"] == f"in {UNWRITABLE}", f"a folder that is blocked: {r.json()['error']}")
+ok(put(library_dir=str(spare))[0] == 200, "... another one can be chosen instead")
+# clips on a drive of their own that is not there: only they are missing
+use(clips_dir=NO_DRIVE); r = requests.get(B + "/api/clips")
+ok(r.status_code == 503 and r.json()["error"] == f"The clips folder {NO_DRIVE} cannot be opened. Is its drive connected?" and requests.get(B + "/api/games").status_code == 200, f"only the clips' drive is not there: {r.json()['error']}")
+cf.write_text(good, encoding="utf-8")
+ok([x["id"] for x in requests.get(B + "/api/games").json()] == [newest], "the first folder is there again: so are its games")
 
 # --- a game saved by an earlier version (a folder with game.json + video.mp4) is moved over
 old = "2020-01-02_03-04-05_Ashe"

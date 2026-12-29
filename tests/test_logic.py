@@ -10,11 +10,12 @@ import subprocess
 import sys
 import threading
 import time
+import types
 import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import DESKTOP_LOG, PROJ, fresh_project
+from common import DESKTOP_LOG, NO_DRIVE, PROJ, UNWRITABLE, fresh_project
 
 fresh_project()
 from voidrec import analyzers, config           # noqa: E402
@@ -236,8 +237,54 @@ ok(FULL in warning(21) and warning(23) == "", "a game deleted by hand still coun
 for f in storage.GAMES_DB.glob("*.json"):
     f.unlink()
 
-# ---------------------------------------------------------------- the tray menu names the version
+# ---------------------------------------------------------------- the games drive is not connected: the window and the tray know it at
+# once, a notification says it when League is open (before a game, while it can still be connected), and another when it is back.
+# (Voidrec said it was waiting for a game, and then did not record it, without a word.)
 from voidrec import app as app_mod      # noqa: E402
+good = PROJ / "games"; good.mkdir(exist_ok=True); there = sorted(os.listdir(good))
+ok([storage.folder_problem(f) for f in (good, NO_DRIVE, UNWRITABLE)] == [None, "drive", "folder"] and sorted(os.listdir(good)) == there,
+   "a folder that works, one whose drive is not there, one Windows does not let us into; looking leaves nothing behind")
+HERE = "X:\\voidrec\\games"
+at, looks, real = {"now": 5000.0, "folder": HERE, "problem": None}, [], (watcher.time, watcher.load_config, watcher.folder_problem)
+watcher.time = types.SimpleNamespace(monotonic=lambda: at["now"], time=time.time, strftime=time.strftime)
+watcher.load_config = lambda: {"library_dir": at["folder"]}
+watcher.folder_problem = lambda folder, write=True: looks.append(write) or (at["problem"] if folder == HERE else None)
+status_mod.set_state("waiting")
+w = watcher.Watcher()
+
+
+def look(seconds, league, **changed):
+    """The recorder looks at the folder `seconds` later: what the notifications say, and the tray icon."""
+    at.update(changed, now=at["now"] + seconds); said.clear(); texts.clear()
+    w.check_folder(league)
+    return [*said], app_mod._describe(status_mod.snapshot())
+
+
+MISSING, BACK, NOT = "Voidrec: the games drive is missing", "Voidrec: the games drive is back", "Not recording: the games drive is missing"
+ok(look(0, False) == ([], "Waiting for a game"), "the folder is there: nothing is said")
+w.tidied = True; looks.clear(); look(5, False); look(5, False)
+ok(not looks, "nothing going on: the folder is left alone (a sleeping disk or network drive is not woken)")
+w.tidied = False
+ok(look(5, False, problem="drive") == ([], NOT) and status_mod.snapshot()["folder"] == {"path": HERE, "problem": "drive"},
+   "its drive is not there, League is closed: the window and the tray know, no notification")
+ok(look(5, True) == ([], NOT), "the PC has just started and League was opened at once: the drive gets a moment to turn up")
+ok(look(5, True) == ([MISSING], NOT) and HERE in texts[0] and "click to choose another folder" in texts[0], f"still not there: said, and what to do: {texts}")
+ok([look(5, True)[0], look(7200, True)[0], look(5, False)[0], look(60, True)[0]] == [[], [], [], [MISSING]], "said once, not over and over; again when League is opened another time")
+ok([look(5, False)[0], look(60, True)[0]] == [[], []], "... but not after every short closing of it")
+ok(look(5, True, problem=None) == ([BACK], "Waiting for a game") and texts == ["Your games are recorded again."] and status_mod.snapshot()["folder"] is None, f"the drive is back: said, too: {texts}")
+ok([look(5, True, problem="drive")[0], look(5, True, problem=None)[0]] == [[], []], "gone for five seconds: not worth a word")
+look(5, True, problem="drive"); ok([look(10, True)[0], look(5, True, folder="C:\\other")] == [[MISSING], ([], "Waiting for a game")], "another folder was chosen in Settings: no 'the drive is back'")
+at["folder"], at["problem"] = HERE, None
+# it opens, but no file can be put into it: said as well, and not tried all the time (Windows' protection of folders tells the user about every try)
+watcher.folder_problem = lambda folder, write=True: looks.append(write) or ("folder" if write else None)
+look(5, False); look(5, True); looks.clear()
+first = [look(5, True)[0] for _ in range(24)]
+ok(sum(first, []) == ["Voidrec: games are not recorded"] and 1 <= sum(looks) <= 3 and look(5, True)[1] == "Not recording: cannot write to the games folder",
+   f"no file can be written: said once, tried {sum(looks)} times in two minutes: {first[:3]}")
+watcher.time, watcher.load_config, watcher.folder_problem = real
+status_mod.set_folder("", None); status_mod.set_state(None)
+
+# ---------------------------------------------------------------- the tray menu names the version
 items = [m for m in app_mod.App()._menu() if m]
 line = [m for m in items if re.fullmatch(r"v0\.\d+\+?", m.text)]
 ok(len(line) == 1 and not line[0].enabled and items[-1].text == "Quit Voidrec", f"a greyed-out version line above Quit: {[m.text for m in items]}")
@@ -250,6 +297,21 @@ ok(capture.video_size(2560, 1440, d) == (2560, 1440) and capture.video_size(1600
 ok(capture.video_size(5120, 1440, d) == (4096, 1152), "a super-wide screen is narrowed to what H.264 encoders take (same shape)")
 ok(capture.video_size(2560, 1440, dict(d, video_height=1080)) == (1920, 1080)
    and capture.video_size(1280, 720, dict(d, video_height=1080)) == (1280, 720), "a height set in config.json still limits, never enlarges")
+
+
+# ---------------------------------------------------------------- when a recording is known to have failed
+try:
+    capture.Capture(d, Path(NO_DRIVE) / "x").start(); why = "it started"
+except OSError as e:
+    why = e
+ok(isinstance(why, OSError), f"no recording without its folder: start() says so, the recorder then waits for it: {why}")
+cap = capture.Capture(d, PROJ / "cap"); cap.dir.mkdir(); cap._began = time.monotonic()
+ok(cap.trouble(300) is None, "started in the middle of a game: the first picture gets a moment (it said at once that the window could not be recorded)")
+cap._began -= 60; late = cap.trouble(300)
+cap._first_frame.set(); fine = cap.trouble(300); cap.dir.rmdir(); blink = cap.trouble(300); cap._gone_since -= 5; unplugged = cap.trouble(300)
+ok("could not be recorded" in str(late) and fine is None and "is its drive connected?" in str(unplugged), f"no picture after a minute; the drive unplugged during the game: {late} / {unplugged}")
+cap.dir.mkdir(); back = cap.trouble(300); cap.dir.rmdir()
+ok(blink is None and back is None and cap.trouble(300) is None, "a network drive that is away for a moment is no reason to say that there is no video")
 
 
 def ceiling(size):

@@ -7,6 +7,7 @@ found again). A record whose video is not in the current folder is not shown - a
 just be unplugged, or you may switch the folder back."""
 from __future__ import annotations
 
+import errno
 import os
 import shutil
 import threading
@@ -28,10 +29,31 @@ SIZED_GAMES = 5                # game_sizes: go by this many games (few, so that
 SIZED_SECONDS = 300            # ... and not by shorter videos (a try in Practice Tool, a remake): mostly loading screen
 
 
-def library_path(cfg) -> Path:
-    p = Path(cfg["library_dir"])
+def open_folder(folder) -> Path:
+    """The folder, made if it is not there. Raises OSError if it cannot be opened (most likely its drive is not connected)."""
+    p = Path(folder)
     p.mkdir(parents=True, exist_ok=True)
+    os.scandir(p).close()          # (one that Windows does not let us look into is not an empty one)
     return p
+
+
+def library_path(cfg) -> Path:
+    return open_folder(cfg["library_dir"])
+
+
+def folder_problem(folder, write=True):
+    """Why Voidrec cannot use this folder: "drive" (the drive it is on is not there: not connected, or a network drive that
+    does not answer), "folder" (the drive is there, but Windows does not let Voidrec into the folder); None = it can.
+    write=False: only whether it can be opened, not whether files can be put into it."""
+    try:
+        p = open_folder(folder)
+        if write:      # (Windows deletes this file itself the moment it is closed: nothing can stay behind in the user's folder)
+            os.close(os.open(p / f".voidrec-{os.getpid()}-{threading.get_ident()}", os.O_CREAT | os.O_WRONLY | os.O_TEMPORARY))
+        return None
+    except OSError as e:
+        if e.errno == errno.ENOSPC:
+            return None                # (a full drive is another matter: watcher.check_space)
+        return "folder" if os.path.isdir(Path(folder).anchor) else "drive"
 
 
 def plain_name(s) -> bool:
@@ -302,9 +324,10 @@ def game_sizes() -> tuple:
     return sum(size for size, _ in seen) / sum(seconds for _, seconds in seen) * 3600, 2 * max(size for size, _ in seen)
 
 
-def usage(cfg) -> dict:
-    lib = library_path(cfg)
-    games = list(iter_games(lib))
+def usage(cfg, away=False) -> dict:
+    """away: the games folder cannot be opened, so what is in it is not known (Settings opens all the same)."""
+    lib = Path(cfg["library_dir"]) if away else library_path(cfg)
+    games = [] if away else list(iter_games(lib))
     used = sum(video_size(g) for _, g in games)
     try:
         du = shutil.disk_usage(lib)
@@ -317,7 +340,7 @@ def usage(cfg) -> dict:
     return {"library": str(lib), "games": len(games), "usedBytes": used, "clipsDir": str(clips),
             "clipsBytes": clips_bytes, "freeBytes": free, "totalBytes": total,
             "maxGames": cfg.get("max_games", 0), "maxGb": cfg.get("max_total_gb", 0),
-            "bytesPerHour": per_hour, "nextGameBytes": next_game}
+            "bytesPerHour": per_hour, "nextGameBytes": next_game, "away": away}
 
 
 def plan_prune(cfg, protect=()) -> list:

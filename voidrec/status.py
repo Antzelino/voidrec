@@ -11,7 +11,8 @@ _lock = threading.Lock()
 _changed = threading.Condition(_lock)    # the viewer's page waits on this (see wait_change): it hears of a change at once
 _seq = 0                                 # goes up with every change the page shows
 _listeners: list = []
-_now = {"state": None, "champion": None, "mode": None, "since": None, "warning": None, "recorder": False, "library": 0, "update": None}
+_now = {"state": None, "champion": None, "mode": None, "since": None, "warning": None, "recorder": False, "library": 0, "update": None,
+        "folder": None}
 
 # state: None (no recorder in this process) | "waiting" | "loading" (game process seen, recording the loading
 # screen) | "recording" (the game is running) | "saving" (game over, storing the video)
@@ -66,6 +67,17 @@ def set_update(value) -> None:
         if _now["update"] == value:
             return
         _now["update"] = value
+        _bump()
+    _emit("state", None)
+
+
+def set_folder(path, problem) -> None:
+    """The games folder cannot be used, so games are not recorded: what is wrong with it (storage.folder_problem; None = nothing)."""
+    value = {"path": str(path), "problem": problem} if problem else None
+    with _lock:
+        if _now["folder"] == value:
+            return
+        _now["folder"] = value
         _bump()
     _emit("state", None)
 

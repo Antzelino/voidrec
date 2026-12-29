@@ -15,7 +15,8 @@ async function api(path, opts = {}) {
   if (o.body && typeof o.body !== "string") { o.body = JSON.stringify(o.body); o.headers["Content-Type"] = "application/json"; }
   const r = await fetch(path, o);
   let data = null; try { data = await r.json(); } catch {}
-  if (!r.ok) throw new Error((data && data.error) || `${path} -> ${r.status}`);
+  // (folder: this failed because the games or the clips folder cannot be opened, see showAway)
+  if (!r.ok) throw Object.assign(new Error((data && data.error) || `${path} -> ${r.status}`), {folder: (data && data.folder) || null});
   return data;
 }
 
@@ -175,7 +176,8 @@ function zoomed() { const [d0, d1] = domain(); return S.v1 - S.v0 < (d1 - d0) - 
 let glistHtml = null;
 async function loadGames() {
   const before = S.games || [];
-  S.games = await api("/api/games");
+  try { S.games = await api("/api/games"); }
+  catch (e) { if (e.folder) showAway(e); throw e; }
   // games whose Win / Lose arrived just now, after they were listed as "?": it fades in
   const came = S.games.filter(g => g.result && before.some(o => o.id === g.id && !o.result && o.status !== "recording")).map(g => g.id);
   const html = S.games.map(g => {
@@ -230,10 +232,31 @@ async function loadStorage() {
 
 async function refreshLists() { await loadGames(); await loadStorage(); }
 
+/* ------------------------------------------------ the games folder cannot be opened
+   Most likely its drive is not connected. The window then says so, and what can be done, instead of showing games that cannot be
+   played. It looks again every 10 s, and at once when the recorder says that the folder is back, and goes on with the game that
+   was open. */
+let openBefore = null;
+function showAway(e) {
+  const first = $("#away").hidden;
+  if (!first && $("#meta").textContent === e.message) return;       // (it says so already)
+  if (S.cur) { openBefore = S.cur.id; unloadVideo(); }
+  clearGame(); listed = false;
+  S.games = []; glistHtml = null; $("#glist").innerHTML = "";
+  $("#storageText").textContent = ""; $("#storage").title = ""; setMeter($("#storageMeter"), null);
+  $("#title").textContent = "Your games cannot be shown"; $("#meta").textContent = e.message;
+  const drive = e.folder.problem === "drive";
+  $("#awayWhat").textContent = drive ? "New games are not recorded until the drive is back." : "New games are not recorded until it can be opened.";
+  $("#awayHow").textContent = drive ? "Connect it, and your games show up here again." : "Let Voidrec use this folder in Windows, or choose another one.";
+  $("#away").hidden = false; video.style.display = "none";
+  if (first) loadClips();       // (they are usually in the same place; not every time, or a click on one could be lost)
+}
+$("#btnElsewhere").onclick = async () => { await openSettings(); $("#stLibPick").focus(); };
+
 /* ============================================================ recorder status (when Voidrec runs with its recorder)
    Voidrec sends it the moment it changes (an event stream that the browser keeps open, and opens again by itself after
    Voidrec restarts); loadStatus() looks once (when the window comes to the front). One at a time, in the order they came. */
-let recWas = null, openTries = 0, libSeen = 0, shownN = null, showTries = 0, showing = false, statusQueue = Promise.resolve();
+let recWas = null, openTries = 0, libSeen = 0, shownN = null, showTries = 0, showing = false, folderWas = null, statusQueue = Promise.resolve();
 const gotStatus = s => (statusQueue = statusQueue.then(() => useStatus(s)).catch(() => {}));
 async function loadStatus() { let s; try { s = await api("/api/status"); } catch { return; } return gotStatus(s); }
 function followStatus() {
@@ -355,15 +378,22 @@ async function useStatus(s) {
   if ((s.library || 0) !== libSeen) {
     try { await refreshLists(); libSeen = s.library || 0; } catch {}
   }
-  const box = $("#recStatus"), warn = $("#recWarn"), st = s.state;
+  // the games folder went away or came back: the lists show it at once (and so does Settings, if it is open)
+  const folder = s.folder ? s.folder.problem + s.folder.path : "";
+  if (folderWas !== null && folder !== folderWas) { look(); if ($("#dlgSettings").open) folderChanged(); }
+  folderWas = folder;
+  const box = $("#recStatus"), warn = $("#recWarn"), st = s.state, cannot = st === "waiting" && s.folder;     // (cannot record: the games folder)
+  // (the window says why when the folder cannot be opened; when only writing to it fails, everything else looks as always)
+  const more = s.warning || (cannot && cannot.problem !== "drive" ? `Windows does not let Voidrec write to ${cannot.path}. Choose another folder in Settings.` : "");
   box.hidden = !s.recorder;
-  warn.hidden = !(s.recorder && s.warning); warn.textContent = s.warning || "";
+  warn.hidden = !(s.recorder && more); warn.textContent = more;
   if (s.recorder) {
     const what = st === "recording" ? `Recording ${s.champion || "a game"}${s.mode ? " · " + s.mode : ""}`
       : st === "loading" ? "Recording · loading screen" : st === "saving" ? "Saving the game..."
+      : cannot ? `Not recording · games ${cannot.problem === "drive" ? "drive missing" : "folder blocked"}`
       : st === "waiting" ? "Recorder on · waiting for a game" : "The recorder is not running - see the log (tray menu)";
     $("#recText").textContent = what; box.title = what;
-    box.classList.toggle("rec", st === "recording" || st === "loading"); box.classList.toggle("off", !st);
+    box.classList.toggle("rec", st === "recording" || st === "loading"); box.classList.toggle("off", !st || !!cannot);
   }
   // a game just finished: show it in the list right away (and open it if nothing else is open)
   if (recWas && recWas !== "waiting" && st === "waiting") {
@@ -407,6 +437,7 @@ function clearGame() {
   $("#gameActions").hidden = true; $("#clipPanel").hidden = true; $("#titleIcon").innerHTML = "";
   $("#lanes").innerHTML = ""; $("#ruler").innerHTML = ""; $("#mlist2").innerHTML = ""; $("#chips").innerHTML = ""; $("#mcount").textContent = "";
   $("#ovlayer").innerHTML = ""; $("#clock").textContent = "";
+  $("#novideo").hidden = $("#away").hidden = true; video.style.display = "";
   syncControls();
 }
 
@@ -440,8 +471,9 @@ function renderHeader(resultCame = false) {
 async function openGame(id) {
   previewEnd = null; scrubTarget = null; S.clip = null;
   let g;
-  try { g = await api(`/api/games/${enc(id)}`); } catch (e) { toast(e.message, true); return; }
-  S.cur = g; S.len = (g.video && g.video.duration) || null;
+  try { g = await api(`/api/games/${enc(id)}`); }
+  catch (e) { if (e.folder) showAway(e); else toast(e.message, true); return; }
+  S.cur = g; S.len = (g.video && g.video.duration) || null; $("#away").hidden = true;
   document.querySelectorAll("#glist .item").forEach(e => e.classList.toggle("sel", e.dataset.id === id));
   renderHeader();
   const nv = $("#novideo");
@@ -481,6 +513,7 @@ video.addEventListener("error", () => {
   const nv = $("#novideo"); nv.hidden = false; video.style.display = "none";
   nv.textContent = "This video file could not be played. It may be damaged (for example if Voidrec or Windows stopped while it was being recorded).";
   syncControls();
+  look();      // (or its drive has just been unplugged: then that is what the window says)
 });
 
 /* ============================================================ filters */
@@ -1136,7 +1169,11 @@ $("#mlist2").onclick = e => {
 // ---- clips tab + player dialog
 let clipsCache = [], openClipId = null;
 async function loadClips() {
-  try { clipsCache = await api("/api/clips"); } catch { return; }
+  try { clipsCache = await api("/api/clips"); }
+  catch (e) {
+    if (e.folder) { clipsCache = []; $("#clist").innerHTML = `<div class="item sub">${esc(e.message)}</div>`; refitSide(); }
+    return;
+  }
   $("#clist").innerHTML = clipsCache.map((c, i) => `<div class="item clipitem" data-i="${i}" draggable="true">
     ${c.hasThumb ? `<img alt="" draggable="false" src="/api/clips/${enc(c.id)}/thumb">` : '<div class="noimg"></div>'}
     <div><div class="champ">${esc(c.name)}</div>
@@ -1269,7 +1306,8 @@ function stFill(s) {
   $("#stBefore").value = toMs(s.clip_before_seconds); $("#stAfter").value = toMs(s.clip_after_seconds); $("#stLead").value = toMs(s.seek_lead_seconds);
   recFill(s.recording);
   stUsage = s.usage; stDrive0 = ((s.drives && s.drives.games && s.drives.games.drive) || "").toLowerCase();
-  showDrives(s.drives); stPlan = null;
+  $("#stUsage").hidden = s.usage.away;        // (how much the games use is not known while their folder cannot be opened)
+  showDrives(s.drives); libNote(s.problem, null, true); stPlan = null;
   const v = s.version || {};       // which Voidrec this is (for bug reports), quietly in the corner
   checkSaid = "";
   $("#stCheck").dataset.can = s.canCheck ? "1" : "";
@@ -1316,10 +1354,12 @@ const gameRoom = () => Math.max(3e9, (stUsage && stUsage.nextGameBytes) || 0);
 // the same marks as the notification (watcher.py, check_space); games = this is the games' drive, not only the clips'
 const full = (d, games) => d.free < (games ? gameRoom() : 3e9), near = (d, games) => d.free < 20e9 || full(d, games);
 function driveNote(el, d, show = true, games = false) {
-  if (!show || !d || d.free == null) { el.hidden = true; return; }
-  el.hidden = false; el.className = "drive" + (full(d, games) ? " full" : near(d, games) ? " near" : "");
+  if (!show || !d) { el.hidden = true; return; }
+  const bar = el.querySelector(".meter"), gone = d.free == null;
+  el.hidden = false; bar.hidden = gone;
+  if (gone) { el.className = "drive full"; el.querySelector(".v").textContent = "not connected"; el.title = `${d.drive} is not there`; return; }
+  el.className = "drive" + (full(d, games) ? " full" : near(d, games) ? " near" : "");
   el.querySelector(".v").textContent = `${fmtBytes(d.free)} free`;
-  const bar = el.querySelector(".meter");
   bar.firstElementChild.style.width = clamp((d.total ? 1 - d.free / d.total : 0) * 100, 0, 100) + "%";
   bar.classList.toggle("over", full(d, games)); bar.classList.toggle("near", near(d, games) && !full(d, games));
   const hour = games && stUsage && stUsage.bytesPerHour;
@@ -1333,6 +1373,14 @@ function showDrives(dr) {
   driveNote($("#stLibDrive"), dr.games, true, true);
   // the clips' drive only when it is another one than the games'
   driveNote($("#stClipsDrive"), dr.clips, !!dr.clips && (dr.clips.drive || "").toLowerCase() !== (dr.games && dr.games.drive || "").toLowerCase());
+}
+// under the games folder: that it cannot be used (problem), or what happens to the games in one that cannot (stay: where those are)
+function libNote(problem, stay, inUse) {
+  const el = $("#stLibNote"), so = inUse ? ", so games are not recorded" : "";
+  el.hidden = !problem && !stay; el.classList.toggle("bad", !!problem);
+  el.textContent = problem === "drive" ? `This folder cannot be opened${so}. Connect its drive, or choose another folder.`
+    : problem ? `Windows does not let Voidrec write to this folder${so}. Choose another one.`
+    : stay ? `New games go here. The ones ${stay} stay there; choose that folder again to see them.` : "";
 }
 // a size limit bigger than the drive can hold: the drive would fill up before any old game is deleted. Only a warning
 // (other files on the drive come and go); the room is what the games use now plus what is free (if the games folder
@@ -1358,6 +1406,7 @@ function folderChanged() {      // (a moment after the last key, so that typing 
     let r; try { r = await api(`/api/folders?library_dir=${enc(f.lib)}&clips_dir=${enc(f.clips)}`); } catch { return; }
     if (mine !== folderAsk || !$("#dlgSettings").open) return;
     showDrives(r.drives); stPlan = r.plan;
+    libNote(r.problem, r.stay, stSnap && f.lib === stSnap.lib);
     if (!moveRunning(r.move)) showMove(null);
   }, 250);
 }
@@ -1506,10 +1555,14 @@ $("#stSave").onclick = async () => {
     stFill(s);                                     // shows what is really stored; Save stays grey until you change something
     $("#stMsg").textContent = moveRunning(s.move) ? "Saved. The folders change when the videos are there." : "Saved.";
     if (moveRunning(s.move)) followMove();
-    else if (moves && S.cur) await openGame(S.cur.id);
     S.cfg = Object.assign(S.cfg, await api("/api/config"));
-    await refreshLists(); loadClips(); showCleanupPlan();
-    if (S.cur && !S.games.some(g => g.id === S.cur.id)) S.games.length ? openGame(S.games[0].id) : clearGame();
+    if (!listed) { await looking; await look(); }  // (the folder used until now could not be opened)
+    else {
+      await refreshLists(); loadClips();
+      if (!S.games.some(g => S.cur && g.id === S.cur.id)) S.games.length ? await openGame(S.games[0].id) : clearGame();
+      else if (moves && !moveRunning(s.move)) await openGame(S.cur.id);        // (its video was let go above)
+    }
+    showCleanupPlan();
   } catch (e) {
     $("#stMsg").textContent = e.message; stSync(); $("#stMsg").textContent = e.message;
     if (moves && S.cur) await openGame(S.cur.id);
@@ -1549,21 +1602,27 @@ loadInstall().then(i => { if (i && i.offer && !i.busy) openInstall(); });
 let listed = false;
 async function firstLook() {
   try { await loadGames(); }
-  catch (e) { $("#title").textContent = "Your games cannot be shown"; $("#meta").textContent = e.message; return; }
+  catch (e) { if (!e.folder) { $("#title").textContent = "Your games cannot be shown"; $("#meta").textContent = e.message; } return; }
   listed = true;
   const rest = [loadStorage().catch(() => {}), loadClips()];       // (they decide the size of the left column, too)
-  if (!S.cur) S.games.length ? await openGame(S.games[0].id) : clearGame();
+  if (!S.cur) S.games.length ? await openGame((S.games.find(g => g.id === openBefore) || S.games[0]).id) : clearGame();
+  openBefore = null;
   await Promise.all(rest);
+}
+// What there is now: every 10 s, and when something happened to the games folder. One at a time.
+let looking = null;
+function look() {
+  return looking = looking || (listed ? refreshLists().catch(() => {}) : firstLook()).finally(() => { looking = null; });
 }
 (async () => {
   try { S.cfg = Object.assign(S.cfg, await api("/api/config")); } catch {}
   $("#cpQuality").value = prefs.quality; $("#cpCustomWrap").hidden = prefs.quality !== "custom"; $("#cpCustom").value = prefs.custom;
   syncControls();
-  await firstLook();
+  await look();
   await loadStatus();                                 // (the recorder's line at the bottom left)
   rootEl.classList.remove("opening");                 // everything is in its place: show it (see style.css)
   wake();
-  setInterval(() => { if (!document.hidden) listed ? refreshLists().catch(() => {}) : firstLook(); }, 10000);
+  setInterval(() => { if (!document.hidden) look(); }, 10000);
   followStatus();
   addEventListener("focus", () => loadStatus());      // (brought to the front by a notification click: act at once)
   api("/api/move").then(m => moveRunning(m) && followMove()).catch(() => {});   // (a move started before the page was opened)

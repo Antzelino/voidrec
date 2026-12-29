@@ -22,10 +22,10 @@ from voidrec import clips as clipmod
 from voidrec import licenses as licensetext
 from voidrec import filedrag, icon, icons, install, move, quality, status, update, version, winsys
 from voidrec.capture import last_encoder
-from voidrec.config import BUNDLE, DATA, load_config, update_config
+from voidrec.config import BUNDLE, DATA, load_config, resolve, update_config
 from voidrec.ffmpegutil import find_ffmpeg, probe
-from voidrec.storage import (MOVING, delete_game, find_game, iter_games, library_path, plan_prune, prune, same_folder,
-                            save_game, summarize, upgrade_games, usage)
+from voidrec.storage import (GAMES_DB, MOVING, delete_game, find_game, folder_problem, iter_games, library_path, plan_prune,
+                            prune, same_folder, save_game, summarize, upgrade_games, usage)
 from voidrec.util import log, short_error
 
 WEB = BUNDLE / "web"
@@ -39,12 +39,6 @@ def cfg():
 def err(msg, code=400):
     log(f"Viewer: {request.method} {request.path} was refused ({code}): {msg}")
     return jsonify({"error": msg}), code
-
-
-def _missing_games_folder():
-    """The games folder, if it is not there and cannot be made (its drive was unplugged, say); None if all is well."""
-    folder = cfg()["library_dir"]
-    return None if os.path.isdir(folder) else folder
 
 
 # ---------------------------------------------------------------- safety
@@ -66,6 +60,18 @@ def guard():
             abort(403)
 
 
+def _folder_not_opening():
+    """The folder this request needs, if it cannot be opened, most likely because its drive is not connected: ("games" or
+    "clips" - they can be on different drives -, the folder, what is wrong with it: storage.folder_problem)."""
+    c = cfg()
+    needs = [("clips", c["clips_dir"])] if request.path.startswith("/api/clips") else []
+    for what, folder in [*needs, ("games", c["library_dir"])]:
+        problem = folder_problem(folder, write=False)
+        if problem:
+            return what, folder, problem
+    return None
+
+
 _no_folder_logged = 0.0
 
 
@@ -74,12 +80,16 @@ def failed(e):
     global _no_folder_logged
     if isinstance(e, HTTPException):
         return e
-    folder = _missing_games_folder() if isinstance(e, OSError) else None
-    if folder:
+    shut = _folder_not_opening() if isinstance(e, OSError) else None
+    if shut:
+        what, folder, problem = shut
         if time.time() - _no_folder_logged > 600:       # (the page asks again every 10 s)
             _no_folder_logged = time.time()
-            log(f"Viewer: the games folder cannot be opened: {folder} ({short_error(e)}).")
-        return jsonify({"error": f"The games folder {folder} cannot be opened. Is its drive connected?"}), 503
+            log(f"Viewer: the {what} folder cannot be opened: {folder} ({short_error(e)}).")
+        if what == "games" and status.snapshot()["recorder"]:
+            status.set_folder(folder, problem)          # (the recorder itself only looks now and then: watcher.check_folder)
+        why = ". Is its drive connected?" if problem == "drive" else f" ({e.strerror or short_error(e)})."
+        return jsonify({"error": f"The {what} folder {folder} cannot be opened{why}", "folder": {"what": what, "problem": problem}}), 503
     log(f"Viewer: {request.method} {request.path} failed:\n" + traceback.format_exc().rstrip())
     return jsonify({"error": "something went wrong - see the log"}), 500
 
@@ -413,11 +423,18 @@ def _check_writable_dir(path_str, what):
         raise ValueError(f"{what}: cannot write to {p} ({e.strerror or e})")
 
 
+def _usage(c) -> dict:
+    try:
+        return usage(c)
+    except OSError:
+        return usage(c, away=True)
+
+
 @app.get("/api/settings")
 def api_settings_get():
     c = cfg()
     return jsonify({
-        "library_dir": c["library_dir"],
+        "library_dir": c["library_dir"], "problem": folder_problem(c["library_dir"]),
         "clips_dir": "" if c["clips_follow"] else c["clips_dir"],     # "" = the "clips" folder inside the games folder
         "max_games": c["max_games"], "max_total_gb": c["max_total_gb"],
         "last_max_games": c["last_max_games"], "last_max_total_gb": c["last_max_total_gb"],
@@ -425,7 +442,7 @@ def api_settings_get():
         "seek_lead_seconds": c["seek_lead_seconds"],
         "start_with_windows": bool(c["start_with_windows"]),
         "recording": quality.for_settings(c, last_encoder(DATA / "cache")),
-        "usage": usage(c), "ffmpeg": bool(find_ffmpeg()), "move": move.status_now(), "version": version.info(), "canCheck": update.can_check() and bool(update.quit_hook),
+        "usage": _usage(c), "ffmpeg": bool(find_ffmpeg()), "move": move.status_now(), "version": version.info(), "canCheck": update.can_check() and bool(update.quit_hook),
         "drives": {"games": move.disk(c["library_dir"]), "clips": move.disk(c["clips_dir"])},
     })
 
@@ -436,14 +453,29 @@ def _typed_folder(v):
     return None if v is None else str(v).strip().strip('"').strip()
 
 
+def _without_moving(c, lib) -> dict:
+    """The settings as they are once `lib` is the games folder and nothing was moved there: nothing can be when the one used until
+    now has a problem (storage.folder_problem). The games in that one stay there, and are shown again when it is chosen again."""
+    return c | {"library_dir": str(lib), "clips_dir": str(Path(lib) / "clips") if c["clips_follow"] else c["clips_dir"]}
+
+
 @app.get("/api/folders")
 def api_folders():
     """For Settings > Storage while you type or browse: the free space where the folders would be, and what saving them
-    would move there."""
+    would move there. "problem": why the games folder cannot be used; "stay": where games are that cannot be moved."""
     c = cfg()
     lib_v, clips_v = _typed_folder(request.args.get("library_dir")), _typed_folder(request.args.get("clips_dir"))
     lib, clips = move.targets(c, lib_v or None, clips_v)
-    out = {"drives": {"games": move.disk(lib), "clips": move.disk(clips)}, "move": move.status_now(), "plan": None}
+    out = {"drives": {"games": move.disk(lib), "clips": move.disk(clips)}, "move": move.status_now(), "plan": None, "stay": None}
+    problem = folder_problem(c["library_dir"])
+    if same_folder(lib, c["library_dir"]):
+        out["problem"] = problem
+    else:
+        out["problem"] = None if os.path.isdir(lib.anchor) else "drive"      # (no more than that: it is made when it is saved)
+        if problem:
+            if any(GAMES_DB.glob("*.json")):
+                out["stay"] = f"on {os.path.splitdrive(c['library_dir'])[0]}" if problem == "drive" else f"in {c['library_dir']}"
+            c = _without_moving(c, lib)
     if not (same_folder(lib, c["library_dir"]) and same_folder(clips, c["clips_dir"])):
         try:
             out["plan"] = move.plan(c, lib_v or None, clips_v)
@@ -460,14 +492,14 @@ def api_move():
 @app.post("/api/settings")
 def api_settings_set():
     b = request.get_json(silent=True) or {}
-    upd = {}
+    upd, c = {}, cfg()
     try:
         for key, what in (("library_dir", "Games folder"), ("clips_dir", "Clips folder")):
             if key in b:
                 v = _typed_folder(b[key])
                 if not v and key == "library_dir":
                     raise ValueError(f"{what} cannot be empty")
-                if v:
+                if v and not same_folder(resolve(v), c[key]):       # (the other settings can be saved while its drive is not connected)
                     _check_writable_dir(v, what)
                 upd[key] = v
         for key in ("max_games", "last_max_games"):
@@ -500,8 +532,11 @@ def api_settings_set():
             upd["start_with_windows"] = b["start_with_windows"]
     except (ValueError, TypeError) as e:
         return err(str(e))
-    c = cfg()
     before = c["start_with_windows"]
+    lib = resolve(upd.get("library_dir") or c["library_dir"])
+    if not same_folder(lib, c["library_dir"]) and not MOVING.is_set() and folder_problem(c["library_dir"]):
+        log(f"The games folder is now {lib}. The one before cannot be used, so what is in it stays there: {c['library_dir']}")
+        c = update_config({"library_dir": upd.pop("library_dir")})        # (see _without_moving)
     folders = {k: upd.pop(k) for k in ("library_dir", "clips_dir") if k in upd}
     if folders:
         lib, clips = move.targets(c, folders.get("library_dir"), folders.get("clips_dir"))
@@ -519,7 +554,9 @@ def api_settings_set():
                 except move.MoveError as e:
                     return err(str(e), 409)
     log(f"Settings saved: {upd}" + (f" (the folders change once the videos are moved: {folders})" if MOVING.is_set() else ""))
-    update_config(upd)
+    c = update_config(upd)
+    if status.snapshot()["recorder"]:
+        status.set_folder(c["library_dir"], folder_problem(c["library_dir"]))      # (the window says so at once)
     if upd.get("start_with_windows", before) != before:
         winsys.sync_autostart(upd["start_with_windows"])
     return api_settings_get()

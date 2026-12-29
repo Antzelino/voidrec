@@ -12,7 +12,7 @@ every point is answered (fixed, or explained why not).
 - **Where things live**: code in `C:\Users\j-one\voidrec` (development; the exe's folder when packaged = `config.ROOT`); everything Voidrec
   creates while running is in the **data folder** `config.DATA` = `%LOCALAPPDATA%\voidrec` (`config.json`, `cache/`, `logs/`), the
   standard Windows place; env `VOIDREC_DATA` moves it (the tests set it to their throw-away copy). The same data folder serves
-  the dev app and the exe (one copy only, one lock). The games/clips folders are wherever Settings says (the owner: `X:\lolrec\games`);
+  the dev app and the exe (one copy only, one lock). The games/clips folders are wherever Settings says (the owner: `X:\voidrec\games`);
   the default for a new user is `Videos\voidrec`; relative paths in config.json are relative to the data folder. No Start-menu entry
   is made on purpose (that is for the installer, later); the start-up (Run key) entry is.
 - **Running it**: `Start Voidrec.bat` -> `app.pyw` -> `voidrec/launcher.py` (stdlib only): one copy only (lock file in `cache/`),
@@ -21,7 +21,7 @@ every point is answered (fixed, or explained why not).
   `voidrec/*.py` / `app.pyw` / `requirements.txt` change, **only while idle** (no game, no clip export); a change to
   `launcher.py`/`app.pyw` makes the launcher replace itself (76). Crashes are restarted with back-off. Log: `logs/voidrec.log`.
   So after editing code there is nothing to restart by hand; `web/` is served fresh (F5).
-- `voidrec/oldname.py` - the app was called **lolrec** until Dec 2026: at start its data folder `%LOCALAPPDATA%\\lolrec` is renamed to `voidrec` (never while the old one runs) and its start-up entry removed. The owner's games folder still says lolrec.
+- `voidrec/oldname.py` - the app was called **lolrec** until Dec 2026: at start its data folder `%LOCALAPPDATA%\\lolrec` is renamed to `voidrec` (never while the old one runs) and its start-up entry removed.
 - `voidrec/tray.py` (ctypes Shell_NotifyIcon, no packages; also `WindowIcon`, once a second, for Voidrec's window: 16/32 px
   icons for the title and old-style Alt+Tab, and for the taskbar (24 px) an `.ico` of every size (`icon.file()`, kept in `cache/`) named in the window's
   `AppUserModel` settings - one 32 px icon shrunk into 24 was blurry, one 24 px icon stretched in Alt+Tab too), `voidrec/icon.py` (icon drawn in code: tray, exe icon, favicon),
@@ -170,6 +170,18 @@ every point is answered (fixed, or explained why not).
   note. How many hours still fit and what the next game may need come from the last five games' real sizes (`storage.game_sizes`;
   a fixed 2 GB an hour was five times too little for the owner's settings): twice the biggest, because a game is on the drive
   twice until it is saved (the raw recording and `joining.mp4`), and never less than 3 GB.
+- **The games folder cannot be used**, most likely because its drive is not connected (Dec 2026; before that Voidrec said "waiting for a
+  game" and then recorded nothing, without a word). `storage.folder_problem`: `"drive"` (not there) or `"folder"` (Windows does not
+  let us in, or does not let us write). `Watcher.check_folder` looks every 5 s while League is open or something is wrong - never
+  while nothing is going on, that would keep a sleeping disk or a network drive awake - and sets `status.set_folder` (the tray, the
+  window's bottom-left line). Notifications: when League is open and it has been so for 10 s; when a game starts all the same
+  (`_start_capture` then waits for the folder as long as the game is on, and records the rest); when it is back. The test whether
+  files can be written is not repeated more than once a minute after it failed (Windows' "Controlled folder access" tells the
+  user about every try). The window: `showAway` in app.js (the lists' 503 answers carry `folder`), it goes back to the game that was
+  open. Settings opens all the same; another folder chosen then is simply used and the games in the old one stay there
+  (`_without_moving` in server.py); choosing the first one again moves the new ones to them. **Voidrec never picks another
+  drive by itself** (agreed with the owner: it could fill up the Windows drive unasked). Unplugged in the middle of a game:
+  `Capture.trouble` says so after 3 s, the game's events are saved, and `tidy_up` finds the raw recording when the drive is back.
 - `voidrec/install.py` - the exe is its own installer (Dec 2026; owner's picks: no separate setup, per user, *Start with Windows* off
   unless chosen). First open of a copy that is not installed -> `#dlgInstall` card (Install / Keep running from here, remembered in
   `cache/install.declined`); Settings > Startup has "Install Voidrec...". Install = copy to `%LOCALAPPDATA%\Programs\Voidrec`,
@@ -387,7 +399,7 @@ suspect: measure a change to how the fake picture is made with `psutil` on the f
 **Screenshots land in `tests/.work/shots` - open the relevant ones (Read tool) and look at them** after any visual change; a green
 test does not prove it looks right. When you fix or add something: add a check to the matching `tests/test_*.py` (or a new suite
 in `SUITES` in `run_all.py`; cut a suite that grows much past ~10 s into parts), reproduce the bug first when you can. Use `BASE` / `PROJ`
-from `common.py`, never a fixed port or path. Do not run two copies at once (viewers on ports 29901 and up, mocks 29990-29996;
+from `common.py`, never a fixed port or path (`UNWRITABLE` is a folder that cannot be made, `NO_DRIVE` one whose drive is not there). Do not run two copies at once (viewers on ports 29901 and up, mocks 29990-29996;
 run_all refuses to start if one is busy). A test script run by hand (`py tests/test_x.py`) uses slot 0: `tests/.work/proj`, port 8799.
 The owner's real Voidrec may be running (port 8765) while you test; it restarts itself when you edit files - that is fine.
 Never start the real app from a test copy or a worktree without the test variables below (it would point the Windows

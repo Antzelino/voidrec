@@ -70,6 +70,13 @@ fit. A second one comes when the next game may not fit: with less free than twic
 recorded, it is on the drive twice), or under 3 GB. Voidrec goes by the size of your last five games. This only happens between
 games, never during one.
 
+**When the games drive is missing** (unplugged, or a network drive that isn't there), games can't be recorded. A notification
+says so when you open League, while there is still time to connect the drive. If you start a game anyway, a second one says that
+this game is not being recorded. Connect the drive and Voidrec goes on by itself, with a third notification: a game that is on is
+recorded from then on. Or click the notification and choose another folder (see [Storage](#storage-and-clean-up)). If the drive is
+unplugged during a game, you are told right away, and what happened in the game is still saved. Windows may hold notifications
+back while a game is full screen.
+
 **Voidrec's window** is Microsoft Edge (or Chrome) showing Voidrec as an app, with no tabs or address bar. It doesn't touch your
 normal browser, its tabs or its sign-ins. The same page also opens at http://127.0.0.1:8765 in any browser on this PC.
 Closing the window doesn't stop Voidrec. Starting Voidrec again (`Start Voidrec.bat` or `voidrec.exe`) just opens the window:
@@ -77,6 +84,8 @@ only one Voidrec ever runs.
 
 The bottom-left corner of the window shows what the recorder is doing ("Recorder on · waiting for a game", or a red dot and
 "Recording Kai'Sa · ARAM Mayhem"). If a recording went wrong, it says so there in orange, and a notification tells you right away.
+An orange dot and "Not recording" mean that the next game can't be recorded: the games drive is missing, or Windows doesn't let
+Voidrec write to the games folder.
 
 ## The viewer
 
@@ -152,6 +161,9 @@ inside the games folder. Next to each folder is how much room its drive has left
 say beforehand what will move and whether it fits. To another drive, the videos are copied first, and the originals are
 deleted only once every one is there. If anything fails, or Voidrec is closed meanwhile, the move is undone. A move never runs
 during a game.
+
+**If the drive of the old folder is missing**, nothing can be moved: new games go to the folder you choose, and the old ones stay on
+that drive. When you have it back, choose the first folder again: the old games are there, and the new ones are moved to them.
 
 **Automatic clean-up** (pick one):
 - *Keep everything*: nothing is deleted unless you delete it.
@@ -235,8 +247,9 @@ your video files and clips are never touched.
   logs, a description of your PC (Windows, graphics card, screens, folders, changed settings) and a list of your recent games.
   It has no videos and no player names, and your Windows user name is replaced by `~`. Send it soon: old log lines are
   eventually dropped. Mention your version (tray menu, or the corner of Settings).
-- If a recording failed, the viewer says why. If Voidrec or the PC died mid-game, the next start moves the unfinished
-  recording to `unfinished` in your games folder (`video.mkv` plays in VLC; the sound is separate in `audio.mka`).
+- If a recording failed, the viewer says why. If Voidrec or the PC died mid-game, or the games drive was unplugged, the unfinished
+  recording is moved to `unfinished` in your games folder at the next start, or when the drive is back (`video.mkv` plays in VLC;
+  the sound is separate in `audio.mka`).
 - If the markers are always a little early or late in the video, adjust `sync_adjust_seconds` in `config.json`.
 
 ## Limits

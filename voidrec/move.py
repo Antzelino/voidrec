@@ -157,13 +157,14 @@ def plan(cfg, library_dir=None, clips_dir=None) -> dict:
 def disk(folder) -> dict:
     """Free and total space of the drive a folder is on (or would be on: the nearest folder that exists)."""
     p = Path(folder)
+    drive = os.path.splitdrive(str(p))[0] or str(p.anchor)
     for d in (p, *p.parents):
         try:
             u = shutil.disk_usage(d)
-            return {"free": u.free, "total": u.total, "drive": os.path.splitdrive(str(p))[0] or str(p.anchor)}
+            return {"free": u.free, "total": u.total, "drive": drive}
         except OSError:
             continue
-    return {"free": None, "total": None, "drive": None}
+    return {"free": None, "total": None, "drive": drive}        # (it is not connected)
 
 
 # ------------------------------------------------------------------ doing it
