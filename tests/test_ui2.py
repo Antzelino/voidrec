@@ -265,7 +265,7 @@ with sync_playwright() as p:
     ok("picture quality has no effect" in pg.inner_text("#stRecNote"), "AMD with a bitrate of one's own: the choice does nothing there, and it says so")
     conf.write_text(json.dumps(plain), encoding="utf-8")
     note.unlink()
-    big = pg.viewport_size; pg.set_viewport_size({"width": 480, "height": 420}); reopen(); pg.locator("#stQuality").scroll_into_view_if_needed(); settle(pg)
+    big = pg.viewport_size; pg.set_viewport_size({"width": 480, "height": 420}); pg.click("#stClose"); pg.click("#btnSide"); pg.click("#btnSettings"); pg.wait_for_selector("#dlgSettings[open]"); settle(pg); pg.locator("#stQuality").scroll_into_view_if_needed(); settle(pg)
     narrow = pg.evaluate("(() => { const g = document.querySelector('#dlgSettings .st-grid'); return g.scrollWidth <= g.clientWidth; })()")
     ok(narrow, "a small window: nothing sticks out")
     pg.screenshot(path=str(SHOTS / "ui_settings_quality_small.png")); pg.set_viewport_size(big); reopen()

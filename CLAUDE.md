@@ -321,9 +321,21 @@ every point is answered (fixed, or explained why not).
   (`--ar` = the video's shape) and Events take the rest (at least 6 rows, no handle; fewer, down to 1, before the video gets
   under 150px). There the clip panel takes its room from Events, so nothing above it moves; with no room for one row Events step
   aside (`.noev`) until it is closed. No part may ever lie over another, at any window size: give no flexible part a smallest
-  height that its container does not know of (Dec 2026: the filters covered the Play row; `test_layout.py`, "small windows").
+  height that its container does not know of (Dec 2026: the filters covered the Play row; `test_small.py`).
   It picks whichever way the video is bigger (beside wins up to 10%), from the window, left column, timeline and video shape
   only - never the dragged Events width or the clip panel, so the list does not jump while the user does something.
+- **Small windows** (Dec 2026; until then Events were cut off at the window's edge, with their Clip buttons, wherever the three did
+  not fit side by side: under 771px with the tests' library, about 860 with the owner's). Both columns give way down to their
+  measured minimums; what does not fit then steps aside *as a whole*, nothing is made narrower or cut off. First the left column
+  (`fitSide`, `.noside`): when there is no room for Events beside it - neither beside the video (Play row + handle + `evLo`: 446px of
+  main area) nor, in a window at least 619px high, under the timeline - or less than `mainLo` (240px: the header's buttons and the
+  start of the title). A button at the left of the header (`#btnSide`, only then) shows it over the main area, until a game is
+  chosen, a click beside it or Esc (`showSide`): History, Clips and Settings must be reachable at every size. Then Events (`place`
+  "none"): under 478px wide and 619px high. So everything fits from 312x400 up; in a lower window the timeline's bottom is cut off
+  (while the clip panel is open, the header). With room again both are as wide as they were: a handle that cannot move remembers
+  nothing (`keepW`). Nothing flickers: every switch has some slack (`SPARE`), and none may depend on where a line wraps (`tall` and
+  the comparison count with fixed heights; the clock is cut off instead of wrapping). `test_small.py` pulls the window's edge over
+  every switch point, `test_buttons.py` does it in a really zoomed Edge.
 - Event rows always read: killer icon, arrow, victim icon(s), then text ("You killed Ahri", "Zed killed you", "Kai'Sa: Penta Kill").
 - Removed on purpose (do not bring back unasked): Keep, Moments tab, "multikills at least" filter, Download/Drag buttons,
   the old Settings "Recording" options (always records from the loading screen; always records every game mode; today's section

@@ -46,6 +46,13 @@ with sync_playwright() as p:
     pg.evaluate(f"document.documentElement.style.setProperty('--side-w','{c-4}px')"); settle(pg)
     ok(pg.evaluate(CLIP_JS)!=[], "and 4px narrower would cut or cover something")
     pg.screenshot(path=str(SHOTS / "ui_leftmin.png"), clip={"x":0,"y":0,"width":420,"height":260})
+    # a small window: the column keeps that width, or steps aside as a whole and is then a click away (test_small.py)
+    for size, click in (((c+490,480),False),((c+380,700),False),((c+280,700),False),((c+380,480),True),((c+42,480),True)):
+        pg.set_viewport_size({"width":round(size[0]),"height":size[1]}); settle(pg)
+        if click: pg.click("#btnSide"); settle(pg)
+        ok(pg.is_visible("#glist .item.game .champ >> nth=0") and pg.evaluate(CLIP_JS)==[] and W(pg,"#side")>=c-0.5, f"{size[0]:.0f}x{size[1]}{', shown by its button' if click else ''}: nothing cut in the rows ({W(pg,'#side'):.0f}px): {pg.evaluate(CLIP_JS)}")
+        if click: pg.keyboard.press("Escape")
+    pg.set_viewport_size({"width":1400,"height":900}); settle(pg)
     # long grey text case: the mode string
     pg.evaluate("document.documentElement.style.removeProperty('--side-w')")
     g["players"][me]["champion"]="Ahri"; g["players"][me]["scores"]={"kills":1,"deaths":1,"assists":1}; g["result"]="Win"; g["markers"]=[m for m in g["markers"] if m["type"]!="multikill"]; g["gameMode"]="ARAM_WITH_A_VERY_LONG_MODE_NAME_FOR_TESTING"

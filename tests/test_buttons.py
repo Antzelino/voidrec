@@ -208,6 +208,26 @@ with sync_playwright() as p:
                     if top is None or bottom is None or not low <= top - bottom <= high:
                         bad.append((state, name, top, bottom, height))
             pg.close()
+        # A small window at this zoom (the rest about small windows is in test_small.py; here Edge is really zoomed, and a window is
+        # not a whole number of the page's pixels wide): its edge is pulled one pixel at a time over the width at which the left column
+        # steps aside, in a low window and in a tall one. The column was dragged wide: before that it gives way to the last pixel
+        pg = ctx.new_page(); pg.on("pageerror", lambda e: bad.append(("small window", str(e), 0, 0, 0))); cdp = ctx.new_cdp_session(pg)
+        win = cdp.send("Browser.getWindowForTarget")["windowId"]
+        def wide(w, h=640):
+            cdp.send("Browser.setWindowBounds", {"windowId": win, "bounds": {"width": w, "height": h}})
+            return pg.evaluate("""async () => { for (let i = 0; i < 2; i++) await new Promise(r => requestAnimationFrame(r)); const q = s => document.querySelector(s), r = s => q(s).getBoundingClientRect(), seen = s => q(s).checkVisibility({visibilityProperty: true}) && r(s).width > 0;
+                const W = document.documentElement.getBoundingClientRect().width, left = seen('#side') ? r('#side').right : 0, parts = ['#gameHead', '#btnDelete', '#stage', '#transport', '#btnKeys', '#evcol', '#filters', '#tlwrap', '#zfit'].filter(seen);
+                return {width: W, height: innerHeight, at: `${left ? '' : 'alone '}${!seen('#evcol') ? 'none' : q('#main').classList.contains('below') ? 'below' : 'beside'}`, out: Math.max(...parts.map(s => Math.max(r(s).right - (W - 16), left + 16 - r(s).left)), seen('#evSplit') ? r('#btnKeys').right - r('#evSplit').left : 0)}; }""")
+        pg.goto(BASE + "/"); pg.wait_for_function("document.querySelectorAll('#mlist2 .mrow').length > 5 && document.getElementById('video').readyState >= 1"); settle(pg)
+        pg.evaluate("prefs.sideW = 560; 0"); more = 640 - wide(1000)["height"]                 # (the browser's window is that much higher than its page)
+        both, main = pg.evaluate("[sideLo + 32 + vidLo + 14 + evLo, sideLo + 32 + (typeof mainLo === 'undefined' ? 240 : mainLo)]")
+        for high, at, order in ((480, both, ["beside", "alone beside"]), (720, main, ["below", "alone below"])):
+            mid, h = at, high + more
+            for _ in range(3): mid += round(at - wide(mid, h)["width"])                        # (... and a little wider)
+            looks = [wide(w, h) for w in [*range(mid + 8, mid - 9, -1), *range(mid - 8, mid + 9)]]
+            turns = [x["at"] for i, x in enumerate(looks) if not i or x["at"] != looks[i - 1]["at"]]; most = max(x["out"] for x in looks)
+            ok(turns == [*order, order[0]] and most < 0.05, f"at {int(scale * 100)}% zoom, a window {high}px high, its edge pulled over {at}px and back: {' -> '.join(turns)}, and nothing sticks out ({most:.2f}px at most)")
+        pg.close()
         zoomed.close()
         # (a fingerprint of every single measurement: when the measuring code is changed, it must stay the same - then the
         # change measures what the old one did)

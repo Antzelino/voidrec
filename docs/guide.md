@@ -131,6 +131,10 @@ and use the mouse wheel for 5% steps). The volume only affects the viewer, never
 moves under the timeline by itself, so the video can use the whole width. The clip panel then takes its room from the Events
 list: it shows fewer events until you close the panel, or none in a very small window.
 
+In a window too small for everything, the left column steps aside: the button with the three lines at the top left shows History,
+Clips and Settings again. In a very small one there is no room for the Events list either; the timeline and the keys still take you
+to every event. With more room, both are back as they were.
+
 **Settings > Viewer** sets how far before an event playback starts (default 3000 ms), and how much a clip includes before and
 after an event (default 4000 ms each).
 

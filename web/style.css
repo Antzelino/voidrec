@@ -157,6 +157,11 @@ label.chk { color: var(--text); }
 #gameHead { min-height: 44px; }   /* the champion icon's height, so nothing moves when there is none */
 #gameHead > .grow { min-width: 0; }
 #main:not(.nogame) #title, #main:not(.nogame) #meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#meta { overflow-wrap: anywhere; }   /* (a folder's name can be long and without a space) */
+/* hardly wider than its buttons: the start of the name shows instead of the icon (40: the button for the left column) */
+#gameHead { container-type: inline-size; }
+@container (max-width: 299px) { #gameHead > #titleIcon { display: none; } }
+@container (max-width: 339px) { .noside #gameHead > #titleIcon { display: none; } }
 /* no game yet: nothing to filter and no position to mark (the boxes stay where they will be) */
 #main.nogame #filters, #main.nogame #hoverline, #main.nogame #playhead, #main.nogame #ovwin, #main.nogame #ovplay { visibility: hidden; }
 /* top part: the video (with Play/Mute under it) on the left, the Events list as a tall column on the right, like captions.
@@ -172,16 +177,23 @@ label.chk { color: var(--text); }
    video comes out bigger). The video is then exactly as tall as its picture, and Events take all the height that is left.
    All parts are items of one column (display: contents), so none can lie over another. When they do not all fit: the video is
    at most --vid-max tall (pickLayout: what leaves Events enough rows while the clip panel is closed); the clip panel takes its
-   room from Events, so nothing above it moves; and with no room for even one row, Events step aside until the panel is
-   closed (.noev; not display: none, because the list's widths are still measured) */
+   room from Events, so nothing above it moves; and with no room for even one row, Events step aside until the panel is closed */
 #main.below > #top, #main.below #vidcol { display: contents; }
 #main.below > #gameHead { order: 0; } #main.below #stage, #main.below #transport { order: 1; } #main.below > #filters { order: 2; }
 #main.below > #tlwrap { order: 3; } #main.below > #clipPanel { order: 4; } #main.below #evcol { order: 5; }
 #main.below #stage { flex: 0 1 auto; aspect-ratio: var(--ar, 16 / 9); max-height: var(--vid-max, none); }
-#main.below #evSplit { display: none; }
 #main.below #evcol { flex: 1 1 0; min-height: calc(var(--row-h) + 33px); min-width: 0; }   /* (one row; 33: heading, its line, the frame) */
-#main.noev #evcol { position: fixed; }
-#main.noev #evcol, #main.noev #evcol .cut { visibility: hidden; }   /* (.cut: the highlighted row's button is made visible by itself) */
+/* what a small window has no room for steps aside (app.js): the left column (.noside, fitSide), in a very small one Events too
+   (.noev, pickLayout). Not display: none: their widths are still measured, and the lists stay scrolled to where they were */
+#main.noev #evcol, .noside #side { position: fixed; top: 0; bottom: 0; visibility: hidden; }
+#main.noev #evcol .cut { visibility: hidden; }   /* (the highlighted row's button is made visible by itself) */
+#main.below #evSplit, #main.noev #evSplit, .noside #sideSplit { display: none; }
+/* the left column is a click away then: the header's first button shows it over the main area, which is dark like behind a dialog */
+#btnSide { display: none; width: 28px; }
+.noside #btnSide { display: inline-flex; }
+#shade { display: none; position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.6); }
+.showside #shade { display: block; }
+.noside.showside #side { visibility: visible; z-index: 31; max-width: calc(100vw - 40px); }   /* (40: something to click beside it) */
 #stage video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
 #stage #novideo, #stage #away { flex: 1; align-self: stretch; display: flex; align-items: center; justify-content: center; }
 #novideo, #away { text-align: center; color: var(--muted); background: var(--panel); border: 1px dashed var(--line); }
@@ -215,7 +227,7 @@ label.chk { color: var(--text); }
 #hoverline { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed rgba(255,255,255,.55); pointer-events: none; z-index: 4; }
 #playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; pointer-events: none; z-index: 5; }
 #playhead::before { content: ""; position: absolute; top: 0; left: -4px; border: 5px solid transparent; border-top: 8px solid #fff; border-bottom: 0; }
-#tip { position: absolute; top: 24px; z-index: 6; background: #0c0c0d; border: 1px solid #55555e; padding: 4px 8px; pointer-events: none; white-space: nowrap; font-size: 12px; line-height: 1.35; }
+#tip { position: absolute; top: 24px; z-index: 6; background: #0c0c0d; border: 1px solid #55555e; padding: 4px 8px; pointer-events: none; width: max-content; max-width: 100%; font-size: 12px; line-height: 1.35; }
 #tip b { font-family: var(--mono); font-weight: 600; }
 #tip .s { color: var(--muted); display: block; }
 #overview { position: relative; height: 22px; margin: 0 10px; background: #121214; border: 1px solid var(--line); cursor: pointer; touch-action: none; user-select: none; }
@@ -225,11 +237,16 @@ label.chk { color: var(--text); }
 #ovclip { position: absolute; top: 0; bottom: 0; background: rgba(200,170,110,.35); }
 #ovplay { position: absolute; top: 0; bottom: 0; width: 1px; background: #fff; }
 .tlfoot { display: flex; gap: 6px; align-items: center; padding: 6px 10px 10px; }   /* the box keeps 10px on every side */
-#clock { color: var(--muted); font-size: 12px; }
+.tlfoot .btn { flex: none; }
+#clock { color: var(--muted); font-size: 12px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* clip panel */
 #clipPanel { background: var(--panel); border: 1px solid var(--accent); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .cp-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+/* the two wide fields give way in a narrow window before anything moves to another line (the list down to "Fit under 100 MB") */
+.cp-row label:has(#cpName) { flex: 1000 1 120px; min-width: 0; max-width: max-content; }
+.cp-row label:has(#cpQuality) { flex: 1000 1 178px; min-width: 0; max-width: max-content; }
+#cpName, #cpQuality { min-width: 0; }
 .cp-status { display: flex; gap: 10px; align-items: center; }
 #cpBar { width: 180px; height: 4px; background: var(--panel2); }
 #cpCustom { width: 66px; }
@@ -309,7 +326,7 @@ dialog { will-change: transform; }
 #stVersion { font-size: 11px; opacity: .8; }
 #stRiot { font-size: 11px; opacity: .8; margin-top: 8px; }
 
-#toast { position: fixed; inset: auto 16px 16px auto; margin: 0; color: var(--text); background: #0c0c0d; border: 1px solid #55555e; padding: 8px 14px; z-index: 50; max-width: 420px; }
+#toast { position: fixed; inset: auto 16px 16px auto; margin: 0; color: var(--text); background: #0c0c0d; border: 1px solid #55555e; padding: 8px 14px; z-index: 50; max-width: min(420px, 100vw - 32px); }
 #toast.bad { border-color: var(--danger); }
 
 /* ---------- v2.1 additions ---------- */

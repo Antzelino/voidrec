@@ -365,7 +365,7 @@ async function useStatus(s) {
         const id = s.show.id;
         if (S.games.some(g => g.id === id)) {
           if ($("#dlgClip").open) $("#dlgClip").close();
-          showTab("games");
+          showTab("games"); if (sideShown()) showSide(false);
           if (S.cur?.id !== id) await openGame(id);
           done = S.cur?.id === id;
           if (done) [...document.querySelectorAll("#glist .item")].find(e => e.dataset.id === id)?.scrollIntoView({block: "nearest"});
@@ -433,7 +433,7 @@ async function deleteGame(id) {
 
 function clearGame() {
   S.cur = null; S.shown = []; S.clip = null;
-  $("#title").textContent = "No games yet"; $("#meta").textContent = "Play a game while Voidrec is running; it shows up here when it ends."; $("#meta").title = "";
+  $("#title").textContent = "No games yet"; $("#meta").textContent = "Play a game while Voidrec is running; it shows up here when it ends."; $("#meta").title = $("#title").title = "";
   $("#gameActions").hidden = true; $("#clipPanel").hidden = true; $("#titleIcon").innerHTML = "";
   $("#lanes").innerHTML = ""; $("#ruler").innerHTML = ""; $("#mlist2").innerHTML = ""; $("#chips").innerHTML = ""; $("#mcount").textContent = "";
   $("#ovlayer").innerHTML = ""; $("#clock").textContent = "";
@@ -461,7 +461,7 @@ function renderHeader(resultCame = false) {
     }
   }
   const about = [g.mode, (S.cur.startedAt || "").replace("T", " ").slice(0, 16), g.duration ? fmtClock(g.duration) : "", g.kda, g.hasVideo ? fmtBytes(g.sizeBytes) : "no video"].filter(Boolean).join(" · ");
-  $("#meta").textContent = about; $("#meta").title = about;   // (the title: a narrow window cuts the line off)
+  $("#meta").textContent = $("#meta").title = about; title.title = title.textContent;   // (the tooltips: a narrow window cuts both off)
   $("#gameActions").hidden = false;
   $("#titleIcon").innerHTML = g.champion ? icon(g.champion, "champion", 44) : "";
 }
@@ -964,6 +964,8 @@ function tick() {
   nextTick(S.cur && S.cur.video && (!video.paused || video.seeking || S.drag || scrubTarget != null));
 }
 
+$("#clock").addEventListener("mouseenter", e => { e.target.title = e.target.textContent; });     // (a narrow window cuts it off)
+
 /* ============================================================ behave like an app, not a web page
    Switched off: the browser's right-click menu, its shortcuts (print, save, find, view source, back/forward...),
    dragging things around and dropping files in. Kept: selecting text, copy/paste, zoom, F5. (Edge's pop-up over selected
@@ -1018,6 +1020,7 @@ document.addEventListener("keydown", e => {
   if (document.querySelector("dialog[open]") && !e.target.closest("dialog")) return;
   if (document.querySelector("dialog[open]")) return;
   const k = e.key;
+  if (k === "Escape" && sideShown()) return showSide(false);
   if (e.target.tagName === "BUTTON" && (k === " " || k === "Enter")) return;   // let a focused button act
   if (k === " ") { e.preventDefault(); togglePlay(); }
   else if (k === "f" || k === "F") toggleFullscreen();
@@ -1144,11 +1147,21 @@ function showTab(name) {
   if (name === "clips") loadClips();
 }
 $("#tabs").onclick = e => { const b = e.target.closest("button[data-tab]"); if (b) showTab(b.dataset.tab); };
+// In a window with no room for this column (fitSide), the header's first button shows it over the main area, until a game is
+// chosen, or a click beside it or Esc
+const sideShown = () => document.body.classList.contains("showside");
+function showSide(on) {
+  document.body.classList.toggle("showside", on);
+  if (html.classList.contains("kbd")) $(on ? "#tabs .on" : "#btnSide").focus();       // (for whoever moves around with Tab)
+}
+$("#btnSide").onclick = () => showSide(true);
+$("#shade").onclick = () => showSide(false);
 
 $("#glist").onclick = async e => {
   const it = e.target.closest(".item[data-id]"); if (!it) return;
   const act = e.target.closest("[data-act]");
   if (act) { e.stopPropagation(); return deleteGame(it.dataset.id); }
+  if (sideShown()) showSide(false);
   openGame(it.dataset.id);
 };
 $("#btnDelete").onclick = () => S.cur && deleteGame(S.cur.id);
@@ -1632,10 +1645,17 @@ function look() {
 /* ============================================================ resizable panes
    Left column: drag the thin bar between it and the main area. Events column: drag the handle between the video and
    Events. The video always takes whatever width is left (and the top part whatever height is left), so the window never
-   needs a scrollbar. Both widths are remembered in this browser (Voidrec's window keeps its profile in the data folder). */
+   needs a scrollbar. Both widths are remembered in this browser (Voidrec's window keeps its profile in the data folder).
+   In a small window both columns give way, but never so far that something in them is cut off. What does not fit then steps
+   aside as a whole: first the left column (fitSide; a button in the header shows it), in a very small window Events too
+   (pickLayout). With more room they are back, as wide as they were. */
 const rootEl = document.documentElement;
-// at most 560px and half the window, and it leaves the main area room for the video beside Events (both at their narrowest)
-const sideMax = () => Math.min(560, Math.round(innerWidth * 0.5), innerWidth - ($("#main").clientWidth - mainW()) - vidLo - splitW() - evLo);
+// what is left of the window's width beside the main area's margins and something of this width (not from innerWidth: that is
+// rounded, and a zoomed page is not a whole number of pixels wide)
+const widthLeft = used => { const c = getComputedStyle($("#main")); return rootEl.getBoundingClientRect().width - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - used; };
+const besideLo = () => vidLo + splitW() + evLo;       // the video beside Events, both at their narrowest
+// at most 560px and half the window, and it leaves the main area room for the video beside Events
+const sideMax = () => Math.min(560, Math.round(innerWidth * 0.5), Math.floor(widthLeft(besideLo())));
 let sideLo = 240;   // the narrowest the column may be: the width at which its widest row still fits completely
 // Measure both lists as if they had unlimited width; whatever the widest row needs (plus the column's own borders and
 // scrollbar space) is the minimum, so nothing is ever cut off and no horizontal scrollbar is needed.
@@ -1653,19 +1673,31 @@ function updateSideMin() {
   sideLo = Math.max(200, Math.ceil(need + chrome), Math.ceil(foot));
   return sideLo;
 }
-function setSideW(w, save) {
+function setSideW(w) {
   w = clamp(Math.round(w), sideLo, Math.max(sideLo, sideMax()));
   rootEl.style.setProperty("--side-w", w + "px");
-  if (save) { prefs.sideW = w; savePrefs(); }
   return w;
 }
-function refitSide() { updateSideMin(); setSideW(prefs.sideW, false); renderTimelineSoon(); }
+// Is there room for the column? Beside it, at its narrowest, the main area must fit, and Events in it: beside the video, or, in a
+// window that is tall enough, under the timeline. (tall: with the filters on three lines, as narrow as the main area is then.
+// Where they wrap must not decide it, or that width would switch it on and off)
+let tall = true;
+const noSide = () => document.body.classList.contains("noside");
+function fitSide() {
+  tall = stageH(44, 84) - belowH(1) >= VID_MIN_H + (tall ? 0 : SPARE);
+  const w = widthLeft(sideLo) - (noSide() ? SPARE : 0);
+  document.body.classList.toggle("noside", w < mainLo || (w < besideLo() && !tall));
+  if (!noSide()) document.body.classList.remove("showside");
+  setSideW(prefs.sideW);
+}
+function refitSide() { updateSideMin(); fitSide(); pickLayout(); renderTimelineSoon(); }
 // Events column: measured on a stand-in row (square, time, killer icon, arrow, victim icon, text, Clip button), so it
 // holds at every zoom and font. The Clip button floats over the end of the text. Minimum: the start of the text still
 // shows, and the button fits beside the icons. Starting width (until the user drags it): a typical row's text and the
 // button side by side.
 const VID_MIN_W = 320;            // the video never gets narrower than this
 let evLo = 240, evStart = 360, vidLo = 200;   // (vidLo: the narrowest the video's column can be: its Play row)
+let mainLo = 240;                 // the narrowest the main area can be: the header's buttons and the start of the title
 function measureEv() {
   const list = $("#mlist2"), probe = document.createElement("div"), bar = $("#transport");
   probe.className = "mrow"; probe.style.cssText = "position:fixed;left:0;top:0;visibility:hidden;width:max-content";
@@ -1682,19 +1714,19 @@ function measureEv() {
   probe.remove();
   rootEl.style.setProperty("--ev-min", evLo + "px");
   bar.style.width = "min-content"; vidLo = Math.ceil(bar.getBoundingClientRect().width); bar.style.width = "";
+  const acts = $("#gameActions"), was = acts.hidden;          // (hidden while no game is open; 12: the header's gap)
+  acts.hidden = false; mainLo = Math.max(vidLo, 56 + 12 + Math.ceil(acts.getBoundingClientRect().width)); acts.hidden = was;
 }
 // (the handle's width from its style: under the timeline it is hidden and would count as 0)
 const splitW = () => parseFloat(getComputedStyle($("#evSplit")).width) || 0;
-const mainW = () => { const m = $("#main"), c = getComputedStyle(m); return m.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); };
-const evMax = () => Math.max(evLo, mainW() - $("#evSplit").offsetWidth - VID_MIN_W);
-function setEvW(w, save) {
-  w = clamp(Math.round(w), evLo, Math.max(evLo, evMax()));
+const sideW = () => $("#side").getBoundingClientRect().width, evW = () => $("#evcol").getBoundingClientRect().width;
+const mainW = () => widthLeft(noSide() ? 0 : sideW());
+function setEvW(w) {
+  w = clamp(Math.round(w), evLo, Math.max(evLo, Math.floor(mainW() - splitW() - VID_MIN_W)));
   rootEl.style.setProperty("--ev-w", w + "px");
-  if (save) { prefs.evW = w; savePrefs(); }
   return w;
 }
 const evPref = () => prefs.evW > 0 ? prefs.evW : evStart;
-function refitEv() { measureEv(); setEvW(evPref(), false); }
 function dragBar(el, axis, start, move, done) {
   el.addEventListener("pointerdown", e => {
     if (e.button !== 0) return;
@@ -1702,57 +1734,67 @@ function dragBar(el, axis, start, move, done) {
     const s = start(); el.classList.add("drag"); document.body.classList.add("dragging", axis === "x" ? "dx" : "dy");
     const mv = ev => move(s, axis === "x" ? ev.clientX - e.clientX : ev.clientY - e.clientY);
     const up = () => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
-      el.classList.remove("drag"); document.body.classList.remove("dragging", "dx", "dy"); done(); };
+      el.classList.remove("drag"); document.body.classList.remove("dragging", "dx", "dy"); done(s); };
     el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
   });
 }
-dragBar($("#sideSplit"), "x", () => { updateSideMin(); return {w: $("#side").getBoundingClientRect().width}; }, (s, d) => setSideW(s.w + d, false),
-  () => { prefs.sideW = Math.round($("#side").getBoundingClientRect().width); savePrefs(); renderTimelineSoon(); });
-dragBar($("#evSplit"), "x", () => ({w: $("#evcol").getBoundingClientRect().width}), (s, d) => setEvW(s.w - d, false),
-  () => setEvW($("#evcol").getBoundingClientRect().width, true));
-$("#sideSplit").addEventListener("dblclick", () => { setSideW(320, true); renderTimelineSoon(); });
-$("#evSplit").addEventListener("dblclick", () => { delete prefs.evW; savePrefs(); setEvW(evStart, false); });   // back to the starting width
+// A new width is remembered only if there is one: a handle that was just clicked, or cannot move any further in a small window,
+// leaves the width that was chosen in a bigger one
+function keepW(name, was, now) { if (Math.round(was) !== Math.round(now)) { prefs[name] = Math.round(now); savePrefs(); } }
+dragBar($("#sideSplit"), "x", () => { updateSideMin(); return {w: sideW()}; }, (s, d) => setSideW(s.w + d), s => { keepW("sideW", s.w, sideW()); renderTimelineSoon(); });
+dragBar($("#evSplit"), "x", () => ({w: evW()}), (s, d) => setEvW(s.w - d), s => keepW("evW", s.w, evW()));
+$("#sideSplit").addEventListener("dblclick", () => { prefs.sideW = 320; savePrefs(); setSideW(320); renderTimelineSoon(); });   // back to the starting width
+$("#evSplit").addEventListener("dblclick", () => { delete prefs.evW; savePrefs(); setEvW(evStart); });
 $("#sideSplit").addEventListener("keydown", e => {
   if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; e.preventDefault();
-  setSideW($("#side").getBoundingClientRect().width + (e.key === "ArrowRight" ? 24 : -24), true); renderTimelineSoon();
+  const was = sideW(); keepW("sideW", was, setSideW(was + (e.key === "ArrowRight" ? 24 : -24))); renderTimelineSoon();
 });
 $("#evSplit").addEventListener("keydown", e => {
   if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; e.preventDefault();
-  setEvW($("#evcol").getBoundingClientRect().width + (e.key === "ArrowLeft" ? 24 : -24), true);
+  const was = evW(); keepW("evW", was, setEvW(was + (e.key === "ArrowLeft" ? 24 : -24)));
 });
 let tlSoon = 0; function renderTimelineSoon() { cancelAnimationFrame(tlSoon); tlSoon = requestAnimationFrame(() => S.cur && renderTimeline()); }
 // the timeline is as wide as the main area, so redraw when that changes; keep the highlighted event centered when the list is resized
 new ResizeObserver(() => renderTimelineSoon()).observe($("#tlwrap"));
 new ResizeObserver(() => { if (canFollow()) centerActive(false); updateFollowBtn(); }).observe(evList);
-window.addEventListener("resize", () => { setSideW(prefs.sideW, false); measureEv(); });   // (also a zoom change)
+// (also a zoom change; pickLayout by itself, because the main area can keep its size while the left column takes all that is new)
+window.addEventListener("resize", () => { measureEv(); fitSide(); pickLayout(); });
 /* Where the Events list goes: beside the video (a tall column, the usual case on a wide screen) or under the timeline
    (a tall window, e.g. a portrait screen, where a column beside the video would squeeze the picture into a strip with black
    bars above and below). Whichever way the video comes out bigger wins; beside it wins ties and anything up to 10% (it shows
-   many more events). Worked out from the window, the left column and the video's shape only - not from the Events width the
+   many more events). Only what fits counts: beside the video, the Play row and Events at their narrowest; under the timeline,
+   one row of them and a video of VID_MIN_H (fitSide). A very small window has room for neither: they step aside (.noev), and the
+   video has theirs. Worked out from the window, the left column and the video's shape only - not from the Events width the
    user dragged, nor from the clip panel opening - so the list never jumps while the user is doing something.
    It also shares out the height under the timeline (style.css does the rest). Events have at least six rows as long as that
-   leaves the video VID_MIN_H; in a smaller window the rows give way first, down to one, then the video. The clip panel takes
-   its room from Events too, and with no room for even one row beside such a video they step aside while it is open. */
+   leaves the video VID_MIN_H; in a smaller window the rows give way, down to one. The clip panel takes its room from Events
+   too, and with no room for even one row under such a video they step aside while it is open. */
 const BELOW_ROWS = 6;            // the fewest event rows under the timeline...
 const VID_MIN_H = 150;           // ...as long as the video is still this tall
+// A switch must win by a few pixels, so a window resting right at the switch point (or a zoom's rounding) cannot flicker; while the
+// clip panel is open by one line of it, or the width at which it wraps would do that.
+const SPARE = 4, SPARE_LINE = 40;
+let place = "beside";            // where Events are: "beside" the video, "below" the timeline, or "none"
+const mainGap = () => parseFloat(getComputedStyle($("#main")).rowGap) || 8;
+// the video's height beside Events, with the header and the filters this high; and what so many rows of Events take from it under
+// the timeline (2: their frame)
+const stageH = (head, filters) => { const m = $("#main"), c = getComputedStyle(m);
+  return m.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom) - head - filters - $("#tlwrap").offsetHeight - $("#transport").offsetHeight - 4 * mainGap(); };
+const belowH = rows => mainGap() + $("#evcol .sectionhead").offsetHeight + 2 + rows * cssPx(rootEl, "--row-h");
 function pickLayout() {
-  const m = $("#main"), c = getComputedStyle(m), gap = parseFloat(c.rowGap) || 8;
-  const fixed = ["#gameHead", "#filters", "#tlwrap"].reduce((h, s) => h + $(s).offsetHeight + gap, 0);
-  const h = m.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom) - fixed - $("#transport").offsetHeight - gap;
-  const ar = shape, w = mainW();
-  // (splitW, not the handle's width as it is now: 0 under the timeline flipped the choice back and forth on every step of a
-  // window resize near the switch point)
-  const beside = Math.min(w - splitW() - evStart, h * ar);
-  // the height left for the video with so many event rows under the timeline (2: the frame)
-  const over = rows => h - gap - $("#evcol .sectionhead").offsetHeight - 2 - rows * cssPx(rootEl, "--row-h");
-  const below = Math.min(w, over(BELOW_ROWS) * ar);
-  // a switch must win by a few pixels, so a window resting right at the switch point (or a zoom's rounding) cannot flicker
-  const was = m.classList.contains("below"), now = below > beside * 1.1 + (was ? -4 : 4);
-  if (was !== now) { m.classList.toggle("below", now); renderTimelineSoon(); }
-  const least = Math.min(VID_MIN_H, w / ar);    // (a narrow window: the whole picture can be less than that)
-  rootEl.style.setProperty("--vid-max", Math.max(over(BELOW_ROWS), Math.min(least, over(1)), 0) + "px");
+  const m = $("#main"), w = mainW(), h = stageH($("#gameHead").offsetHeight, $("#filters").offsetHeight);
+  // How wide the picture comes out either way. (With the header and the filters on one line, 44 and 24px: where they wrap there is
+  // less height, and a window made narrower switched there, back and there again. splitW, not the handle's width as it is now: 0
+  // under the timeline flipped the choice on every step of a window resize near the switch point)
+  const h1 = stageH(44, 24), beside = Math.min(w - splitW() - evStart, h1 * shape), below = Math.min(w, (h1 - belowH(BELOW_ROWS)) * shape);
+  // (the left column gives way for Events beside the video: sideMax. No need to win when they cannot stay under the timeline)
+  const fits = widthLeft(noSide() ? 0 : sideLo) >= besideLo() + (place === "beside" || (place === "below" && !tall) ? 0 : SPARE);
+  const now = fits && !(tall && below > beside * 1.1 + (place === "below" ? -SPARE : SPARE)) ? "beside" : tall ? "below" : "none";
+  if (now !== place) { place = now; m.classList.toggle("below", now === "below"); renderTimelineSoon(); }
+  rootEl.style.setProperty("--vid-max", Math.max(h - belowH(BELOW_ROWS), VID_MIN_H) + "px");
   const clip = $("#clipPanel").offsetHeight;    // (0 while it is closed)
-  m.classList.toggle("noev", now && clip > 0 && over(1) - clip - gap < least);
+  const least = VID_MIN_H + (m.classList.contains("noev") ? SPARE_LINE : 0);
+  m.classList.toggle("noev", now === "none" || (now === "below" && clip > 0 && h - belowH(1) - clip - mainGap() < least));
   // a window too small even for that cuts off the bottom, or the top while the clip panel is open: that is the last part
   m.scrollTop = clip ? m.scrollHeight : 0;
 }
@@ -1768,8 +1810,9 @@ video.addEventListener("loadedmetadata", () => setShape(video.videoWidth, video.
 // the main area got wider or narrower (window, left column): the Events column keeps its width while the video keeps its
 // minimum, and the list may move beside or under the video (also when the parts above/below the video change height, e.g.
 // once the timeline is drawn, and when the clip panel opens or grows: is there still room for Events?)
-const layoutObs = new ResizeObserver(() => { pickLayout(); setEvW(evPref(), false); });
+const layoutObs = new ResizeObserver(() => { pickLayout(); setEvW(evPref()); });
 for (const s of ["#main", "#gameHead", "#filters", "#tlwrap", "#clipPanel"]) layoutObs.observe($(s));
 delete prefs.evH;   // (the old events height, from when the list was under the timeline)
-updateSideMin(); setSideW(prefs.sideW, false); refitEv();
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { refitSide(); refitEv(); pickLayout(); });
+const refit = () => { measureEv(); refitSide(); setEvW(evPref()); };
+refit();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);

@@ -217,6 +217,12 @@ with sync_playwright() as p:
     early, moved = opened(zed, click(zed)); tall = pg.evaluate("$('#stage').clientHeight")
     ok(early and not moved and tall > wide + 50, f"a tall window, a 4:3 game of an older version after a 16:9 one (picture {wide} -> {tall}px high): {brief(moved)}")
     pg.screenshot(path=str(SHOTS / "ui_opened_tall.png"))
+    # a small window, where the left column steps aside: that is so from the first picture on, too - the window opens, and another
+    # game is opened
+    pg.set_viewport_size({"width": 700, "height": 440}); settle(pg); pg.evaluate("__film.length = 0")
+    early, moved = opened(kaisa, lambda: pg.goto(BASE + "/")); gone = lambda: pg.evaluate("!$('#side').checkVisibility({visibilityProperty: true}) && $('#evcol').checkVisibility({visibilityProperty: true})")
+    ok(early and not moved and gone(), f"the window opens small, without room for the left column: it is not there from the first picture on ({brief(moved)})")
+    early, moved = opened(ahri, lambda: (pg.click("#btnSide"), click(ahri)())); ok(early and not moved and gone(), f"... and the same when another game is opened there: {brief(moved)}")
     # zoomed in before the video has loaded: it stays zoomed in (it went back to the whole game)
     pg.set_viewport_size({"width": 1280, "height": 560}); settle(pg); view = []
     def zoom_in():
