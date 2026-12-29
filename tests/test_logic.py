@@ -1,6 +1,8 @@
 """Two things that need no game and no browser:
 - multikills are the ones the game itself reports (its "Multikill" events), not worked out from kill times;
 - config.json holds only what differs from the defaults, so better defaults reach people who did not choose otherwise."""
+import contextlib
+import io
 import json
 import os
 import re
@@ -593,6 +595,45 @@ stop.set(); waiting.join(30)
 ok(not waiting.is_alive() and record("g5").get("resultAsked") is None, "at start: waits for the client until Voidrec closes")
 logged = "".join(p.read_text(encoding="utf-8") for p in (PROJ / "logs").glob("*.log"))
 ok("secret-word" not in logged, "result: the password is never logged")
+
+# ---------------------------------------------------------------- a game of an older version: what its video is like
+# The page draws everything in its final place before the video has loaded, so it has to be told the video's length and shape.
+# Older versions did not write all of it down: it is looked up when such a game is opened, once.
+from voidrec import server as viewer             # noqa: E402
+
+page, looked, real = viewer.app.test_client(), [], viewer.probe
+(PROJ / "games").mkdir(exist_ok=True)
+(PROJ / "games" / "old.mp4").write_bytes(b"a video")
+game("old", video={"file": "old.mp4", "offset": 2.0, "fps": 50.0, "duration": 99.5, "size": 7}, players=[{"champion": "Ahri"}])
+
+
+def look(path, timeout=None):
+    looked.append(timeout)
+    if len(looked) == 1:
+        raise subprocess.TimeoutExpired("ffmpeg", timeout)         # (a drive that has to wake up first)
+    storage.save_game({**record("old"), "result": "Win"})          # (its result arrives at this very moment)
+    return {"duration": 99.504, "fps": 50.0, "width": 2560, "height": 1440}
+
+
+viewer.probe = look
+try:
+    storage.MOVING.set()
+    moving = page.get("/api/games/old")
+    storage.MOVING.clear()
+    ok(moving.status_code == 200 and not looked, "an older game while the videos are being moved: its video is left alone (Windows cannot move an open file)")
+    with contextlib.redirect_stdout(io.StringIO()) as logged:
+        slow = page.get("/api/games/old")
+    ok(slow.status_code == 200 and slow.json["video"]["duration"] == 99.5 and 0 < looked[0] <= 5 and "picture size of the video of old (TimeoutExpired" in logged.getvalue(),
+       f"an older game whose video cannot be looked at: opens all the same, soon, and the log says so ({slow.status_code}, given {looked[0]} s)")
+    got = page.get("/api/games/old").json
+    kept = record("old")
+    ok([got["video"].get(k) for k in ("width", "height", "duration", "offset")] == [2560, 1440, 99.504, 2.0] and kept["video"] == got["video"],
+       f"an older game: the size of the picture is looked up when it is opened, and written down: {kept['video']}")
+    ok(kept["result"] == got["result"] == "Win", "... and a result that arrived meanwhile is not lost")
+    page.get("/api/games/old")
+    ok(len(looked) == 2, f"... and never looked up again ({len(looked) - 1} time)")
+finally:
+    viewer.probe = real
 
 # ---------------------------------------------------------------- an install from before the rename (lolrec)
 from voidrec import oldname                      # noqa: E402

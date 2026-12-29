@@ -129,9 +129,9 @@ with sync_playwright() as p:
     pg.route("**/api/games", lambda r: r.fulfill(json=[])); pg.route("**/api/clips", lambda r: r.fulfill(json=[]))
     pg.goto(BASE + "/"); until(pg, "!!document.querySelector('#glist .item.sub')"); settle(pg)
     first=pg.evaluate("""(() => { const see=s=>getComputedStyle(document.querySelector(s)).visibility;
-        return {filters: see('#filters'), playhead: see('#playhead'), row: getComputedStyle(document.querySelector('#glist .item')).cursor,
+        return {title: document.querySelector('#title').textContent, filters: see('#filters'), playhead: see('#playhead'), row: getComputedStyle(document.querySelector('#glist .item')).cursor,
                 off: ['btnPlay','btnMute','vol','zin','zout','zfit'].every(i => document.getElementById(i).disabled)}; })()""")
-    ok(first=={"filters":"hidden","playhead":"hidden","row":"default","off":True}, f"before the first game: no empty filter buttons or playhead, controls greyed out, the empty note is not clickable: {first}")
+    ok(first=={"title":"No games yet","filters":"hidden","playhead":"hidden","row":"default","off":True}, f"before the first game: it says so, no empty filter buttons or playhead, controls greyed out, the empty note is not clickable: {first}")
     pg.screenshot(path=str(SHOTS / "layout_first_run.png"))
     pg.close()
 

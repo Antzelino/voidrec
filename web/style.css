@@ -15,6 +15,10 @@ button, select, input { font: inherit; color: var(--text); }
 h1 { margin: 0; font-size: 17px; font-weight: 600; }
 h3 { margin: 14px 0 2px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .sub { color: var(--muted); font-size: 12px; }
+/* The window's contents appear in one go, when the first game has been drawn (app.js then takes the class away). They came one
+   by one, and what came later pushed the rest aside. If it takes longer than a second, whatever is there is shown. */
+.opening > body > * { animation: opening 1s step-end; }
+@keyframes opening { from { opacity: 0; } to { opacity: 1; } }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .grow { flex: 1; }
 .hint { color: var(--muted); font-size: 12px; }

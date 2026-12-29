@@ -258,6 +258,20 @@ every point is answered (fixed, or explained why not).
   `status.request_show` -> `show` in the status -> app.js `useStatus`. The page hears of every status change at once: it keeps
   the event stream `/api/status/events` open (`status.wait_change`; the browser reconnects by itself after a restart), and
   `loadStatus()` looks once (on window focus; tests call it too). There is no polling of the status any more.
+- **Opening a game draws everything in its final place at once** (`openGame` in app.js; Dec 2026). The video's length (`S.len`), its
+  shape (`setShape`) and where it starts come from the game's record (`video`: `duration`, `width`, `height`, `offset`), never from
+  the `<video>` element: that knows them only 60-180 ms later, and everything moved then - the timeline by up to 4 px (the video
+  runs 3-4 s longer than the game), and in a tall window a game of another shape pushed all that is under the video 120 px down.
+  The browser's own length counts only when it is more than 0.1 s off (a video cut with another program; on the owner's games the
+  two differ by at most 4 ms). What an older version did not write down, `/api/games/<id>` looks up once, when the game is opened
+  (`_look_at_video`, ~0.1 s). `test_ui.py` holds the video back and looks at every frame.
+- **The window's contents appear in one go** (`.opening` in style.css, taken away at the end of the start in app.js; Dec 2026): when the
+  first game is drawn, the lists and the storage text are there and the status has been looked at once - 0.25 s after the page
+  starts to load with the owner's 82 games, 0.4 s the first time. Shown as they came, the header said "No games yet" until the
+  games were listed, the left column then widened for its rows (320 -> 383 px) and pushed everything aside, and the line above
+  Settings moved up 28 px. After a second whatever is there is shown. The header claims nothing before the games are known
+  (`firstLook`); if they cannot be read (the games folder's drive is not there: 503 with the reason, `_missing_games_folder`),
+  it says so and looks again every 10 s.
 - The page's frame loop (`tick` in app.js: playhead, highlighted event, clock) runs at every frame only while the video plays,
   seeks or is dragged, else every 250 ms; `wake()` starts frames. (At every frame always, the window cost ~1.5% of a core just
   being on screen.) The History list is rebuilt only when its rows changed (rebuilt every 10 s, it ate clicks).

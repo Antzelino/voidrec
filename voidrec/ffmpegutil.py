@@ -40,14 +40,14 @@ def find_ffmpeg():
     return path
 
 
-def probe(path) -> dict:
+def probe(path, timeout=60) -> dict:
     """{duration, fps, width, height} of a video file (any key may be missing)."""
     ff = find_ffmpeg()
     if not ff:
         return {}
     # stdin here and below: see Capture._mux - an ffmpeg that inherits Voidrec's standard input can freeze
     r = subprocess.run([ff, "-hide_banner", "-nostdin", "-i", str(path)], stdin=subprocess.DEVNULL, capture_output=True,
-                       text=True, errors="replace", creationflags=_NOWIN, timeout=60)
+                       text=True, errors="replace", creationflags=_NOWIN, timeout=timeout)
     text = r.stderr or ""
     out = {}
     m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", text)

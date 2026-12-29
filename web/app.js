@@ -136,8 +136,9 @@ const S = {
   cfg: {seekLead: 3, clipBefore: 8, clipAfter: 4, ffmpeg: true},
   games: [], cur: null, shown: [], hits: [], hot: null,
   v0: 0, v1: 1,          // visible window of the timeline, in game seconds
+  len: null,             // how long the current game's video is, in seconds (null: there is none, or nobody knows yet)
   clip: null,            // {a, b} in game seconds
-  drag: null, ovdrag: null, pendingSeek: null, lastJob: null,
+  drag: null, ovdrag: null, lastJob: null,
 };
 const video = $("#video");
 let scrubTarget = null, previewEnd = null, lastClock = "";
@@ -150,8 +151,8 @@ const fps = () => (S.cur && S.cur.video && S.cur.video.fps) || 60;
 const v2g = v => v - offset();
 function vidDur() { return (S.cur && S.cur.video && isFinite(video.duration) && video.duration > 0) ? video.duration : null; }
 function domain() {
-  const off = offset(), d0 = Math.max(0, -off), vd = vidDur();
-  const d1 = vd != null ? vd - off : ((S.cur && S.cur.duration) || 1);
+  const off = offset(), d0 = Math.max(0, -off);
+  const d1 = S.len ? S.len - off : ((S.cur && S.cur.duration) || 1);
   return [d0, Math.max(d1, d0 + 1)];
 }
 // the time of the video frame nearest to game time g (what you will actually land on)
@@ -434,37 +435,42 @@ function renderHeader(resultCame = false) {
   $("#titleIcon").innerHTML = g.champion ? icon(g.champion, "champion", 44) : "";
 }
 
-async function openGame(id, seekG) {
+// Everything is drawn in its final place at once: how long the video is, its shape and where it starts are in the game's
+// record. The browser only knows them when it has loaded the video, a moment later, and what was drawn moved a little then.
+async function openGame(id) {
   previewEnd = null; scrubTarget = null; S.clip = null;
   let g;
   try { g = await api(`/api/games/${enc(id)}`); } catch (e) { toast(e.message, true); return; }
-  S.cur = g; S.pendingSeek = seekG ?? null;
+  S.cur = g; S.len = (g.video && g.video.duration) || null;
   document.querySelectorAll("#glist .item").forEach(e => e.classList.toggle("sel", e.dataset.id === id));
   renderHeader();
   const nv = $("#novideo");
   if (g.video && moveBusy) {
     unloadVideo(); video.style.display = "none"; nv.hidden = false;
     nv.textContent = "Your videos are being moved to the new folder. This one plays again when that is done.";
-    fitView();
   } else if (g.video) {
     nv.hidden = true; video.style.display = "";
     video.src = `/api/games/${enc(id)}/video`;
-    [S.v0, S.v1] = [0, Math.max(1, g.duration || 1)]; S.fitPending = true;
+    if (offset() > 0) video.currentTime = startV();   // past the loading screen (the browser goes there as soon as it can)
   } else {
     unloadVideo(); video.style.display = "none"; nv.hidden = false;
     nv.textContent = g.status === "recording" ? "This game is still being recorded." : "No video for this game (events only).";
-    fitView();
   }
-  syncControls(); renderAll();
-  if (!g.video && S.pendingSeek != null) { ensureVisible(S.pendingSeek); S.pendingSeek = null; }
+  fitView(); syncControls(); renderAll();
+  if (g.video) setShape(g.video.width, g.video.height);
+  // (the list of events was still scrolled to where the last game's was, and slid from there to its place)
+  manualUntil = 0; updateActive(currentG()); centerActive(false);
 }
 
+// The browser has loaded the video and says how long it is. That counts only when the record did not know, or meant another
+// file (cut with another program, say): otherwise it is the same but for a few milliseconds, and nothing is drawn again.
 function onVideoMeta() {
-  if (!S.cur) return;
-  if (S.fitPending || !zoomed()) { fitView(); S.fitPending = false; }  // fit once the real video length is known
-  clampView(); renderTimeline();
-  if (S.pendingSeek != null) { const g = S.pendingSeek; S.pendingSeek = null; seekToG(g - S.cfg.seekLead, g); }
-  else if (offset() > 0 && video.currentTime < offset() - 0.02) video.currentTime = startV();  // skip the loading screen
+  const vd = vidDur();
+  if (vd == null || (S.len && Math.abs(vd - S.len) < 0.1)) return;
+  const whole = !zoomed();
+  S.len = vd;
+  if (whole) fitView();
+  renderTimeline();
 }
 video.addEventListener("loadedmetadata", onVideoMeta);
 video.addEventListener("durationchange", onVideoMeta);
@@ -1538,14 +1544,26 @@ $("#stInstall").onclick = async () => { await loadInstall(); openInstall(); };
 // the first time this copy is opened: ask, unless a game is being recorded (then the next time the window opens)
 loadInstall().then(i => { if (i && i.offer && !i.busy) openInstall(); });
 /* ============================================================ start */
+// The window has just been opened: list the games and open the newest. If they cannot be read (the drive they are on is not
+// there), it says so, and this is done again until they can.
+let listed = false;
+async function firstLook() {
+  try { await loadGames(); }
+  catch (e) { $("#title").textContent = "Your games cannot be shown"; $("#meta").textContent = e.message; return; }
+  listed = true;
+  const rest = [loadStorage().catch(() => {}), loadClips()];       // (they decide the size of the left column, too)
+  if (!S.cur) S.games.length ? await openGame(S.games[0].id) : clearGame();
+  await Promise.all(rest);
+}
 (async () => {
   try { S.cfg = Object.assign(S.cfg, await api("/api/config")); } catch {}
   $("#cpQuality").value = prefs.quality; $("#cpCustomWrap").hidden = prefs.quality !== "custom"; $("#cpCustom").value = prefs.custom;
   syncControls();
-  await refreshLists(); loadClips();
-  if (S.games.length) await openGame(S.games[0].id);
+  await firstLook();
+  await loadStatus();                                 // (the recorder's line at the bottom left)
+  rootEl.classList.remove("opening");                 // everything is in its place: show it (see style.css)
   wake();
-  setInterval(() => { if (!document.hidden) refreshLists().catch(() => {}); }, 10000);
+  setInterval(() => { if (!document.hidden) listed ? refreshLists().catch(() => {}) : firstLook(); }, 10000);
   followStatus();
   addEventListener("focus", () => loadStatus());      // (brought to the front by a notification click: act at once)
   api("/api/move").then(m => moveRunning(m) && followMove()).catch(() => {});   // (a move started before the page was opened)
@@ -1662,7 +1680,7 @@ function pickLayout() {
   const m = $("#main"), c = getComputedStyle(m), gap = parseFloat(c.rowGap) || 8;
   const fixed = ["#gameHead", "#filters", "#tlwrap"].reduce((h, s) => h + $(s).offsetHeight + gap, 0);
   const h = m.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom) - fixed - $("#transport").offsetHeight - gap;
-  const ar = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 16 / 9, w = mainW();
+  const ar = shape, w = mainW();
   // (splitW, not the handle's width as it is now: 0 under the timeline flipped the choice back and forth on every step of a
   // window resize near the switch point)
   const beside = Math.min(w - splitW() - evStart, h * ar);
@@ -1680,11 +1698,14 @@ function pickLayout() {
   m.scrollTop = clip ? m.scrollHeight : 0;
 }
 const cssPx = (el, prop) => parseFloat(getComputedStyle(el).getPropertyValue(prop)) || 0;
-function onVideoShape() {
-  if (video.videoWidth && video.videoHeight) rootEl.style.setProperty("--ar", `${video.videoWidth} / ${video.videoHeight}`);
+// The shape of the video's picture: from the game's record when the game is opened, and from the video itself once it has
+// loaded (not known: it stays as it was)
+let shape = 16 / 9;
+function setShape(width, height) {
+  if (width > 0 && height > 0) { shape = width / height; rootEl.style.setProperty("--ar", shape); }
   pickLayout();
 }
-video.addEventListener("loadedmetadata", onVideoShape);
+video.addEventListener("loadedmetadata", () => setShape(video.videoWidth, video.videoHeight));
 // the main area got wider or narrower (window, left column): the Events column keeps its width while the video keeps its
 // minimum, and the list may move beside or under the video (also when the parts above/below the video change height, e.g.
 // once the timeline is drawn, and when the clip panel opens or grows: is there still room for Events?)

@@ -6,8 +6,10 @@ import json
 import logging
 import os
 import socket
+import subprocess
 import sys
 import threading
+import time
 import traceback
 import webbrowser
 from pathlib import Path
@@ -24,7 +26,7 @@ from voidrec.config import BUNDLE, DATA, load_config, update_config
 from voidrec.ffmpegutil import find_ffmpeg, probe
 from voidrec.storage import (MOVING, delete_game, find_game, iter_games, library_path, plan_prune, prune, same_folder,
                             save_game, summarize, upgrade_games, usage)
-from voidrec.util import log
+from voidrec.util import log, short_error
 
 WEB = BUNDLE / "web"
 app = Flask(__name__, static_folder=str(WEB), static_url_path="/static")
@@ -37,6 +39,12 @@ def cfg():
 def err(msg, code=400):
     log(f"Viewer: {request.method} {request.path} was refused ({code}): {msg}")
     return jsonify({"error": msg}), code
+
+
+def _missing_games_folder():
+    """The games folder, if it is not there and cannot be made (its drive was unplugged, say); None if all is well."""
+    folder = cfg()["library_dir"]
+    return None if os.path.isdir(folder) else folder
 
 
 # ---------------------------------------------------------------- safety
@@ -58,10 +66,20 @@ def guard():
             abort(403)
 
 
+_no_folder_logged = 0.0
+
+
 @app.errorhandler(Exception)
 def failed(e):
+    global _no_folder_logged
     if isinstance(e, HTTPException):
         return e
+    folder = _missing_games_folder() if isinstance(e, OSError) else None
+    if folder:
+        if time.time() - _no_folder_logged > 600:       # (the page asks again every 10 s)
+            _no_folder_logged = time.time()
+            log(f"Viewer: the games folder cannot be opened: {folder} ({short_error(e)}).")
+        return jsonify({"error": f"The games folder {folder} cannot be opened. Is its drive connected?"}), 503
     log(f"Viewer: {request.method} {request.path} failed:\n" + traceback.format_exc().rstrip())
     return jsonify({"error": "something went wrong - see the log"}), 500
 
@@ -164,19 +182,31 @@ def _game_or_404(gid):
     return game
 
 
+# what the page has to know about a video before the browser has loaded it, to draw everything in its final place at once
+VIDEO_FACTS = ("fps", "duration", "width", "height")
+
+
+def _look_at_video(game):
+    """For a game recorded before all of VIDEO_FACTS were written down: take them from the video itself, once."""
+    gid = game["id"]
+    try:
+        info = probe(game["_video"], timeout=3)    # (not longer: the page shows the game only when this has answered)
+        found = {k: round(info[k], 3) for k in VIDEO_FACTS if info.get(k)}
+        if found:
+            game = _game_or_404(gid)               # (read again: its Win / Lose may have arrived meanwhile)
+            game["video"] = {**game["video"], **found}
+            save_game(game)
+    except (OSError, subprocess.SubprocessError) as e:
+        log(f"Could not note down the length and picture size of the video of {gid} ({short_error(e)}).")
+    return game
+
+
 @app.get("/api/games/<gid>")
 def api_game(gid):
     game = _game_or_404(gid)
     v = game.get("video")
-    if v and (not v.get("fps") or not v.get("duration")):  # games recorded by an older version
-        info = probe(game["_video"])
-        if info.get("fps") or info.get("duration"):
-            v["fps"] = round(info["fps"], 3) if info.get("fps") else v.get("fps")
-            v["duration"] = round(info["duration"], 3) if info.get("duration") else v.get("duration")
-            try:
-                save_game(game)
-            except OSError:
-                pass
+    if v and not all(v.get(k) for k in VIDEO_FACTS) and not MOVING.is_set():     # (Windows cannot move a file that is open)
+        game = _look_at_video(game)
     game["status"] = summarize(game)["status"]
     return jsonify({k: v for k, v in game.items() if not k.startswith("_")})
 

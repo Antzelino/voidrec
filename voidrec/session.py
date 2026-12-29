@@ -270,6 +270,7 @@ class Session:
                     video = {"file": dest.name, "offset": round(offset, 3),
                              "fps": round(info["fps"], 3) if info.get("fps") else None,
                              "duration": round(info["duration"], 3) if info.get("duration") else None,
+                             "width": info.get("width"), "height": info.get("height"),
                              "size": dest.stat().st_size}
                 except Exception as e:
                     log(f"WARNING: could not store the video ({e}); it is still at {out}\n" + traceback.format_exc().rstrip())

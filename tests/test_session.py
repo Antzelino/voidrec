@@ -118,6 +118,7 @@ assert abs(g["video"]["offset"] - (-(wall_start - T0))) < 0.5, (g["video"]["offs
 # (the game clock starts with this script; the recorder starts a little later, seconds later when the PC is busy)
 assert g["video"]["file"] == g["id"] + ".mp4" and (PROJ / "games" / g["video"]["file"]).is_file(), g["video"]
 assert g["video"]["duration"] > END.closes_at - wall_start - 0.7, (g["video"], END.closes_at - wall_start)
+assert (g["video"]["width"], g["video"]["height"]) == (640, 360), g["video"]      # (of the fake picture: the page needs it before the video has loaded)
 assert not (PROJ / "games" / ".recording" / "t1").exists(), "the recorder's working folder is cleaned up"
 assert g["result"] == "Win", g["result"]
 mine = g["players"][g["me"]["index"]]["scores"]

@@ -1,14 +1,14 @@
-"""The big browser test, part 1: timeline (filters, seeking, dragging, zoom, N/P, frame steps).
+"""The big browser test, part 1: timeline (filters, seeking, dragging, zoom, N/P, frame steps), and opening a game.
 (Clip export is in test_clips.py; History, event rows, player controls, deleting games and Settings in test_ui2.py.)"""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import PROJ, SHOTS, BASE, ffmpeg
+from common import PROJ, SHOTS, BASE, fake_recording, ffmpeg
 FFMPEG = ffmpeg()
-import json, re
+import json, re, subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from web import settle, watch
+from web import settle, until, watch
 
 errors, results = [], []
 def ok(c, m):
@@ -152,6 +152,94 @@ with sync_playwright() as p:
     ok(abs((V("v.currentTime") - t0) - 1 / 30) < 0.001, f"'.' steps exactly one frame ({(V('v.currentTime') - t0) * 1000:.2f} ms)")
     t1 = V("v.currentTime"); pg.keyboard.press(","); settle(pg)
     ok(abs((t1 - V("v.currentTime")) - 1 / 30) < 0.001, f"',' steps back exactly one frame ({(t1 - V('v.currentTime')) * 1000:.2f} ms)")
+
+    # ---------- opening a game: everything is drawn in its final place at once. The timeline used to be drawn as long as the
+    # game and was squeezed to the video's length when that had loaded, a moment later; in a tall window a video of another
+    # shape then moved all that is under it; and the list of events slid up from where the last game's was scrolled to.
+    # And the window itself opens in one go: "No games yet" stood there until the games were listed, the left column then
+    # got wider for its rows and pushed everything aside, and the line above Settings moved up when the status came.
+    # Every frame is looked at, and the video is held back until the game has been drawn.
+    FILM = """(() => { const film = window.__film = [], ch = new MessageChannel(), q = s => document.querySelector(s); let last = ''; window.__drawn = 0;
+      ch.port1.onmessage = () => {              // (a frame has just been drawn)
+        if (q('#main') && getComputedStyle(q('#main')).opacity === '1') {       // (else there is nothing to be seen yet)
+          const now = {game: typeof S !== 'undefined' && S.cur ? S.cur.id : null, title: q('#title').textContent, clock: q('#clock').textContent, 'list scrolled to': q('#mlist2').scrollTop};
+          document.querySelectorAll('#side, #side > *, #recStatus, #btnSettings, #main > *, #stage, #transport, #evcol, #tlwrap *').forEach((e, i) => { const r = e.getBoundingClientRect();
+            now[`${e.id || e.getAttribute('class')} (${i})`] = [r.left, r.top, r.width, r.height].map(x => Math.round(x * 10) / 10).join(' '); });
+          const text = JSON.stringify(now); if (text !== last) film.push({loaded: q('#video').readyState > 0, now});
+          last = text; }
+        window.__drawn++; requestAnimationFrame(next); };
+      const next = () => ch.port2.postMessage(0); requestAnimationFrame(next); })()"""
+    pg = watch(b.new_page(viewport={"width": 1280, "height": 560})); pg.add_init_script(FILM)
+    pg.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+    pg.add_init_script("localStorage.setItem('voidrec.prefs', JSON.stringify({sideW: 240}))")       # (a column narrower than its rows need)
+    status = {"app": "voidrec", "seq": 1, "recorder": True, "state": "waiting", "champion": None, "mode": None, "warning": None, "update": None, "library": 0, "version": None}
+    pg.route("**/api/status", lambda r: r.fulfill(json=status))
+    pg.route("**/api/status/events", lambda r: r.fulfill(content_type="text/event-stream", body=f"retry: 600000\ndata: {json.dumps(status)}\n\n"))
+    ahri, zed = "2026-12-06_21-30-00_Ahri", "2026-12-05_20-10-00_Zed"
+    kaisa = next((PROJ / "library/games").glob("*KaiSa.json")).stem
+    def record(gid, change):
+        f = PROJ / "library/games" / f"{gid}.json"; g = json.loads(f.read_text(encoding="utf-8")); change(g["video"]); f.write_text(json.dumps(g), encoding="utf-8")
+    before = []       # (what the header said, while something else could be seen than the game)
+    def opened(gid, act, meanwhile=lambda: None):
+        """Open the game with `act`; the video is let go when the game has been drawn (and `meanwhile` done). What was
+        drawn differently after the first frame that showed the game?"""
+        held, hold = [], [True]
+        pg.route("**/api/games/*/video", lambda r: held.append(r) if hold else r.continue_())
+        act(); until(pg, f"typeof S !== 'undefined' && S.cur && S.cur.id === '{gid}' && __film.some(f => f.now.game === '{gid}')")
+        n = pg.evaluate("__drawn"); until(pg, f"__drawn > {n} + 5"); meanwhile()
+        hold.clear()
+        for r in held: r.continue_()
+        until(pg, "video.readyState >= 2 && !video.seeking"); settle(pg)
+        film = pg.evaluate("__film.splice(0)"); states = [f for f in film if f["now"]["game"] == gid]; first = states[0]["now"]
+        moved = {k: f"{first.get(k)} -> {f['now'].get(k)}" for f in states[1:] for k in {**first, **f["now"]} if first.get(k) != f["now"].get(k)}
+        before.append([f["now"]["title"] for f in film if f["now"]["game"] != gid])
+        return not states[0]["loaded"], moved
+    click = lambda gid: (lambda: pg.click(f"#glist .item[data-id='{gid}'] .champ"))
+    brief = lambda moved: f"{len(moved)} moved {dict(list(moved.items())[:4])}"
+    early, moved = opened(kaisa, lambda: pg.goto(BASE + "/"))
+    ok(early and not moved, f"the window opens: its game is drawn in its final place before the video has loaded ({brief(moved)})")
+    col = pg.evaluate("[$('#side').clientWidth, sideLo, $('#recText').textContent]")
+    ok(before[0] == [] and col[0] > 260 and col[2].startswith("Recorder on"), f"... and there was nothing to be seen before it (the header said {before[0]}), although its rows need a wider column than it was left with ({col[0]}px, not 240)")
+    pg.click("#tgOthers"); pg.evaluate("video.currentTime = video.duration - 1"); settle(pg)
+    low = pg.evaluate("$('#mlist2').scrollTop"); pg.evaluate("__film.length = 0")
+    early, moved = opened(ahri, click(ahri))
+    ok(early and low > 60 and not moved, f"a click on another game in History: the same, also its list of events (the last one was scrolled to {low:.0f}): {brief(moved)}")
+    at = V("v.currentTime"); ok(abs(at - _off) < 0.05 and "Game 0:00" in pg.inner_text("#clock"), f"... and it is past the loading screen (video t={at:.2f}, offset {_off})")
+    # a tall window, and a 4:3 game saved by an older version, which wrote down neither the video's length nor its shape
+    pg.set_viewport_size({"width": 1000, "height": 1700}); settle(pg)
+    wide = pg.evaluate("$('#stage').clientHeight")
+    src = fake_recording("shape", ["-f", "lavfi", "-i", "testsrc2=size=640x480:rate=30", "-t", "20.97", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-g", "60", "-crf", "36"])
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", str(src), "-c", "copy", "-movflags", "+faststart", str(PROJ / "games" / f"{zed}.mp4")], check=True, stdin=subprocess.DEVNULL)
+    def older(v):
+        for k in ("fps", "duration", "width", "height"): v.pop(k, None)
+        v["size"] = (PROJ / "games" / f"{zed}.mp4").stat().st_size
+    record(zed, older); pg.evaluate("__film.length = 0")
+    early, moved = opened(zed, click(zed)); tall = pg.evaluate("$('#stage').clientHeight")
+    ok(early and not moved and tall > wide + 50, f"a tall window, a 4:3 game of an older version after a 16:9 one (picture {wide} -> {tall}px high): {brief(moved)}")
+    pg.screenshot(path=str(SHOTS / "ui_opened_tall.png"))
+    # zoomed in before the video has loaded: it stays zoomed in (it went back to the whole game)
+    pg.set_viewport_size({"width": 1280, "height": 560}); settle(pg); view = []
+    def zoom_in():
+        r = pg.locator("#lanes").bounding_box(); pg.mouse.move(r["x"] + r["width"] / 2, r["y"] + 40); pg.mouse.wheel(0, -400)
+        until(pg, "zoomed()"); view.extend(pg.evaluate("[S.v0, S.v1]"))
+    opened(ahri, click(ahri), zoom_in)
+    ok(view and pg.evaluate("[S.v0, S.v1]") == view, f"zoomed in before the video had loaded: that stays ({view} -> {pg.evaluate('[S.v0, S.v1]')})")
+    # a video that is not as long as its record says (cut with another program): the timeline ends where the video does
+    record(zed, lambda v: v.update(duration=12.5)); opened(zed, click(zed))
+    end = pg.evaluate("[S.v0, S.v1, video.duration - S.cur.video.offset]")
+    ok(end[0] == 0 and abs(end[1] - end[2]) < 0.01, f"a video longer than its record says: once it has loaded, the timeline shows all of it ({end[1]:.2f} of {end[2]:.2f} s)")
+
+    # opening the window takes longer than a second: what is there is shown, and nothing is claimed about the games
+    pg = watch(b.new_page(viewport={"width": 1280, "height": 700})); pg.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+    held, hold = [], [True]; pg.route("**/api/games", lambda r: held.append(r) if hold else r.continue_())
+    header = lambda: pg.evaluate("[$('#title').textContent, $('#meta').textContent, $('#btnPlay').disabled]")
+    pg.goto(BASE + "/"); shown = until(pg, "getComputedStyle($('#main')).opacity === '1'"); said = header()
+    ok(shown and held and said == ["", "", True], f"the list of games takes long: the window shows itself after a second, without saying there are none: {said}")
+    # the games cannot be read (their drive is not there): it says so, and opens one by itself when they can (looked for every 10 s)
+    held.pop().fulfill(status=503, json={"error": "The games folder Z:\\games cannot be opened. Is its drive connected?"}); until(pg, "$('#title').textContent !== ''"); said = header()
+    ok(said == ["Your games cannot be shown", "The games folder Z:\\games cannot be opened. Is its drive connected?", True], f"the games cannot be read: the window says why: {said}")
+    hold.clear(); pg.evaluate("firstLook()"); until(pg, "S.cur && listed"); settle(pg)
+    ok(header()[0] == "Kai'Sa - Win" and not header()[2] and pg.evaluate("$('#storageText').textContent").startswith("3 games"), f"... and when they can, the newest is opened: {header()}")
 
     b.close()
 

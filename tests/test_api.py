@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import PROJ, BASE, UNWRITABLE, DESKTOP_LOG, ffmpeg
+from common import PROJ, BASE, SLOT, UNWRITABLE, DESKTOP_LOG, ffmpeg
 FFMPEG = ffmpeg()
 import json, requests, shutil, time
 from pathlib import Path
@@ -215,6 +215,17 @@ ok(requests.get(B + "/api/games").json() == [] and record(newest).exists(), "a v
 rename(lib.parent / "elsewhere.mp4", lib / f"{newest}.mp4")
 ok(len(requests.get(B + "/api/games").json()) == 1, "...and it comes back with the video")
 ok(requests.get(B + "/api/games/..%2F..%2Fconfig").status_code == 404, "game id path traversal -> 404")
+
+# --- the games folder is not there (its drive was unplugged): the answer says which folder, instead of "see the log"; the log
+# says it too, but not every time the page asks (every 10 s)
+good = cf.read_text(encoding="utf-8")
+cf.write_text(json.dumps({**json.loads(good), "library_dir": UNWRITABLE}), encoding="utf-8")
+gone = [requests.get(B + p) for p in ("/api/games", "/api/storage", "/api/games")]
+cf.write_text(good, encoding="utf-8")
+ok([r.status_code for r in gone] == [503] * 3 and all(r.json()["error"] == f"The games folder {UNWRITABLE} cannot be opened. Is its drive connected?" for r in gone),
+   f"no games folder: the answer says so: {gone[0].json()['error']}")
+said = [ln for ln in (PROJ.parent / f"viewer{SLOT}.log").read_text(encoding="utf-8").splitlines() if "the games folder cannot be opened" in ln]
+ok(len(said) == 1 and requests.get(B + "/api/games").status_code == 200, f"... and the log says it once: {said}")
 
 # --- a game saved by an earlier version (a folder with game.json + video.mp4) is moved over
 old = "2020-01-02_03-04-05_Ashe"
