@@ -11,6 +11,7 @@
 <!-- icons: flat, drawn in the text colour (fill: currentColor); the gear is computed, 8 identical tapered teeth -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-minus" viewBox="0 0 12 12"><path d="M1 5h10v2H1z"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 12 12"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
   <symbol id="i-plus" viewBox="0 0 12 12"><path d="M5 1h2v4h4v2H7v4H5V7H1V5h4z"/></symbol>
   <symbol id="i-play" viewBox="0 0 16 16"><path d="M2.5 1.5v13L13.5 8z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 16 16"><path d="M2.8 1.8h4v12.4h-4zM9.2 1.8h4v12.4h-4z"/></symbol>
@@ -264,7 +265,7 @@
 <!-- Voidrec's license and those of what is inside it (Settings > Licenses) -->
 <dialog id="dlgLicenses" aria-labelledby="licTitle">
   <div class="dlg-head"><b id="licTitle">Licenses</b><span class="grow"></span><button class="btn sm" id="licClose"><span class="t">Close</span></button></div>
-  <pre id="licText"></pre>
+  <div class="fades"><div id="licList" tabindex="-1"></div></div>
 </dialog>
 
 <!-- what the mouse and the keys do (the "keyboard" button by the player controls, or the ? key) -->

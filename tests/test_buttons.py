@@ -75,6 +75,20 @@ GAPS = """async ([b64, rects, s]) => {   // s: the zoom of the page in the scree
 }"""
 
 
+# Settings > Licenses, every license unfolded: how far each text is from the left and the right edge of its window (right: where
+# nearly all of its lines end), lines the window broke although they are not longer than 80 characters, and how far the row's ends are
+# from where the header's begin and end
+LICENSES = """() => { const box = document.querySelector('#dlgLicenses').getBoundingClientRect(), at = s => document.querySelector(s).getBoundingClientRect();
+  for (const d of licList.children) d.open = true;
+  updateFades(licList);
+  return [...licList.children].map(d => { const pre = d.querySelector('pre'), all = document.createRange(), lines = {}; all.selectNodeContents(pre);
+    for (const c of all.getClientRects()) if (c.width > 1) { const l = lines[Math.round(c.top)] ||= [1e9, 0]; l[0] = Math.min(l[0], c.left); l[1] = Math.max(l[1], c.right); }
+    const drawn = Object.values(lines), ends = drawn.map(l => l[1]).sort((a, b) => a - b), text = pre.textContent.split('\\n').filter(l => l.trim());
+    const row = d.querySelector('summary'), long = text.filter(l => l.trimEnd().length > 80).length;
+    return [row.children[1].textContent, Math.round(Math.min(...drawn.map(l => l[0])) - box.left), Math.round(box.right - ends[Math.floor(ends.length * .95)]),
+      Math.max(0, drawn.length - text.length - long), Math.abs(row.children[0].getBoundingClientRect().left - at('#licTitle').left) + Math.abs(row.lastElementChild.getBoundingClientRect().right - at('#licClose').right)]; }); }"""
+
+
 # braces on purpose: ask() returns a promise that settles only when the box is answered, and evaluate() would wait for it
 OPEN_ASK = "() => { document.getElementById('dlgSettings').close(); ask('Delete?', 'x'); }"
 
@@ -227,6 +241,11 @@ with sync_playwright() as p:
             looks = [wide(w, h) for w in [*range(mid + 8, mid - 9, -1), *range(mid - 8, mid + 9)]]
             turns = [x["at"] for i, x in enumerate(looks) if not i or x["at"] != looks[i - 1]["at"]]; most = max(x["out"] for x in looks)
             ok(turns == [*order, order[0]] and most < 0.05, f"at {int(scale * 100)}% zoom, a window {high}px high, its edge pulled over {at}px and back: {' -> '.join(turns)}, and nothing sticks out ({most:.2f}px at most)")
+        # the Licenses window: as much room at the left of each text as at the right, and no line broken that need not be
+        wide(1500, 900); pg.evaluate("openSettings()"); pg.click("#stLicenses"); pg.wait_for_selector("#dlgLicenses[open]"); settle(pg)
+        lic = pg.evaluate(LICENSES)
+        off = [x for x in lic if abs(x[1] - x[2]) > 8 or x[3] or x[4] > 1]
+        ok(len(lic) > 10 and not off, f"at {int(scale * 100)}% zoom, {len(lic)} licenses each lie in the middle of their window (name, left, right, broken lines, row off by): {off}")
         pg.close()
         zoomed.close()
         # (a fingerprint of every single measurement: when the measuring code is changed, it must stay the same - then the

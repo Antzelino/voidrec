@@ -1,25 +1,26 @@
-Voidrec is free software under the GNU General Public License v3.0 (its full text follows
-this notice, then the licenses of Python and of the Python packages inside voidrec.exe).
+Voidrec is free software under the GNU General Public License v3.0.
 Source code: https://github.com/Antzelino/voidrec
 
-FFmpeg
-------
-voidrec.exe contains ffmpeg.exe, a slim build of FFmpeg 9.0.2 (https://ffmpeg.org) with the
-x264 encoder (https://www.videolan.org/developers/x264.html). It is a separate program that
+FFmpeg 9.0.2
+------------
+voidrec.exe contains ffmpeg.exe, a slim build of FFmpeg 9.0.2
+(https://ffmpeg.org) with the x264 encoder
+(https://www.videolan.org/developers/x264.html). It is a separate program that
 Voidrec starts.
 
-Copyright (c) 2000-2026 the FFmpeg developers. x264 is copyright (c) the x264 project. Both
-are used under the GNU General Public License, version 2 or later; this build is passed on
-under version 3.
+Copyright (c) 2000-2026 the FFmpeg developers. x264 is copyright (c) the x264
+project. Both are used under the GNU General Public License, version 2 or
+later; this build is passed on under version 3, which is Voidrec's license
+too.
 
 The source code of FFmpeg and x264:
   https://github.com/Antzelino/voidrec/releases/tag/ffmpeg-9.0.2
 Our change to FFmpeg (window capture) and how it is built:
   https://github.com/Antzelino/voidrec/tree/main/tools/ffmpeg-build
 
-Built into it as well: the Intel Video Processing Library (libvpl, MIT license, below) and
-the interface headers of NVIDIA (nv-codec-headers) and AMD (AMF), both under the MIT
-license.
+Built into it as well: the Intel Video Processing Library (libvpl, MIT
+license, below) and the interface headers of NVIDIA (nv-codec-headers) and AMD
+(AMF), both under the MIT license.
 
 libvpl
 ------

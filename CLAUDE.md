@@ -203,9 +203,13 @@ every point is answered (fixed, or explained why not).
   Releases: `.github/workflows/release.yml`, run by hand, makes a draft; the owner publishes. It downloads the slim ffmpeg
   from a pre-release named in `.github/ffmpeg-release.json` (change both after rebuilding it) and installs
   `.github/constraints.txt` (keep in step with this PC's packages). Steps: `docs/developing.md`, "Releasing".
-- `voidrec/licenses.py` - the text of Settings > Licenses: `THIRD-PARTY.txt` (ffmpeg), `LICENSE`, `THIRD-PARTY-PYTHON.txt` (Python and the
+- `voidrec/licenses.py` - Settings > Licenses, one part (name, version, license in short, text) for each program: `THIRD-PARTY.txt` (ffmpeg), `LICENSE`, `THIRD-PARTY-PYTHON.txt` (Python and the
   libraries built into it; by hand, check it when Python's version changes) and the packages' own license files, collected at
   every build. A new package in the exe must be added to `PACKAGES` there; `build.py` stops otherwise.
+  The window (`#dlgLicenses`, Dec 2026) has a row for each, which unfolds its text as it was written: fixed line breaks, up to 80
+  characters, so the window is as wide as that and each text is centred by where most of its lines end (`textWidth` in app.js; one
+  long text at the left of a wider window looked lopsided). `test_buttons.py` measures it at every zoom step. Lines of our own in
+  `THIRD-PARTY.txt`: at most 78 characters; its underlined headings are the rows (`THIRD_PARTY` names their licenses).
 - `voidrec/clips.py`, `ffmpegutil.py` - frame-accurate clip export (ffmpeg bundled via imageio-ffmpeg). Balanced/Best are CRF with a
   bitrate ceiling taken from that stretch of the recording; "fit under N MB" is a limit, not a goal (two-pass only if needed).
   `run_ffmpeg` runs at below normal priority (a clip can be made while a game is played) and in Voidrec's job (it ends with Voidrec).

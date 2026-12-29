@@ -182,10 +182,10 @@ try:
     html = requests.get(BASE + "/").text
     ok("Voidrec" in html and requests.get(BASE + "/static/app.js").status_code == 200
        and requests.get(BASE + "/static/style.css").status_code == 200, "the web viewer files are inside the exe")
-    lic = requests.get(BASE + "/licenses").text
+    parts = requests.get(BASE + "/licenses").json(); lic = "\n".join(p["text"] for p in parts)
     ok("x264" in lic and "GNU GENERAL PUBLIC LICENSE" in lic, "the licenses are inside the exe")
     from voidrec.licenses import PACKAGES
-    ok(all(w in lic for w in ("PYTHON SOFTWARE FOUNDATION LICENSE", "OpenSSL", "Zstandard", *(f"\n{p} " for p in PACKAGES))),
+    ok(all(w in lic for w in ("PYTHON SOFTWARE FOUNDATION LICENSE", "OpenSSL", "Zstandard")) and {"Python", *PACKAGES} <= {p["name"] for p in parts if p["version"] and p["license"]},
        "...with those of Python and of every package in it")
     ok(requests.get(BASE + "/api/config").json().get("ffmpeg") is True, "it has its own ffmpeg")
     import re

@@ -91,8 +91,8 @@ def main(argv=None) -> int:
         ver = {"version": None}
     (STAGE / "version.json").write_text(json.dumps({**ver, "built": built}))
 
-    from voidrec.licenses import PACKAGES_FILE, packages_text
-    (STAGE / PACKAGES_FILE).write_text(packages_text(), encoding="utf-8")
+    from voidrec.licenses import PACKAGES_FILE, packages
+    (STAGE / PACKAGES_FILE).write_text(json.dumps(packages()), encoding="utf-8")
 
     sep = ";"
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile", "--noconsole",

@@ -123,7 +123,7 @@ def index():
 
 @app.get("/licenses")
 def licenses():
-    return Response(licensetext.text(), mimetype="text/plain")
+    return jsonify(licensetext.parts())
 
 
 @app.get("/favicon.ico")

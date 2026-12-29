@@ -604,7 +604,8 @@ function updateFollowBtn() {
     btn.dataset.side = side; btn.className = "btn " + side; btn.innerHTML = label((above ? "\u2191 " : "\u2193 ") + "Follow video");
   }
 }
-// a short fade at a list's top / bottom edge while there are more rows that way (History, Clips, Events)
+// a short fade at a list's top / bottom edge while there are more rows that way (History, Clips, Events, Licenses)
+const licList = $("#licList");
 function updateFades(list) {
   const w = list.parentElement, t = list.scrollTop;
   w.classList.toggle("up", t > 1);
@@ -614,7 +615,7 @@ function updateFades(list) {
   w.classList.toggle("full", !!last && last.offsetTop + last.offsetHeight >= list.clientHeight);
 }
 // looked at again whenever a list is scrolled, resized (or shown) or filled anew
-for (const list of [evList, $("#glist"), $("#clist")]) {
+for (const list of [evList, $("#glist"), $("#clist"), licList]) {
   const update = () => updateFades(list);
   list.addEventListener("scroll", update, {passive: true});
   new ResizeObserver(update).observe(list);
@@ -1525,11 +1526,31 @@ async function showCleanupPlan() {
     };
   } catch {}
 }
+// how wide a license's text looks: where nearly all of its lines end, and the longest, in characters (style.css puts it in the middle).
+// A line of more than 80, which the window has no room for, does not count: it goes on in the next line
+function textWidth(text) {
+  const ends = text.split("\n").map(l => l.trimEnd().length).filter(n => n && n <= 80).sort((a, b) => a - b);
+  return `--most:${ends[Math.floor(ends.length * .95)] || 80};--longest:${ends.at(-1) || 80}`;
+}
 $("#stLicenses").onclick = async () => {
-  try { $("#licText").textContent = await (await fetch("/licenses")).text(); } catch (e) { return toast(e.message, true); }
-  $("#dlgLicenses").showModal(); $("#dlgLicenses").focus();   // (not Close: a key would ring it)
-  $("#licText").scrollTop = 0;
+  let parts; try { parts = await api("/licenses"); } catch (e) { return toast(e.message, true); }
+  licList.innerHTML = parts.map(p => `<details><summary><svg class="bi"><use href="#i-chevron"/></svg><span>${esc(p.name)}</span>`
+    + `<span class="sub">${esc(p.version)}</span><span class="grow"></span><span class="sub">${esc(p.license)}</span></summary><pre style="${textWidth(p.text)}">${esc(p.text)}</pre></details>`).join("");
+  licList.style.height = "";
+  $("#dlgLicenses").showModal();
+  licList.style.height = Math.ceil(licList.lastElementChild.getBoundingClientRect().bottom - licList.getBoundingClientRect().top) + "px";   // (as tall as all the rows, and it stays so: unfolding one moves nothing above it)
+  licList.scrollTop = 0; licList.focus();                     // (the keys scroll the text)
 };
+// a row unfolds its license; the row stays at the top while its text is scrolled, so it can be folded again from anywhere in it
+licList.addEventListener("click", e => {
+  const row = e.target.closest("summary")?.parentElement; if (!row) return;
+  if (row.open) licList.scrollTop = Math.min(licList.scrollTop, row.offsetTop);
+  if (e.detail) licList.focus();                              // (clicked, not Enter: Space scrolls on instead of folding it again)
+});
+licList.addEventListener("toggle", e => {
+  if (e.target.open) e.target.scrollIntoView({block: "nearest", behavior: "smooth"});
+  updateFades(licList);
+}, true);
 $("#licClose").onclick = () => $("#dlgLicenses").close();
 $("#btnSettings").onclick = openSettings;
 $("#stClose").onclick = () => $("#dlgSettings").close();

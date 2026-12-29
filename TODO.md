@@ -26,9 +26,11 @@ Things agreed on but not done yet.
 - **Voice chat in the recording.** Today the recording has only League's own sound. Riot's voice chat is played by another
   program; a second "process loopback" of that program could be mixed in, as an option. See `PLAN-native-app.md`, item 2.
 
-- **A better-looking Licenses window** (Settings > Licenses, `#dlgLicenses`). It does not look symmetrical: there is too much
-  empty space on the right side, at least at the owner's window size and zoom. Likely why: the license files have fixed line
-  breaks, so their lines end well before the window's edge. Look at it at several window sizes and zoom steps.
+- **As few dependencies as possible.** Go through everything Voidrec needs and remove or replace what can be, as far as it
+  reasonably goes: the Python packages (`requirements.txt`: requests, flask, psutil, imageio-ffmpeg; also
+  `requirements-build.txt` and `requirements-dev.txt`) and what else ends up inside `voidrec.exe`. Less to install and
+  update, a smaller exe, shorter license texts. Note what each one is used for first; keep one only where replacing it
+  would cost more than it saves. ffmpeg itself stays (our build is already cut down to what Voidrec uses).
 
 - **Themes** (low priority). Let users change the viewer's colours. Colours only: layout, sizes, fonts and the logo stay.
   Chosen in Settings, seen at once, kept with the viewer's preferences. Three levels, each building on the one before:

@@ -16,7 +16,7 @@ _REST = """frames => new Promise(done => {
     const busy = window.__busy > 0 || (typeof scrubTarget !== 'undefined' && scrubTarget != null)
       || [...document.querySelectorAll('video')].some(v => v.seeking || (v.getAttribute('src') && v.readyState < 1 && !v.error))
       || document.getAnimations().some(a => a.playState === 'running' && a.effect.getComputedTiming().endTime !== Infinity);
-    const at = [...document.querySelectorAll('#mlist2, #glist, #clist, #main, .st-grid')].map(e => e.scrollTop).join();
+    const at = [...document.querySelectorAll('#mlist2, #glist, #clist, #main, .st-grid, #licList')].map(e => e.scrollTop).join();
     still = !busy && at === last ? still + 1 : 0;
     last = at;
     if (still >= frames || ++tries > 900) done(); else requestAnimationFrame(step);

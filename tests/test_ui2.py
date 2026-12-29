@@ -177,12 +177,26 @@ with sync_playwright() as p:
     import re
     ok(re.fullmatch(r"v0\.\d+\+?", pg.inner_text("#stVersion")) is not None, f"the version is in the corner: {pg.inner_text('#stVersion')!r}")
     pg.click("#stLicenses"); pg.wait_for_selector("#dlgLicenses[open]")
-    lic = pg.inner_text("#licText")
+    lic = pg.text_content("#licList"); rows = pg.eval_on_selector_all("#licList summary", "e => e.map(x => [...x.querySelectorAll('span:not(.grow)')].map(s => s.textContent))")
     ok("x264" in lic and "GNU GENERAL PUBLIC LICENSE" in lic, "Settings > Licenses shows ffmpeg's notice and the license")
     sys.path.insert(0, str(PROJ)); from voidrec.licenses import PACKAGES   # (the copy in PROJ)
-    ok(all(w in lic for w in ("PYTHON SOFTWARE FOUNDATION LICENSE", "OpenSSL", "Zstandard", *(f"\n{p} " for p in PACKAGES))),
+    ok(all(w in lic for w in ("PYTHON SOFTWARE FOUNDATION LICENSE", "OpenSSL", "Zstandard")) and {"Python", *PACKAGES} <= {n for n, version, short in rows if version and short} and all(short for *_, short in rows),
        "...and those of Python and its packages")
-    pg.screenshot(path=str(SHOTS / "licenses.png"))
+    # a row for each program, which unfolds its license (one long text, all at the left of a wider window, until Dec 2026)
+    where = lambda: pg.evaluate("(() => { const r = document.querySelector('#dlgLicenses').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()")
+    row = lambda n: pg.evaluate("n => { const l = licList.getBoundingClientRect(), d = licList.children[n], s = d.querySelector('summary').getBoundingClientRect(); return {open: d.open, top: Math.round(s.top - l.top), below: Math.round(l.bottom - s.bottom)}; }", n)
+    pg.screenshot(path=str(SHOTS / "licenses.png")); box, last = where(), len(rows) - 1
+    ok(pg.evaluate("licList.scrollHeight <= licList.clientHeight && !licList.querySelector('[open]')"), "all rows are folded, and fit without scrolling")
+    pg.click("#licList summary >> nth=0"); settle(pg)
+    pg.screenshot(path=str(SHOTS / "licenses_open.png"))
+    ok(row(0)["open"] and where() == box, "a click unfolds a license, and the window stays where it is and as big as it was")
+    pg.keyboard.press("PageDown"); until(pg, "licList.scrollTop > 300"); settle(pg)
+    ok(row(0) == {"open": True, "top": 0, "below": row(0)["below"]} and pg.evaluate("licList.scrollTop") > 300, f"the keys scroll the text, under its row: {row(0)}")
+    pg.click("#licList summary >> nth=0"); settle(pg)
+    ok(not row(0)["open"] and row(0)["top"] == 0, f"...where a click folds it again: {row(0)}")
+    pg.click(f"#licList summary >> nth={last}"); settle(pg)
+    ok(row(last)["open"] and row(last)["below"] > 200, f"the last row's text comes into view: {row(last)}")
+    pg.click(f"#licList summary >> nth={last}"); settle(pg)
     pg.click("#licClose"); settle(pg); ok(not pg.is_visible("#dlgLicenses") and pg.is_visible("#dlgSettings"), "...and Close goes back to Settings")
     drive = pg.inner_text("#stLibDrive")
     ok(re.fullmatch(r"[\d.]+ [KMGT]B free", drive) is not None and pg.is_visible("#stLibDrive .meter") and pg.is_hidden("#stClipsDrive"),

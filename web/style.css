@@ -432,8 +432,21 @@ dialog { will-change: transform; }
 kbd { display: inline-block; min-width: 22px; padding: 0 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px;
       background: var(--panel2); color: var(--text); font: 600 12px/18px "Segoe UI", system-ui, sans-serif; text-align: center; }
 
-/* Settings > Licenses: a long plain text */
-#licText { margin: 0; padding: 14px; max-height: calc(100vh - 140px); overflow: auto; white-space: pre-wrap; font-size: 12px; }
+/* Settings > Licenses: a row for each program, which unfolds its license. The license texts have fixed line breaks (up to 80
+   characters): the window is as wide as they need, and each text lies in its middle, going by where most of its lines end
+   (--most, app.js textWidth). When a scrollbar comes, the space at the right gets smaller by it (--gut), so nothing moves. */
+#dlgLicenses { width: min(600px, 94vw); }
+#licList { position: relative; max-height: calc(100vh - 140px); overflow-x: hidden; overflow-y: auto; --right: max(0px, 14px - var(--gut, 0px)); }
+#licList details + details { border-top: 1px solid var(--line); }
+#licList summary { display: flex; gap: 8px; align-items: center; padding: 8px var(--right) 8px 14px; cursor: pointer; list-style: none; user-select: none;
+      position: sticky; top: 0; z-index: 1; background: var(--panel); white-space: nowrap; }
+#licList summary:hover { background: var(--panel2); }
+.kbd #licList summary:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+#licList .bi { width: 12px; height: 12px; flex: none; color: var(--muted); }
+#licList [open] .bi { transform: rotate(90deg); }
+#licList [open] summary { border-bottom: 1px solid var(--line); }
+#licList pre { margin: 0; padding: 14px var(--right) 14px max(14px, min((100% + var(--gut, 0px) - var(--most) * 1ch) / 2, 100% - var(--right) - var(--longest) * 1ch - 1px));
+      background: var(--bg); font: 12px/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* settings polish */
 fieldset { border: 1px solid var(--line); padding: 8px 12px 10px; margin: 6px 0 0; display: flex; flex-direction: column; gap: 7px; }

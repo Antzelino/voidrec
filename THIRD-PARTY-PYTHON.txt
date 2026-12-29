@@ -1,9 +1,4 @@
-PYTHON AND WHAT IS BUILT INTO IT
-================================
-
-Python
-------
-
+Python and what is built into it
 https://www.python.org
 
 A. HISTORY OF THE SOFTWARE
