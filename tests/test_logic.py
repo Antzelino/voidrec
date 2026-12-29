@@ -38,8 +38,8 @@ def add(name, t, **kw):
     events.append({"EventID": len(events), "EventName": name, "EventTime": t, **kw})
 
 
-def kill(t, killer, victim, streak=0):
-    add("ChampionKill", t, KillerName=killer, VictimName=victim, Assisters=[])
+def kill(t, killer, victim, streak=0, assisters=()):
+    add("ChampionKill", t, KillerName=killer, VictimName=victim, Assisters=list(assisters))
     if streak:
         add("Multikill", t, KillerName=killer, KillStreak=streak)
 
@@ -50,11 +50,33 @@ for n, (t, victim) in enumerate([(10, "Zed"), (18, "Lux"), (26, "Brand"), (34, "
 kill(100, "Ashe", "Zed"); kill(104, "Ashe", "Lux", 2)              # two double kills of their own
 kill(200, "Ashe", "Zed"); kill(203, "Ashe", "Lux", 2)
 kill(300, "Zed", "Ashe"); kill(305, "Zed", "Lux")                  # quick, but the game reports no multikill
-marks = analyzers.multikills({"players": players, "me": {"index": 0}, "events": events}, {})
-got = [(m["type"], m["tier"], m["t"], m["tEnd"]) for m in marks]
-ok(got == [("multikill", 5, 10, 59), ("multikill", 2, 100, 104), ("multikill", 2, 200, 203)], f"one marker per chain, as the game counts it: {got}")
+marks = analyzers.run_all({"players": players, "me": {"index": 0}, "events": events}, {})
+got = [(m["type"], m.get("tier"), m["t"], m.get("tEnd")) for m in marks]
+ok(got == [("kill", 5, 10, 59), ("kill", 2, 100, 104), ("kill", 2, 200, 203), ("death", None, 300, None), ("kill_other", None, 305, None)],
+   f"one marker per multikill, as the game counts it, and none for each of its kills: {got}")
 ok(marks[0]["label"] == "Ashe: Penta Kill" and marks[0]["data"]["victims"] == ["Zed", "Lux", "Brand", "Ahri", "Garen"],
    f"with its victims: {marks[0]['data']['victims']}")
+
+# a sixth and a seventh kill that the game reports as 5 again: one multikill of seven, and none of them is left over
+events.clear()
+for n, victim in enumerate(["Zed", "Lux", "Brand", "Ahri", "Garen", "Zed", "Lux"], start=1):
+    kill(10 * n, "Ashe", victim, min(n, 5) if n > 1 else 0)
+got = [(m["label"], m.get("tier"), m["t"], m.get("tEnd"), len(m["data"].get("victims", []))) for m in analyzers.run_all({"players": players, "me": {"index": 0}, "events": events}, {})]
+ok(got == [("Ashe: Penta Kill+", 7, 10, 70, 7)], f"kills after a penta belong to it: {got}")
+
+# events are in the order they begin: what happens during a multikill comes after it, also when its last kill is later still
+events.clear()
+kill(10, "Ashe", "Zed"); kill(12, "Brand", "Ashe"); kill(13, "Lux", "Ahri", assisters=["Ashe"]); kill(15, "Ashe", "Garen", 2)
+kill(40, "Ashe", "Lux")
+# somebody else's multikill has my death or my assist in it: these are my events, so they are there all the same (and after it)
+kill(60, "Zed", "Ashe"); kill(61, "Zed", "Lux", 2); kill(62, "Zed", "Brand", 3)
+kill(80, "Garen", "Brand"); kill(81, "Garen", "Zed", 2, assisters=["Ashe"])
+# dead at the very moment of my own multikill's first kill, and the game reports that first
+kill(90, "Zed", "Ashe"); kill(90, "Ashe", "Zed"); kill(92, "Ashe", "Lux", 2)
+got = [(m["t"], m["type"], m["label"]) for m in analyzers.run_all({"players": players, "me": {"index": 0}, "events": events}, {})]
+ok(got == [(10, "kill", "Ashe: Double Kill"), (12, "death", "Brand killed you"), (13, "assist", "Assist: Lux killed Ahri"), (40, "kill", "You killed Lux"),
+           (60, "kill_other", "Zed: Triple Kill"), (60, "death", "Zed killed you"), (80, "kill_other", "Garen: Double Kill"), (81, "assist", "Assist: Garen killed Zed"),
+           (90, "kill", "Ashe: Double Kill"), (90, "death", "Zed killed you")], f"what happens during a multikill comes after it; my own death and assist are never swallowed by somebody else's: {got}")
 
 # ---------------------------------------------------------------- config.json
 path = config.CONFIG_PATH

@@ -38,20 +38,39 @@ with sync_playwright() as p:
     ok("Game 0:00" in pg.inner_text("#clock") or "Game -" not in pg.inner_text("#clock"), "clock does not show negative game time: " + pg.inner_text("#clock"))
     ok(pg.evaluate("document.querySelector('.tlfoot').firstElementChild.id") == "clock", "the time readout sits at the left of the row with the zoom buttons")
     n_mine = len(pg.query_selector_all("#lanes .mk"))
-    ok(n_mine == 9, f"default shows only my events (multikill+5 kills+2 deaths+assist = 9), got {n_mine}; chips={names}")
-    ok(pg.is_visible("#tgOthers") and "Others" in pg.inner_text("#tgOthers"), "single 'Others' events' toggle exists")
+    ok(n_mine == 8, f"default shows only my events (a penta, 3 kills, 2 deaths, 2 assists = 8), got {n_mine}")
+    ok(names == ["Kills 8", "Deaths 2", "Assists 2"], f"kills and multikills are one button, and the numbers are the K/D/A ({pg.inner_text('#glist .item.sel .kda')}): {names}")
+    # a multikill is one event: a bar with its number on the kills' row of the timeline, one row in the list. What happened during it comes after it
+    marks = pg.evaluate("S.hits.map((h, k) => { const e = document.querySelector(`#lanes [data-k='${k}']`), c = getComputedStyle(e); return [h.m.type, e.textContent, [e.offsetTop, c.backgroundColor, c.opacity].join(' '), e.offsetWidth]; })")
+    kills = [m[1:] for m in marks if m[0] == "kill"]; sec = pg.evaluate("viewW() / (S.v1 - S.v0)")
+    ok([k[0] for k in kills] == ["5", "", "", ""] and len({k[1] for k in kills}) == 1 and abs(kills[0][2] - 4 * sec) < 1 and {k[2] for k in kills[1:]} == {5},
+       f"the penta (4 s = {4 * sec:.0f}px) and the single kills share one row and one colour: {kills}")
+    labels = lambda: pg.eval_on_selector_all("#mlist2 .lb", "e => e.map(x => x.textContent)")
+    mine = ["Kai'Sa: Penta Kill", "Assist: Lulu killed Ahri", "You killed Ahri", "Zed killed you", "Assist: Ornn killed Lux", "You killed Ashe", "You killed Lux", "Red Brambleback killed you"]
+    ok(labels() == mine, f"the list: one row for the penta, and the assist in the middle of it comes after it: {labels()}")
+    strip = pg.evaluate("[...document.querySelectorAll('#ovlayer i')].map((e, i) => [S.shown[i].tier || 0, e.offsetWidth])"); ow = pg.evaluate("$('#ovlayer').offsetWidth / (domain()[1] - domain()[0])")
+    ok(abs(strip[0][1] - 4 * ow) <= 1 and {w for t, w in strip if not t} == {2}, f"the strip under the timeline shows how long the penta took, too: {strip}")
+    ok(pg.is_visible("#tgOthers") and pg.inner_text("#tgOthers") == "Others' events 3", f"single 'Others' events' toggle exists: {pg.inner_text('#tgOthers')!r}")
     pg.click("#tgOthers"); n_all = len(pg.query_selector_all("#lanes .mk"))
-    ok(n_all == 13, f"toggling Others on adds their 4 events (kills + double) -> 13, got {n_all}")
+    ok(n_all == 11, f"toggling Others on adds their 3 events (two doubles, a turret's kill) -> 11, got {n_all}")
+    ok(labels()[2:9] == ["You killed Ahri", "Zed: Double Kill", "Zed killed you", "Assist: Ornn killed Lux", "Ahri: Double Kill", "You killed Ashe", "A turret killed Lulu"],
+       f"somebody else's multikill is one event as well, and my death in it is still there, after it: {labels()[2:9]}")
+    pg.screenshot(path=str(SHOTS / "ui_others.png"))
+    same = pg.evaluate("""s => { const was = S.shown; S.shown = [[5, null, null], [5, 5 + s, 3], [5 + s, null, null]].map(([t, tEnd, tier]) => ({t, tEnd, tier, type: 'kill_other'})); renderLanes();
+      const r = document.querySelector('#lanes .mk.sp').getBoundingClientRect(), at = [r.left + 3, r.left + 7, r.left + 11].map(x => [document.elementFromPoint(x, r.top + 6) && hitAt(x, r.top + 6).m.tier, getComputedStyle(document.querySelector('#lanes .mk.sp')).zIndex]);
+      S.shown = was; renderLanes(); return [at, getComputedStyle($('#tgOthers')).getPropertyValue('--c').trim(), meta('kill_other').color]; }""", 4 / sec)
+    ok(same[0] == [[3, "1"]] * 3 and same[1] == same[2], f"others killing at the same moment as somebody's triple kill: its number is on top, and is what the mouse points at; they have the colour of their button: {same}")
     pg.click("#tgOthers")
-    ok(len(pg.query_selector_all("#lanes .mk")) == 9, "toggling Others off hides them again")
-    halves = pg.eval_on_selector_all("#chips .split .tog", "e => e.map(x => [x.dataset.t, getComputedStyle(x).borderRadius])")
-    ok(halves == [["kill", "3px 0px 0px 3px"], ["multikill", "0px 3px 3px 0px"]], f"kills + multikills are one split button, straight in the middle: {halves}")
-    pg.click("#chips .tog[data-t=multikill]")
-    ok(len(pg.query_selector_all("#lanes .mk")) == 8, "the multikill half switches off on its own")
-    pg.click("#chips .tog[data-t=multikill]")
+    ok(len(pg.query_selector_all("#lanes .mk")) == 8, "toggling Others off hides them again")
     pg.click("#chips .tog[data-t=kill]")
-    ok(len(pg.query_selector_all("#lanes .mk")) == 4, "turning 'Kills' off hides the 5 kills")
+    ok(labels() == [x for x in mine if "Penta" not in x and "You killed" not in x] and len(pg.query_selector_all("#lanes .mk")) == 4, f"turning 'Kills' off hides the penta and the single kills: {labels()}")
     pg.click("#chips .tog[data-t=kill]")
+    # zoomed out, a multikill's box is wider than the multikill, for its number: a kill right after it must not lie over that
+    BOXES = """ms => { const was = S.shown; S.shown = ms.map(([t, tEnd, tier]) => ({t, tEnd, tier, type: 'kill'})); renderLanes(); const x = g => (g - S.v0) / (S.v1 - S.v0) * viewW();
+      const out = S.hits.map(h => [h.x0, h.x1, x(h.m.t), x(h.m.tEnd ?? h.m.t)].map(v => Math.round(v * 10) / 10)); S.shown = was; renderLanes(); return out; }"""
+    px = 1 / sec; near = pg.evaluate(BOXES, [[5, 5 + 3 * px, 2], [5 + 10 * px, None, None], [9, 9 + 2 * px, 3], [9 + 9 * px, 9 + 11 * px, 2], [13, 13 + 3 * px, 2]])
+    ok(all(a[1] <= b[0] - 0.5 for a, b in zip(near, near[1:])) and all(x0 <= t0 + 0.1 and x1 >= t1 - 0.1 for x0, x1, t0, t1 in near) and [round(b[1] - b[0]) for b in near] == [14, 5, 14, 14, 14] and near[-1][0] == near[-1][2],
+       f"a number's box gives way to the left for the next kill or multikill, and still covers its own kills (from, to; the multikill itself): {near}")
 
     # ---------- 5: video offset (loading screen) => timeline starts at game second 0
     off = V("0") or 0
@@ -234,6 +253,14 @@ with sync_playwright() as p:
     record(zed, lambda v: v.update(duration=12.5)); opened(zed, click(zed))
     end = pg.evaluate("[S.v0, S.v1, video.duration - S.cur.video.offset]")
     ok(end[0] == 0 and abs(end[1] - end[2]) < 0.01, f"a video longer than its record says: once it has loaded, the timeline shows all of it ({end[1]:.2f} of {end[2]:.2f} s)")
+
+    # what was switched off when multikills still had a button of their own: whoever saw one of the two sees kills now
+    pg = watch(b.new_page(viewport={"width": 1280, "height": 700})); pg.on("pageerror", lambda e: errors.append(f"pageerror: {e}")); pg.goto(BASE + "/"); left = []
+    for off in (["multikill"], ["kill", "assist"], ["death", "kill", "multikill"], []):
+        pg.evaluate("off => localStorage.setItem('voidrec.prefs', JSON.stringify({hidden: off, sideW: 330}))", off)
+        pg.reload(); until(pg, "document.querySelectorAll('#chips .tog').length === 3"); left.append(pg.eval_on_selector_all("#chips .tog.on", "e => e.map(x => x.dataset.t)"))
+    saved = pg.evaluate("JSON.parse(localStorage.getItem('voidrec.prefs'))")
+    ok(left == [["kill", "death", "assist"], ["kill", "death"], ["assist"], ["kill", "death", "assist"]] and "hidden" not in saved and saved["sideW"] == 330, f"an older version's choice of events: only somebody who had switched off both has no kills now: {left}")
 
     # opening the window takes longer than a second: what is there is shown, and nothing is claimed about the games
     pg = watch(b.new_page(viewport={"width": 1280, "height": 700})); pg.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))

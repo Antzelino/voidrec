@@ -41,13 +41,18 @@ EVENTS = [
     kill(1, 2.0, "Tester#EUW", "En1"),
     kill(2, 3.0, "Tester", "En2", ["Ally1"]), event(102, 3.0, "Multikill", KillerName="Tester", KillStreak=2),
     kill(3, 4.0, "Tester", "En3"), event(103, 4.0, "Multikill", KillerName="Tester", KillStreak=3),
+    kill(13, 4.5, "Ally2", "En1", ["Tester"]),                 # (an assist in the middle of the penta)
     kill(4, 5.0, "Tester", "En4"), event(104, 5.0, "Multikill", KillerName="Tester", KillStreak=4),
     kill(5, 6.0, "Tester", "En5"), event(105, 6.0, "Multikill", KillerName="Tester", KillStreak=5),
-    kill(6, 8.0, "En2", "Tester"),
+    kill(14, 7.0, "Tester", "En1"),
+    kill(6, 8.0, "En2", "Tester"),                             # (my death is the first kill of somebody else's double)
+    kill(15, 8.4, "En2", "Ally1"), event(106, 8.4, "Multikill", KillerName="En2", KillStreak=2),
     kill(7, 9.0, "Ally1", "En3", ["Tester"]),
     kill(8, 10.0, "En1", "Ally1"),
     kill(9, 11.0, "En1", "Ally2"), event(110, 11.0, "Multikill", KillerName="En1", KillStreak=2),
+    kill(16, 11.5, "Tester", "En4"),
     kill(10, 12.0, "Turret_T200_L1_A", "Ally2"),
+    kill(17, 12.5, "Tester", "En3"),
     kill(11, 13.0, "SRU_Red.8.1", "Tester"),
     event(12, 14.0, "GameEnd", Result="Win"),
 ]
@@ -143,7 +148,7 @@ def build() -> None:
         (records / f"{name}.json").write_text(json.dumps(game), encoding="utf-8")
 
     clone("2026-12-05_20-10-00_Zed", "Zed", "2026-12-05T20:10:00", "Lose",
-          lambda g: g.update(markers=[m for m in g["markers"] if m["type"] != "multikill"]))
+          lambda g: g.update(markers=[m for m in g["markers"] if not (m["type"] == "kill" and m.get("tier"))]))
     clone("2026-12-06_21-30-00_Ahri", "Ahri", "2026-12-06T21:30:00", "Win")
     print("library:", sorted(p.name for p in games.glob("*.mp4")))
 

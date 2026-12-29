@@ -96,18 +96,21 @@ does so once when it next starts and the client is open. A game your match histo
 shows "?". The **Clips** tab lists your clips. The bottom-left shows how much space your games use.
 
 **Events** lists what happened, beside the video: your kills, deaths, assists and multikills. Each row reads the same way: who
-did it, an arrow, then who it was done to ("You killed Ahri", "Zed killed you", "Kai'Sa: Triple Kill"). The event the video
+did it, an arrow, then who it was done to ("You killed Ahri", "Zed killed you", "Kai'Sa: Triple Kill"). A multikill is one event
+with everybody it killed, at the time of its first kill; what else happened during it comes after it. The event the video
 has reached is highlighted and the list follows the video. If you scroll it by hand, a *Follow video* button brings it back;
 it also comes back by itself after a few seconds. Click an event to watch it, starting 3 seconds before.
 
-**Show** switches the event types on and off. *Others' events* adds everyone else's kills and multikills. Multikills are counted
-the way League counts them (Voidrec uses the game's own report).
+**Show** switches the event types on and off. The numbers are your K/D/A: *Kills* counts every kill, also those in a multikill.
+*Others' events* adds everyone else's kills and multikills. Multikills are counted the way League counts them (Voidrec uses the
+game's own report).
 
 **Timeline**
 - Click or drag anywhere on it to move through the game. A dashed line follows the mouse and shows the exact time you will land on.
 - The mouse wheel zooms around the pointer; Shift + wheel pans. The strip underneath shows the whole game and the part you are
   zoomed in on (drag it to pan). Zoomed in far enough, you can put the playhead on a single frame.
-- Click a marker to watch it, starting 3 seconds before.
+- Click a marker to watch it, starting 3 seconds before. A thin mark is a single event; a bar with a number is a multikill, from its
+  first kill to its last.
 
 **Player:** click the video or press Space to play and pause. Under the video are Play, Mute and the volume (point at the slider
 and use the mouse wheel for 5% steps). The volume only affects the viewer, never your clips.

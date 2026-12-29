@@ -33,10 +33,11 @@ with sync_playwright() as p:
     ok(pg.evaluate(CLIP_JS)!=[], "4px narrower than that WOULD cut something, so the minimum is as small as it can be")
     pg.evaluate("document.documentElement.style.removeProperty('--side-w')")
     # worst case: long champion, Lose, long multikill (x2), 3-digit score
+    multi=lambda m: m["type"]=="kill" and m.get("tier")
     files=sorted(glob.glob(str(PROJ/"library"/"games"/"*.json")))
     f=[x for x in files if "KaiSa" in x][0]; g=json.loads(Path(f).read_text()); me=g["me"]["index"]
     g["players"][me]["champion"]="Nunu & Willump"; g["players"][me]["scores"]={"kills":888,"deaths":888,"assists":888}; g["result"]="Lose"
-    g["markers"]=[m for m in g["markers"] if m["type"]!="multikill"]+[{"id":"x1","t":2,"tEnd":9,"tier":6,"type":"multikill","label":"Nunu & Willump: Penta Kill+","data":{}},{"id":"x2","t":20,"tEnd":29,"tier":6,"type":"multikill","label":"Nunu & Willump: Penta Kill+","data":{}}]
+    g["markers"]=[m for m in g["markers"] if not multi(m)]+[{"id":"x1","t":2,"tEnd":9,"tier":6,"type":"kill","label":"Nunu & Willump: Penta Kill+","data":{}},{"id":"x2","t":20,"tEnd":29,"tier":6,"type":"kill","label":"Nunu & Willump: Penta Kill+","data":{}}]
     Path(f).write_text(json.dumps(g))
     pg.reload(); pg.wait_for_selector("#glist .item.game"); settle(pg)
     row=pg.locator("#glist .item.game >> nth=0").inner_text(); print(" row:", row.replace("\n"," | "))
@@ -55,7 +56,7 @@ with sync_playwright() as p:
     pg.set_viewport_size({"width":1400,"height":900}); settle(pg)
     # long grey text case: the mode string
     pg.evaluate("document.documentElement.style.removeProperty('--side-w')")
-    g["players"][me]["champion"]="Ahri"; g["players"][me]["scores"]={"kills":1,"deaths":1,"assists":1}; g["result"]="Win"; g["markers"]=[m for m in g["markers"] if m["type"]!="multikill"]; g["gameMode"]="ARAM_WITH_A_VERY_LONG_MODE_NAME_FOR_TESTING"
+    g["players"][me]["champion"]="Ahri"; g["players"][me]["scores"]={"kills":1,"deaths":1,"assists":1}; g["result"]="Win"; g["markers"]=[m for m in g["markers"] if not multi(m)]; g["gameMode"]="ARAM_WITH_A_VERY_LONG_MODE_NAME_FOR_TESTING"
     Path(f).write_text(json.dumps(g)); pg.reload(); pg.wait_for_selector("#glist .item.game"); settle(pg)
     drag(pg,"#sideSplit",-900,0); d=W(pg,"#side")
     ok(pg.evaluate(CLIP_JS)==[] and d>=300, f"long grey line sets the limit instead: {d:.0f}px, nothing truncated: {pg.evaluate(CLIP_JS)}")

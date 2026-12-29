@@ -47,7 +47,8 @@ def first_blood(game, cfg):
 
 Raise `ANALYSIS_VERSION` in the same file and Voidrec re-analyzes every recorded game on its next start (the raw events are kept
 for every game). The viewer adds a filter toggle for any new marker `type` by itself; give it a colour in `TYPE_META` in
-`web/app.js`.
+`web/app.js`. A multikill is a `kill` marker (`kill_other` for somebody else's) that stands for all of its kills: `tEnd` is when the
+last one was, and `tier` how many they are.
 
 Game modes come with internal code names (ARAM Mayhem is `KIWI`, Arena is `CHERRY`); `GAME_MODES` in `voidrec/names.py`
 translates them. A mode not on the list shows its code until a line is added there.

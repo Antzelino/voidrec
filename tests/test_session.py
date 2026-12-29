@@ -108,12 +108,11 @@ print("expected offset ~", round(-(wall_start - T0), 3))
 for m in g["markers"]:
     print(f'{m["t"]:5.1f} {m["type"]:16} {m["label"]:32} tier={m.get("tier")}')
 types = [m["type"] for m in g["markers"]]
-assert types.count("kill") == 0 or True
-multi = [m for m in g["markers"] if m["type"] == "multikill"]
+multi = [m for m in g["markers"] if m["type"] == "kill" and m.get("tier")]
 assert len(multi) == 1 and multi[0]["tier"] == 5 and multi[0]["label"].endswith(": Penta Kill") and multi[0]["data"]["killer"], multi
-assert types.count("kill") == 5, types
+assert types.count("kill") == 1 and len(multi[0]["data"]["victims"]) == 5, types      # (its five kills are this one marker)
 assert types.count("death") == 1 and types.count("assist") == 1
-assert types.count("multikill_other") == 1  # En1 double
+assert [m["label"] for m in g["markers"] if m["type"] == "kill_other"] == ["Ahri: Double Kill", "A turret killed Lulu"], types
 assert abs(g["video"]["offset"] - (-(wall_start - T0))) < 0.5, (g["video"]["offset"], -(wall_start - T0))
 # (the game clock starts with this script; the recorder starts a little later, seconds later when the PC is busy)
 assert g["video"]["file"] == g["id"] + ".mp4" and (PROJ / "games" / g["video"]["file"]).is_file(), g["video"]

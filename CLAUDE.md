@@ -145,9 +145,14 @@ every point is answered (fixed, or explained why not).
   Riot API: declare it when registering for release. The "Game saved" notification waits for the answer (and comes anyway
   without one). At start, games without a result are looked up once (`resultAsked` in the record: never again; not set if
   the client never answered or another account is signed in) - the owner's rules. Never log the lockfile's password. Tests: `VOIDREC_TEST_LOCKFILE`.
-- `voidrec/analyzers.py` - turns events into timeline markers (`kill`, `death`, `assist`, `multikill`, `*_other`). Adding a marker
+- `voidrec/analyzers.py` - turns events into timeline markers (`kill`, `death`, `assist`, `kill_other`). Adding a marker
   type = one `@analyzer` function; **bump `ANALYSIS_VERSION` whenever analyzer output changes** (games are re-analyzed on start).
   Multikills come from the game's own `Multikill` events (fake games in tests must send them), never from kill timing.
+  **A multikill is one event** (the owner's choice, Dec 2026; until then `multikill` was a type of its own, gold and with a button, and
+  each of its kills was there as well): a `kill` / `kill_other` marker with `tEnd` and `tier` in place of its single kills, so it
+  shares their row, colour and button. It is ordered by its first kill: what happens during it comes after it, also at the very same
+  moment. My own death or assist in *somebody else's* multikill keeps its marker (417 deaths and 653 assists in the owner's 80
+  games). The number on the *Kills* button counts kills, not markers: it is the K of the K/D/A.
 - `voidrec/names.py` - readable names for monsters/turrets/minions (`SRU_Red.8.1` -> Red Brambleback), and which of the game's
   pictures shows them (`GAME_PICTURES`, `picture()`: turrets/minions blue = your team's, red = the enemy's, as the game
   does; the red side's last ARAM turret `Turret_TChaos_L1_P0...` is purple for both teams, as in the game).
@@ -316,7 +321,8 @@ every point is answered (fixed, or explained why not).
   of the height; the window must never show a scrollbar. In a narrow window the left column (`sideMax`) and the volume slider
   give way so that video and Events still fit side by side. A row's text runs to the right edge and only there is cut with "..." (full text = tooltip); the Clip button (on hover / the highlighted row) floats over the end of the text, and there is always room for all of it.
   The three scrolling lists (History, Clips, Events) fade at an edge with more rows beyond it (`.fades`, `updateFades`).
-  No gold multikill number in the Events list (the text says it); the timeline markers keep it.
+  No multikill number in the Events list (the text says it); the timeline markers have it. Zoomed out, the number's box (14px) is
+  wider than the multikill: it grows to the left where it would reach the next kill (`renderLanes`), and lies above single kills.
   Events is a framed box like the timeline's (panel colour, border, heading inside) whose edges line up with the video's top,
   the Play row's bottom and the timeline's right edge (`test_layout.py` checks it, and how many rows show). Its starting width
   fits a one-victim row; a Penta Kill row may end in "..." there - the owner's choice (Dec 2026), keep it.
@@ -332,10 +338,10 @@ every point is answered (fixed, or explained why not).
   not fit side by side: under 771px with the tests' library, about 860 with the owner's). Both columns give way down to their
   measured minimums; what does not fit then steps aside *as a whole*, nothing is made narrower or cut off. First the left column
   (`fitSide`, `.noside`): when there is no room for Events beside it - neither beside the video (Play row + handle + `evLo`: 446px of
-  main area) nor, in a window at least 619px high, under the timeline - or less than `mainLo` (240px: the header's buttons and the
+  main area) nor, in a window at least 570px high, under the timeline - or less than `mainLo` (240px: the header's buttons and the
   start of the title). A button at the left of the header (`#btnSide`, only then) shows it over the main area, until a game is
   chosen, a click beside it or Esc (`showSide`): History, Clips and Settings must be reachable at every size. Then Events (`place`
-  "none"): under 478px wide and 619px high. So everything fits from 312x400 up; in a lower window the timeline's bottom is cut off
+  "none"): under 478px wide and 570px high. So everything fits from 312x400 up; in a lower window the timeline's bottom is cut off
   (while the clip panel is open, the header). With room again both are as wide as they were: a handle that cannot move remembers
   nothing (`keepW`). Nothing flickers: every switch has some slack (`SPARE`), and none may depend on where a line wraps (`tall` and
   the comparison count with fixed heights; the clock is cut off instead of wrapping). `test_small.py` pulls the window's edge over

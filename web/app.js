@@ -69,10 +69,13 @@ function fmtBytes(n) {
 
 /* ============================================================ preferences (this browser only) */
 const PREF_KEY = "voidrec.prefs";
-const prefs = Object.assign({showOthers: false, hidden: [], quality: "balanced", custom: 15,
+const prefs = Object.assign({showOthers: false, off: [], quality: "balanced", custom: 15,
   sideW: 320, volume: 1, muted: false}, (() => {
   try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; } })());
 function savePrefs() { try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch {} }
+if (Array.isArray(prefs.hidden))        // (until Dec 2026 multikills had a button of their own: kills are only off if both were)
+  prefs.off = prefs.hidden.filter(t => t !== "multikill" && (t !== "kill" || prefs.hidden.includes("multikill")));
+delete prefs.hidden;
 
 /* ============================================================ icons
    Champions get their square art (served by our own server, which caches Riot's Data Dragon files). If an
@@ -121,16 +124,15 @@ function markerIcons(m, size = 22) {
 }
 
 /* ============================================================ state */
-// Marker types the viewer knows how to draw. Unknown types still work (grey, "mine" group, lane 2).
+// Marker types the viewer knows how to draw, and on which row of the timeline (lane). A multikill is a kill, too: one marker for
+// all of its kills, with their number in it (tier). Unknown types still work (grey, "mine" group, lane 1).
 const TYPE_META = {
-  kill:            {label: "Kills",         color: "#5cb676", lane: 1, group: "mine"},
-  multikill:       {label: "Multikills", color: "#e0a63c", lane: 0, group: "mine"},
-  death:           {label: "Deaths",        color: "#d4605a", lane: 2, group: "mine"},
-  assist:          {label: "Assists",       color: "#5aa5d2", lane: 2, group: "mine"},
-  multikill_other: {label: "Others' multikills", color: "#9a8bd0", lane: 3, group: "others"},
-  kill_other:      {label: "Others' kills", color: "#7a808c", lane: 3, group: "others"},
+  kill:       {label: "Kills",         color: "#5cb676", lane: 0, group: "mine"},
+  death:      {label: "Deaths",        color: "#d4605a", lane: 1, group: "mine"},
+  assist:     {label: "Assists",       color: "#5aa5d2", lane: 1, group: "mine"},
+  kill_other: {label: "Others' kills", color: "#8a8a92", lane: 2, group: "others"},      // (the colour of their button, #tgOthers)
 };
-const meta = t => TYPE_META[t] || {label: t, color: "#94a3b8", lane: 2, group: "mine"};
+const meta = t => TYPE_META[t] || {label: t, color: "#94a3b8", lane: 1, group: "mine"};
 const LANE_H = 19;
 
 const S = {
@@ -520,19 +522,17 @@ video.addEventListener("error", () => {
 function isVisible(m) {
   const mt = meta(m.type);
   if (mt.group === "others" && !prefs.showOthers) return false;
-  if (mt.group !== "others" && prefs.hidden.includes(m.type)) return false;
+  if (mt.group !== "others" && prefs.off.includes(m.type)) return false;
   return true;
 }
 function renderFilters() {
-  const counts = {}; S.cur.markers.forEach(m => counts[m.type] = (counts[m.type] || 0) + 1);
-  const order = Object.keys(TYPE_META);   // kills (with multikills), deaths, assists - the same order as K / D / A
+  // kills, deaths, assists: the same order as K / D / A, and the same numbers (a multikill counts as all of its kills)
+  const counts = {}, order = Object.keys(TYPE_META);
+  for (const m of S.cur.markers) counts[m.type] = (counts[m.type] || 0) + (meta(m.type).group !== "others" && m.tier || 1);
   const rank = t => { const i = order.indexOf(t); return i < 0 ? 99 : i; };
   const mine = Object.keys(counts).filter(t => meta(t).group !== "others").sort((a, b) => rank(a) - rank(b));
-  const chip = t => `<button class="tog${prefs.hidden.includes(t) ? "" : " on"}" data-t="${esc(t)}" style="--c:${meta(t).color}">${label(`${esc(meta(t).label)} <small>${counts[t]}</small>`)}</button>`;
-  // kills and multikills are one split button: two halves, each switched on its own
-  const split = counts.kill && counts.multikill;
-  $("#chips").innerHTML = mine.map(t => !split ? chip(t) : t === "kill" ? `<span class="split">${chip("kill")}${chip("multikill")}</span>` : t === "multikill" ? "" : chip(t)).join("")
-    || '<span class="sub">No events in this game</span>';
+  const chip = t => `<button class="tog${prefs.off.includes(t) ? "" : " on"}" data-t="${esc(t)}" style="--c:${meta(t).color}">${label(`${esc(meta(t).label)} <small>${counts[t]}</small>`)}</button>`;
+  $("#chips").innerHTML = mine.map(chip).join("") || '<span class="sub">No events in this game</span>';
   const others = Object.keys(counts).filter(t => meta(t).group === "others").reduce((n, t) => n + counts[t], 0);
   const tg = $("#tgOthers");
   tg.innerHTML = label(`Others' events <small>${others}</small>`); tg.classList.toggle("on", prefs.showOthers); tg.disabled = !others;
@@ -542,7 +542,7 @@ function renderAll() { if (!S.cur) return; applyFilters(); renderClipPanel(); }
 
 function renderList() {
   $("#mcount").textContent = `${S.shown.length} shown`;
-  // (no gold multikill number here: the text already says "Penta Kill"; the timeline markers keep it)
+  // (no multikill number here: the text already says "Penta Kill"; the timeline markers have it)
   $("#mlist2").innerHTML = S.shown.map((m, i) => `<div class="mrow" data-i="${i}" title="${esc(m.label)}">
     <span class="sw" style="background:${meta(m.type).color}"></span><span class="mt">${fmtClock(m.t)}</span>
     ${markerIcons(m, 22) || '<span class="icons"></span>'}
@@ -634,7 +634,6 @@ evList.addEventListener("pointerdown", e => { if (e.target === evList) userScrol
 $("#btnFollow").onclick = () => { manualUntil = 0; listHover = false; S.needsCenter = true; centerActive(); $("#btnFollow").hidden = true; };
 
 /* ============================================================ timeline rendering */
-const laneOf = m => { const mt = meta(m.type); return mt.group === "others" ? 3 : mt.lane; };
 const viewW = () => $("#lanes").clientWidth || 800;
 const pct = g => ((g - S.v0) / (S.v1 - S.v0)) * 100;
 
@@ -665,20 +664,20 @@ function renderRuler() {
 }
 
 function renderLanes() {
-  const el = $("#lanes"), W = viewW(), span = S.v1 - S.v0;
-  S.hits = []; S.hot = null; let html = "";
-  for (const m of S.shown) {
-    const t1 = m.tEnd ?? m.t;
+  const el = $("#lanes"), W = viewW(), span = S.v1 - S.v0, next = [];       // (next: where the mark after this one begins, for each row)
+  S.hits = []; S.hot = null;
+  for (const m of S.shown.toReversed()) {
+    const t1 = m.tEnd ?? m.t, {lane} = meta(m.type);
     if (t1 < S.v0 - 2 || m.t > S.v1 + 2) continue;
-    const mt = meta(m.type), lane = laneOf(m);
     const x0 = (m.t - S.v0) / span * W, x1 = (t1 - S.v0) / span * W;
-    let left, w;
-    if (m.tier) { left = x0; w = Math.max(x1 - x0, 14); } else { w = 5; left = x0 - 2.5; }
-    const k = S.hits.length;
+    let left = x0 - 2.5, w = 5;
+    // a multikill is at least as wide as its number needs. Where that would reach the next mark, it grows to the left instead
+    if (m.tier) { w = Math.max(x1 - x0, 14); left = clamp((next[lane] ?? Infinity) - 1 - w, x1 - w, x0); }
+    next[lane] = left;
     S.hits.push({m, x0: left, x1: left + w, lane});
-    html += `<div class="mk${m.tier ? " sp" : ""}${mt.group === "others" ? " oth" : ""}" data-k="${k}" style="left:${left}px;width:${w}px;top:${lane * LANE_H + 4}px;background:${mt.color}">${m.tier || ""}</div>`;
   }
-  el.innerHTML = html;
+  el.innerHTML = S.hits.reverse().map(({m, x0, x1, lane}, k) => { const mt = meta(m.type);
+    return `<div class="mk${m.tier ? " sp" : ""}${mt.group === "others" ? " oth" : ""}" data-k="${k}" style="left:${x0}px;width:${x1 - x0}px;top:${lane * LANE_H + 4}px;background:${mt.color}">${m.tier || ""}</div>`; }).join("");
 }
 
 function renderBand() {
@@ -696,7 +695,7 @@ function renderBand() {
 function renderOverview() {
   const [d0, d1] = domain(), span = d1 - d0;
   const p = g => clamp((g - d0) / span * 100, 0, 100);
-  $("#ovlayer").innerHTML = S.shown.map(m => `<i style="left:${p(m.t)}%;background:${meta(m.type).color}"></i>`).join("");
+  $("#ovlayer").innerHTML = S.shown.map(m => `<i style="left:${p(m.t)}%;width:${p(m.tEnd ?? m.t) - p(m.t)}%;background:${meta(m.type).color}"></i>`).join("");
   const w = $("#ovwin"); w.style.left = p(S.v0) + "%"; w.style.width = Math.max(0.5, p(S.v1) - p(S.v0)) + "%";
   const c = $("#ovclip");
   if (S.clip) { c.hidden = false; c.style.left = p(S.clip.a) + "%"; c.style.width = Math.max(0.3, p(S.clip.b) - p(S.clip.a)) + "%"; } else c.hidden = true;
@@ -735,7 +734,7 @@ function hitAt(cx, cy) {
     const dx = x < h.x0 ? h.x0 - x : x > h.x1 ? x - h.x1 : 0;
     if (dx > 6) continue;
     const sc = dx + (h.lane === lane ? 0 : 8);
-    if (sc < bs) { bs = sc; best = h; }
+    if (sc < bs || (sc === bs && (h.m.tier || !best.m.tier))) { bs = sc; best = h; }       // (where two lie over each other: the upper one)
   }
   return best;
 }
@@ -1170,7 +1169,7 @@ $("#btnFolder").onclick = () => S.cur && api(`/api/games/${enc(S.cur.id)}/reveal
 
 $("#chips").onclick = e => {
   const b = e.target.closest("[data-t]"); if (!b) return;
-  const t = b.dataset.t, i = prefs.hidden.indexOf(t); i >= 0 ? prefs.hidden.splice(i, 1) : prefs.hidden.push(t);
+  const t = b.dataset.t, i = prefs.off.indexOf(t); i >= 0 ? prefs.off.splice(i, 1) : prefs.off.push(t);
   savePrefs(); applyFilters();
 };
 $("#tgOthers").onclick = () => { prefs.showOthers = !prefs.showOthers; savePrefs(); applyFilters(); };
@@ -1700,12 +1699,12 @@ function setSideW(w) {
   return w;
 }
 // Is there room for the column? Beside it, at its narrowest, the main area must fit, and Events in it: beside the video, or, in a
-// window that is tall enough, under the timeline. (tall: with the filters on three lines, as narrow as the main area is then.
+// window that is tall enough, under the timeline. (tall: with the filters on two lines, as narrow as the main area is then.
 // Where they wrap must not decide it, or that width would switch it on and off)
 let tall = true;
 const noSide = () => document.body.classList.contains("noside");
 function fitSide() {
-  tall = stageH(44, 84) - belowH(1) >= VID_MIN_H + (tall ? 0 : SPARE);
+  tall = stageH(44, 54) - belowH(1) >= VID_MIN_H + (tall ? 0 : SPARE);
   const w = widthLeft(sideLo) - (noSide() ? SPARE : 0);
   document.body.classList.toggle("noside", w < mainLo || (w < besideLo() && !tall));
   if (!noSide()) document.body.classList.remove("showside");

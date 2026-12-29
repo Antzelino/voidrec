@@ -97,6 +97,6 @@ assert not [p for p in (PROJ / "games").iterdir() if p.is_dir() and p.name != ".
 assert g["video"]["duration"] > expected + ENDS, g["video"]      # loading screen + the whole game
 assert not (PROJ / "games" / ".recording").exists() or not any((PROJ / "games" / ".recording").iterdir()), "no leftovers"
 types = [m["type"] for m in g["markers"]]
-assert types.count("kill") == 5 and types.count("death") == 2 and types.count("assist") == 1, types
-assert [m["tier"] for m in g["markers"] if m["type"] == "multikill"] == [5]
+assert types.count("kill") == 4 and types.count("death") == 2 and types.count("assist") == 2, types      # (a penta and three single kills)
+assert [m["tier"] for m in g["markers"] if m["type"] == "kill" and m.get("tier")] == [5]
 print("WATCHER LOADING-SCREEN TEST OK (took %.0fs)" % (time.time() - t0))

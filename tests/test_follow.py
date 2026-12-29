@@ -25,6 +25,8 @@ with sync_playwright() as p:
     def seekg(g): pg.evaluate(f"(() => {{ const v=document.getElementById('video'); v.currentTime = {g} + S.cur.video.offset + 0.01; }})()"); settle(pg)
     now=lambda: pg.eval_on_selector_all("#mlist2 .mrow.now", "e=>e.map(x=>x.innerText.replace(/\\s+/g,' '))")
     seekg(0.5); ok(now()==[], "before the first event nothing is highlighted")
+    seekg(3.5); n=now(); ok(len(n)==1 and "Penta Kill" in n[0], f"during a multikill it is highlighted, not each of its kills: {n}")
+    seekg(5.5); n=now(); ok(len(n)==1 and "Lulu killed Ahri" in n[0], f"... until something else happens during it: {n}")
     seekg(8.5); n=now(); ok(len(n)==1 and "Zed killed you" in n[0], f"at game 8.5s the death at 8.0 is highlighted: {n}")
     seekg(9.5); n=now(); ok(len(n)==1 and "Assist" in n[0], f"at 9.5s the assist: {n}")
     seekg(13.5); n=now(); ok("Red Brambleback" in n[0], f"at 13.5s: {n}")

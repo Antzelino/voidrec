@@ -328,10 +328,9 @@ class Session:
         return dest
 
     def _report(self) -> None:
-        ms = self.game["markers"]
-        mine_kills = sum(1 for m in ms if m["type"] == "kill")
-        multis = [m for m in ms if m["type"] == "multikill"]
-        log(f"Saved {self.id}: {mine_kills} kills, {len(multis)} multikills"
+        mine = [m for m in self.game["markers"] if m["type"] == "kill"]
+        multis = [m for m in mine if m.get("tier")]
+        log(f"Saved {self.id}: {sum(m.get('tier', 1) for m in mine)} kills, {len(multis)} multikills"
             f"{', video OK' if self.game['video'] else ', NO video'}.")
         status.request_show(self.id)     # the viewer opens it right away, as if it had been clicked in History
         for m in multis:
@@ -340,7 +339,7 @@ class Session:
 
     def _notify(self, result) -> None:
         """The "Game saved" notification (after the League client was asked, if the game did not say who won)."""
-        multis = [m for m in self.game["markers"] if m["type"] == "multikill"]
+        multis = [m for m in self.game["markers"] if m["type"] == "kill" and m.get("tier")]
         me = self.players[self.me["index"]] if self.me.get("index") is not None and self.me["index"] < len(self.players) else {}
         sc = me.get("scores") or {}
         best = max(multis, key=lambda m: m["tier"], default=None)

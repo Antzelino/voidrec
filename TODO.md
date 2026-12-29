@@ -38,7 +38,7 @@ Things agreed on but not done yet.
   2. *Accent colour.* Keep a theme and change only its shared highlight colour (today gold): primary buttons, selected
      rows, bars, focus outlines. Text on it stays readable by itself (dark or light).
   3. *Custom.* Start from a theme and set each colour, grouped in plain words: backgrounds, borders, text, accent,
-     warning and delete, and the event colours (kill, death, assist, multikill, others') on the timeline and in the list.
+     warning and delete, and the event colours (kill, death, assist, others') on the timeline and in the list.
      With "back to the theme's colours"; several saved custom themes or sharing them only if asked for.
   - *First step:* every colour in `web/style.css` and `web/app.js` comes from a named variable (today only the main ones
     do). Check each theme by screenshot, and that warnings, event colours and greyed-out things can still be told apart.

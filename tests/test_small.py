@@ -102,7 +102,7 @@ def fit(b):
                 c = sized(pg, W, H, js); w = wrong(c)
                 if state == "closed":
                     seen.add(c["at"]); w = w or c["beyond"] or c["dead"]
-                    if ("alone" in c["at"] and W >= need + 4) or ("none" in c["at"] and (W >= alone + 4 or H > 640)): gone.append(f"{W}x{H}: {c['at']}")
+                    if ("alone" in c["at"] and W >= need + 4) or ("none" in c["at"] and (W >= alone + 4 or H > 590)): gone.append(f"{W}x{H}: {c['at']}")
                 elif not c["panel"]: w = w or "the panel is cut off"
                 if w: bad.append(f"{W}x{H} {state}: {w}")
         ok(not bad, f"{rows} (left column at least {pg.evaluate('sideLo')}px): in {len(grid)} windows from 312x400 to 1000x940, panel closed and open, nothing is cut off or covered ({len(bad)} wrong: {bad[:4]})")
@@ -154,7 +154,7 @@ def switch(b):
         name = f"{'a wide' if rows else 'the usual'} History row{f', left column {side}px' if side else ''}"
         pulls = [("the left column, a low window", "w", both, 480, 2)]
         if not side: pulls += [("the left column, a tall window", "w", main, 720, 2)]
-        if rows and not side: pulls += [("Events, a low window", "w", alone, 480, 2), ("Events, a very narrow window", "h", 620, 400, 2), ("a window made lower", "h", 620, both - 60, 2)]
+        if rows and not side: pulls += [("Events, a low window", "w", alone, 480, 2), ("Events, a very narrow window", "h", 571, 400, 2), ("a window made lower", "h", 571, both - 60, 2)]
         for what, axis, at, other, step in pulls:
             size = (lambda v: (v, other)) if axis == "w" else (lambda v: (other, v))
             seqs, bad, turn, down = [], [], None, range(at + 8 * step, at - 9 * step, -step); sized(pg, *size(down[0]))
@@ -170,11 +170,11 @@ def switch(b):
             while v > at - 9 * step and (now := sized(pg, *size(v))["at"]) == first: v -= 1
             flips = [sized(pg, *size(v + d))["at"] for d in (1, 0, 1, -1, 1, 0)]; ok(set(flips) == {now} and now != first, f"... a trembling hand at {v}: it stays {now} ({flips})")
         pg.close()
-    # ... also where the Show filters go from two lines to three: that takes 30px of the height, and switched Events on and off
+    # ... also where the Show filters go from one line to two: that takes 30px of the height, and switched Events on and off
     pg = opened(b, True); lines = "document.getElementById('filters').offsetHeight"
-    W = next((w for w in range(760, 640, -2) if sized(pg, w, 700, js=lines) > sized(pg, w + 2, 700, js=lines)), 0); ok(W, f"the filters wrap once more at {W}px")
+    W = next((w for w in range(560, 400, -2) if sized(pg, w, 700, js=lines) > sized(pg, w + 2, 700, js=lines)), 0); ok(W, f"the filters wrap once more at {W}px")
     bad = []
-    for H in range(576, 660, 8):
+    for H in range(527, 611, 8):
         sized(pg, W + 40, 700); sized(pg, W + 2, H); seen = [sized(pg, W + d, H)["at"] for d in (-2, 2, -2, 2, -2, 2)]
         if len(set(seen)) > 1: bad.append(f"{H}px high: {seen}")
     ok(not bad, f"... there and back over that width: nothing is switched on and off: {bad[:2]}")
@@ -185,7 +185,7 @@ def switch(b):
     pg.close()
 
     # ---------- what the user chose survives a small window
-    pg = opened(b, True); W = lambda s: round(pg.evaluate("s => document.querySelector(s).getBoundingClientRect().width", s)); lo, both = pg.evaluate("[sideLo, sideLo + 32 + vidLo + 14 + evLo]")
+    pg = opened(b, True, height=860); W = lambda s: round(pg.evaluate("s => document.querySelector(s).getBoundingClientRect().width", s)); lo, both = pg.evaluate("[sideLo, sideLo + 32 + vidLo + 14 + evLo]")
     drag_side(pg, 430); e = pg.locator("#evSplit").bounding_box(); pg.mouse.move(e["x"] + 7, 300); pg.mouse.down(); pg.mouse.move(e["x"] - 53, 300, steps=3); pg.mouse.up(); settle(pg)
     pg.evaluate("(() => { const l=document.getElementById('glist'), r=l.firstElementChild; for (let i=0; i<30; i++) l.appendChild(r.cloneNode(true)); l.scrollTop = 300; })()"); pg.evaluate("refreshLists = async () => {}")      # (a long History, scrolled down)
     chosen = [W("#side"), W("#evcol")]; asked = pg.evaluate("[evStart, sideLo]"); ok(chosen[0] == 430 and chosen[1] > asked[0] + 50, f"both columns dragged to a width of the user's own: {chosen}")
@@ -197,7 +197,7 @@ def switch(b):
     for w, h, want in ((both - 40, 480, "alone beside"), (460, 480, "alone none")):
         a = sized(pg, w, h); ok(a["at"] == want and not wrong(a), f"{w}x{h}: {a['at']}, nothing cut off ({wrong(a)})")
         ok(pg.evaluate("gone => { for (let x=2; x<innerWidth; x+=9) for (let y=2; y<innerHeight; y+=9) { const e=document.elementFromPoint(x,y); if (e && e.closest(gone)) return false; } return true; }", "#side, #sideSplit" + (", #evcol, #evSplit" if "none" in want else "")), "... and what stepped aside catches no click")
-    pg.set_viewport_size({"width": 1400, "height": 900}); settle(pg)
+    pg.set_viewport_size({"width": 1400, "height": 860}); settle(pg)
     ok([W("#side"), W("#evcol")] == chosen, f"large again: both are as wide as they were chosen, {[W('#side'), W('#evcol')]}")
     ok(pg.evaluate("document.getElementById('glist').scrollTop") == 300, "... and History is still scrolled to where it was")
     sized(pg, both - 40, 480); a = sized(pg, both + 60, 480); ok(a["at"] == "beside", f"... and it is back as soon as it fits at its narrowest, not only when there is room for all of it ({a['at']} at {both + 60}px)")
@@ -223,8 +223,8 @@ def switch(b):
     ok(a["at"] == "alone none", "440x480: Events have stepped aside")
     pg.evaluate("video.muted = true"); t0 = pos()[0]; pg.keyboard.press("n"); settle(pg); pg.keyboard.press("n"); settle(pg); t1 = pos()[0]; pg.keyboard.press("p"); settle(pg); pg.evaluate("video.pause()"); t2 = pos()[0]
     ok(t1 > t0 + 0.5 and t2 < t1, f"N and P go to the next and the previous event ({t0:.1f} -> {t1:.1f} -> {t2:.1f} s)")
-    pg.evaluate("video.currentTime = 9.5 + S.cur.video.offset"); settle(pg); until(pg, "S.activeIdx > 5"); k = pos()[1]
-    pg.keyboard.press("c"); settle(pg); c = pg.evaluate(LOOK); ok(k > 5 and not pos()[2] and c["panel"] and not wrong(c), f"C clips the event the video has reached (number {k}), and the whole panel is there ({wrong(c)})")
+    pg.evaluate("video.currentTime = 9.5 + S.cur.video.offset"); settle(pg); until(pg, "S.activeIdx > 3"); k = pos()[1]
+    pg.keyboard.press("c"); settle(pg); c = pg.evaluate(LOOK); ok(k > 3 and not pos()[2] and c["panel"] and not wrong(c), f"C clips the event the video has reached (number {k}), and the whole panel is there ({wrong(c)})")
     pg.click("#cpClose"); pg.keyboard.press("i"); settle(pg); ok(not pos()[2], "I starts a clip here"); pg.evaluate("video.currentTime += 2"); settle(pg); pg.keyboard.press("o"); settle(pg)
     ok(1.9 < pg.evaluate("S.clip.b - S.clip.a") < 2.1, f"... and O ends it: {pg.evaluate('S.clip.b - S.clip.a'):.2f} s"); pg.click("#cpClose")
     r = sized(pg, both + 200, 440, js="(() => { const l=document.getElementById('mlist2').getBoundingClientRect(), n=document.querySelector('#mlist2 .now')?.getBoundingClientRect(); return n && [n.top>=l.top-1, n.bottom<=l.bottom+1]; })()")

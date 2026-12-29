@@ -22,7 +22,7 @@ A small Windows app that runs in the background. You don't need OBS or any other
   a "fit under N MB" option for Discord. Drag a clip straight into a chat, or use *Copy file* and paste it.
 - **Keeps your disk in check.** Keep everything, the latest N games, or at most N GB. Your clips are never cleaned up.
 
-![Making a clip of a triple kill](docs/screenshots/clip.jpg)
+![Making a clip of a penta kill](docs/screenshots/clip.jpg)
 
 <sub>Player names and chat are blurred in these pictures.</sub>
 

@@ -39,10 +39,10 @@ with sync_playwright() as p:
     ok(pg.inner_text("#tabs button >> nth=0") == "History", "the first tab is called History")
     row = pg.locator("#glist .item.game >> nth=0")
     txt = row.inner_text()
-    ok("Kai'Sa" in txt and "Win" in txt and "5/2/1" in txt, f"row shows champion, result and score: {txt!r}")
+    ok("Kai'Sa" in txt and "Win" in txt and "8/2/2" in txt, f"row shows champion, result and score: {txt!r}")
     ok(pg.evaluate("(() => { const r = document.querySelector('#glist .item.game'); const k = getComputedStyle(r.querySelector('.kda')).fontSize, s = getComputedStyle(r.querySelector('.r2 .sub')).fontSize; return parseFloat(k) > parseFloat(s); })()"), "score is larger than the secondary info")
     best = json.loads(next((PROJ / "library/games").glob("*KaiSa.json")).read_text(encoding="utf-8"))
-    lbl = [m["label"] for m in best["markers"] if m["type"] == "multikill"][0].split(": ")[-1]
+    lbl = [m["label"] for m in best["markers"] if m["type"] == "kill" and m.get("tier")][0].split(": ")[-1]
     ok(txt.count(lbl) == 1 and row.locator(".badge").count() == 1, f"the best multikill ({lbl}) appears exactly once in the row")
     ok(pg.query_selector("[data-act=keep]") is None and pg.query_selector("#btnKeep") is None and "kept" not in pg.inner_text("#side").lower(), "no Keep button or 'kept' label anywhere")
     ok(row.locator("img.ic").count() == 1 and pg.evaluate("document.querySelector('#glist .item.game .ic').getBoundingClientRect().width") == 44, "champion icon in the row is 44px")

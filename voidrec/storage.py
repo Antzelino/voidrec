@@ -101,7 +101,9 @@ def game_record_path(gid: str) -> Path:
 
 def save_game(game: dict) -> None:
     GAMES_DB.mkdir(parents=True, exist_ok=True)
-    write_json_atomic(game_record_path(game["id"]), {k: v for k, v in game.items() if not k.startswith("_")})
+    path = game_record_path(game["id"])
+    write_json_atomic(path, {k: v for k, v in game.items() if not k.startswith("_")})
+    _cache.pop(str(path), None)      # (saved twice within a few ms, both have the same time: the second would not be noticed)
 
 
 def _load_game(path: Path) -> dict:
@@ -246,7 +248,7 @@ def summarize(game: dict) -> dict:
     me = players[me_i] if me_i is not None and me_i < len(players) else None
     sc = (me or {}).get("scores") or {}
     kda = f"{sc.get('kills', 0)}/{sc.get('deaths', 0)}/{sc.get('assists', 0)}" if sc else None
-    multis = [m for m in game.get("markers", []) if m["type"] == "multikill"]
+    multis = [m for m in game.get("markers", []) if m["type"] == "kill" and m.get("tier")]
     best = max(multis, key=lambda m: m["tier"], default=None)
     return {
         "id": game["id"],

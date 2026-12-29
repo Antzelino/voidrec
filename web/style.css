@@ -85,10 +85,6 @@ label.chk { color: var(--text); }
 .tog.on::before { opacity: 1; }
 .tog:disabled { opacity: .5; cursor: default; }
 .tog small { color: var(--muted); font-size: 11px; line-height: 0; margin-left: 3px; }   /* on the label's baseline */
-.split { display: inline-flex; }                                    /* two toggles as one button: a straight line between */
-.split .tog:first-child { border-radius: 3px 0 0 3px; }
-.split .tog:last-child { border-radius: 0 3px 3px 0; margin-left: -1px; }
-.split .tog.on { position: relative; }                              /* the lit half owns the shared line */
 
 /* sidebar */
 #side { width: var(--side-w, 320px); min-width: 0; flex: none; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
@@ -216,9 +212,9 @@ label.chk { color: var(--text); }
 #ruler .tk.maj { height: 12px; background: #77777f; }
 #ruler .tl { position: absolute; top: 1px; padding-left: 3px; font: 11px var(--mono); color: var(--muted); white-space: nowrap; }
 #ruler .tl.end { transform: translateX(-100%); padding: 0 3px 0 0; }   /* no room after its tick: it goes before it */
-#lanes { position: relative; height: 80px; overflow: hidden; background: #121214; }
+#lanes { position: relative; height: 61px; overflow: hidden; background: #121214; }   /* three rows (app.js: lane) */
 #lanes .mk { position: absolute; height: 13px; border-radius: 1px; font: 700 10px/13px var(--mono); text-align: center; color: #15130d; }
-#lanes .mk.sp { opacity: .92; }
+#lanes .mk.sp { z-index: 1; }      /* (a multikill: nobody else's kill at the same moment lies over its number) */
 #lanes .mk.oth { opacity: .7; }
 #lanes .mk.hot { outline: 2px solid #fff; z-index: 3; }
 #clipband { position: absolute; top: 0; bottom: 0; background: rgba(200,170,110,.16); border-left: 2px solid var(--accent); border-right: 2px solid var(--accent); pointer-events: none; z-index: 1; }
@@ -232,7 +228,7 @@ label.chk { color: var(--text); }
 #tip .s { color: var(--muted); display: block; }
 #overview { position: relative; height: 22px; margin: 0 10px; background: #121214; border: 1px solid var(--line); cursor: pointer; touch-action: none; user-select: none; }
 #ovlayer { position: absolute; inset: 0; }
-#ovlayer i { position: absolute; top: 5px; bottom: 5px; width: 2px; }
+#ovlayer i { position: absolute; top: 5px; bottom: 5px; min-width: 2px; }
 #ovwin { position: absolute; top: 0; bottom: 0; border: 1px solid var(--accent); background: rgba(200,170,110,.12); }
 #ovclip { position: absolute; top: 0; bottom: 0; background: rgba(200,170,110,.35); }
 #ovplay { position: absolute; top: 0; bottom: 0; width: 1px; background: #fff; }
