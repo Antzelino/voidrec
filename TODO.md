@@ -54,14 +54,17 @@ Things agreed on but not done yet.
   product's name, website address or social media accounts, which is why lolrec was renamed. Changing a name
   later is expensive: the name is built into every user's PC.
 
-- **Register with Riot.** Riot's rules say products built around League must be registered on the Riot Developer Portal
-  (developer.riotgames.com) before going public, even though Voidrec only uses the game's local Live Client Data API and needs
-  no API key. Do it under the name Voidrec, ask whether "Void" (a word from League's lore) is a problem, and do it before the first public release.
-  - Making money from it needs Riot's *Approved* or *Acknowledged* status and a free tier. The ways to charge that Riot lists
-    are subscriptions and donations/crowdfunding; a one-time purchase is not listed, so ask Riot before deciding the price model.
-  - Riot's "isn't endorsed by Riot Games..." disclaimer must be visible: it is at the bottom of the README, of Settings
-    and of the website (https://antzelino.github.io/voidrec-website/).
-  - Ask whether showing Riot's champion pictures (Data Dragon) and the game's own pictures (Community Dragon) is fine for this use.
+- **Riot: what is left after registering.** Voidrec is registered on the Riot Developer Portal as a *personal* product (App ID
+  932731, 2026-12-30). It said "approved" straight after sending, so probably no person has read it. Still open:
+  - The three questions in its description have no answer yet: is "Void" (a word from League's lore) fine in the name, are the
+    game's own pictures (Community Dragon) fine, and may Voidrec be sold for a one-time price (Riot lists only subscriptions and
+    donations/crowdfunding). Ask Riot's developer support before deciding the price model.
+  - Riot means *personal* for the developer or a small private group. Before a wider or paid release, apply for *production*: that needs
+    a website on a domain of our own, with terms of service and a privacy policy.
+  - Never write that Riot approves of Voidrec (their rules forbid it, registered or not). Riot's "isn't endorsed by Riot Games..."
+    disclaimer must stay visible: at the bottom of the README, of Settings and of the website
+    (https://antzelino.github.io/voidrec-website/).
+  - The portal also made an API key. Voidrec does not use it: never put it in the code or the repo.
 
 - **Sign voidrec.exe.** An unsigned exe downloaded from the internet gets Windows' blue "Windows protected your PC" screen
   (SmartScreen), and some antivirus programs flag single-file PyInstaller programs. Most people stop there. A code-signing
