@@ -121,6 +121,9 @@ def exe_processes():
     """Every running voidrec.exe that is the one in RUN (also under the names an update gives it)."""
     out = []
     ours = os.path.normcase(str(RUN)) + os.sep + "voidrec."
+    # (psutil remembers every process it has listed, by its number: when Windows has given that number to another program since,
+    # it still says the old one's name, and refuses to end the new one. A launcher was missed that way, and ran on after the test.)
+    psutil.process_iter.cache_clear()
     for p in psutil.process_iter(["exe"]):
         try:
             if p.info["exe"] and os.path.normcase(p.info["exe"]).startswith(ours):
@@ -131,11 +134,16 @@ def exe_processes():
 
 
 def stop_all():
-    for p in exe_processes():
-        try:
-            p.kill()
-        except psutil.Error:
-            pass
+    """End them all, and look again until there is none: one that was just being started is not there at the first look."""
+    def gone():
+        left = exe_processes()
+        for p in left:
+            try:
+                p.kill()
+            except psutil.Error:
+                pass
+        return not left
+    wait(gone, 30, "every voidrec.exe of this test to end")
 
 
 server = http.server.ThreadingHTTPServer(("127.0.0.1", MOCK_PORT), Mock)
@@ -248,7 +256,7 @@ try:
     ok(sorted(p.suffix for p in (RUN / "games").rglob("*") if p.is_file()) == [".mp4", ".mp4"], "the games and clips folders hold only videos")
     # ---- updating: real exes, a stand-in for the Releases page. (This copy counts as the installed one.)
     stop_all()
-    wait(lambda: not exe_processes() and status() is None, 30, "Voidrec to be gone")
+    wait(lambda: status() is None, 30, "Voidrec to be gone")
     GAME["armed"] = False
     exe_file, new_file, old_file = RUN / "voidrec.exe", RUN / "voidrec.new.exe", RUN / "voidrec.exe.old"
     first = built.read_bytes()

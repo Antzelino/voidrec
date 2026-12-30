@@ -420,7 +420,8 @@ suspect: measure a change to how the fake picture is made with `psutil` on the f
 - Judge a recorder against what the test itself managed (the test window's own redraw rate in `test_capture.py`), not against a
   number that only holds on an idle PC.
 - A test only ever ends processes it can show are its own (`apphelp.ours`): Windows reuses an ended program's number at
-  once, so a number from a log can be anybody's program by now.
+  once, so a number from a log can be anybody's program by now. `psutil.process_iter` remembers every process by its number and
+  goes on naming the old program (measured 2026-12-30: after 1 s): `cache_clear()` before looking for something to end.
 **Screenshots land in `tests/.work/shots` - open the relevant ones (Read tool) and look at them** after any visual change; a green
 test does not prove it looks right. When you fix or add something: add a check to the matching `tests/test_*.py` (or a new suite
 in `SUITES` in `run_all.py`; cut a suite that grows much past ~10 s into parts), reproduce the bug first when you can. Use `BASE` / `PROJ`
