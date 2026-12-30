@@ -11,6 +11,7 @@ import json
 import platform
 import re
 
+from . import version
 from .config import BUNDLE, FROZEN
 
 # What ends up in the exe: requirements.txt and what those need. build.py stops when the exe holds a package not named here.
@@ -52,9 +53,9 @@ def parts() -> list[dict]:
     """All of it, in the order Settings > Licenses shows it."""
     notice, own, python = ((BUNDLE / f).read_text(encoding="utf-8") for f in ("THIRD-PARTY.txt", "LICENSE", "THIRD-PARTY-PYTHON.txt"))
     intro, *third = re.split(r"^(\S.*)\n-{4,}\n", notice, flags=re.M)       # (its headings are underlined)
-    out = [_part("Voidrec", "", "GPL 3.0", intro.strip("\n") + "\n\n" + own.strip("\n"))]
+    out = [_part("Voidrec", version.info().get("version") or "", "GPL 3.0", intro.strip("\n") + "\n\n" + own.strip("\n"))]
     for title, text in zip(third[::2], third[1::2]):
-        name, _, version = title.partition(" ")
-        out.append(_part(name, version, THIRD_PARTY[name], text))
+        name, _, number = title.partition(" ")
+        out.append(_part(name, number, THIRD_PARTY[name], text))
     out.append(_part("Python", platform.python_version(), "PSF", python))
     return out + (json.loads((BUNDLE / PACKAGES_FILE).read_text(encoding="utf-8")) if FROZEN else packages())

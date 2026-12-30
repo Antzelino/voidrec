@@ -1534,22 +1534,25 @@ function textWidth(text) {
 $("#stLicenses").onclick = async () => {
   let parts; try { parts = await api("/licenses"); } catch (e) { return toast(e.message, true); }
   licList.innerHTML = parts.map(p => `<details><summary><svg class="bi"><use href="#i-chevron"/></svg><span>${esc(p.name)}</span>`
-    + `<span class="sub">${esc(p.version)}</span><span class="grow"></span><span class="sub">${esc(p.license)}</span></summary><pre style="${textWidth(p.text)}">${esc(p.text)}</pre></details>`).join("");
+    + `<span class="sub">${p.version && "v" + esc(p.version)}</span><span class="grow"></span><span class="sub">${esc(p.license)}</span></summary><pre style="${textWidth(p.text)}">${esc(p.text)}</pre></details>`).join("");
   licList.style.height = "";
   $("#dlgLicenses").showModal();
-  licList.style.height = Math.ceil(licList.lastElementChild.getBoundingClientRect().bottom - licList.getBoundingClientRect().top) + "px";   // (as tall as all the rows, and it stays so: unfolding one moves nothing above it)
+  licList.style.height = Math.ceil(licList.lastElementChild.getBoundingClientRect().bottom - licList.getBoundingClientRect().top) + "px";   // (as tall as all the rows, and it stays so when one is unfolded)
   licList.scrollTop = 0; licList.focus();                     // (the keys scroll the text)
 };
-// a row unfolds its license; the row stays at the top while its text is scrolled, so it can be folded again from anywhere in it
+// a row unfolds its license, which then has the list to itself (style.css); the row stays at the top while its text is scrolled, so
+// it can be folded again from anywhere in it, and then the rows are where they were. (Done here and not by the browser: its
+// "toggle" event comes later, and until then the list would be seen scrolled to the wrong place.)
+let licRowsAt = 0;
 licList.addEventListener("click", e => {
   const row = e.target.closest("summary")?.parentElement; if (!row) return;
-  if (row.open) licList.scrollTop = Math.min(licList.scrollTop, row.offsetTop);
+  e.preventDefault();
+  if (!row.open) licRowsAt = licList.scrollTop;
+  row.open = !row.open;
+  licList.scrollTop = row.open ? 0 : licRowsAt;
+  updateFades(licList);
   if (e.detail) licList.focus();                              // (clicked, not Enter: Space scrolls on instead of folding it again)
 });
-licList.addEventListener("toggle", e => {
-  if (e.target.open) e.target.scrollIntoView({block: "nearest", behavior: "smooth"});
-  updateFades(licList);
-}, true);
 $("#licClose").onclick = () => $("#dlgLicenses").close();
 $("#btnSettings").onclick = openSettings;
 $("#stClose").onclick = () => $("#dlgSettings").close();

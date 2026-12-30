@@ -213,7 +213,10 @@ every point is answered (fixed, or explained why not).
   every build. A new package in the exe must be added to `PACKAGES` there; `build.py` stops otherwise.
   The window (`#dlgLicenses`, Dec 2026) has a row for each, which unfolds its text as it was written: fixed line breaks, up to 80
   characters, so the window is as wide as that and each text is centred by where most of its lines end (`textWidth` in app.js; one
-  long text at the left of a wider window looked lopsided). `test_buttons.py` measures it at every zoom step. Lines of our own in
+  long text at the left of a wider window looked lopsided). `test_buttons.py` measures it at every zoom step.
+  An open license has the list to itself (the owner's choice, 2026-12-30): its row at the top, its text under it, the other rows gone
+  until it is folded again. With the others below it, Voidrec's text could be scrolled away altogether: the window is as tall as all the
+  rows, so what was left looked like a folded list with one arrow down. Lines of our own in
   `THIRD-PARTY.txt`: at most 78 characters; its underlined headings are the rows (`THIRD_PARTY` names their licenses).
 - `voidrec/clips.py`, `ffmpegutil.py` - frame-accurate clip export (ffmpeg bundled via imageio-ffmpeg). Balanced/Best are CRF with a
   bitrate ceiling taken from that stretch of the recording; "fit under N MB" is a limit, not a goal (two-pass only if needed).

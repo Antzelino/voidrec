@@ -182,6 +182,7 @@ with sync_playwright() as p:
     sys.path.insert(0, str(PROJ)); from voidrec.licenses import PACKAGES   # (the copy in PROJ)
     ok(all(w in lic for w in ("PYTHON SOFTWARE FOUNDATION LICENSE", "OpenSSL", "Zstandard")) and {"Python", *PACKAGES} <= {n for n, version, short in rows if version and short} and all(short for *_, short in rows),
        "...and those of Python and its packages")
+    ok(rows[0][:2] == ["Voidrec", pg.inner_text("#stVersion").split(" ")[0]], f"Voidrec's own row has its version, as in the corner of Settings: {rows[0]}")
     # a row for each program, which unfolds its license (one long text, all at the left of a wider window, until Dec 2026)
     where = lambda: pg.evaluate("(() => { const r = document.querySelector('#dlgLicenses').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()")
     row = lambda n: pg.evaluate("n => { const l = licList.getBoundingClientRect(), d = licList.children[n], s = d.querySelector('summary').getBoundingClientRect(); return {open: d.open, top: Math.round(s.top - l.top), below: Math.round(l.bottom - s.bottom)}; }", n)
@@ -197,6 +198,26 @@ with sync_playwright() as p:
     pg.click(f"#licList summary >> nth={last}"); settle(pg)
     ok(row(last)["open"] and row(last)["below"] > 200, f"the last row's text comes into view: {row(last)}")
     pg.click(f"#licList summary >> nth={last}"); settle(pg)
+    # an open license has the list to itself. (With the other rows under it, Voidrec's own text could be scrolled away
+    # altogether, until Dec 2026: an open row with nothing under it, a fade over that row and a double line below it)
+    ends = pg.evaluate('''async () => { const out = [], drawn = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      for (const d of licList.children) { const s = d.querySelector('summary'), fade = document.querySelector('#dlgLicenses .fades');
+        s.click(); licList.scrollTop = 1e6; await drawn(); document.getAnimations().forEach(a => a.finish()); await drawn();
+        const l = licList.getBoundingClientRect(), r = s.getBoundingClientRect(), t = d.querySelector('pre').getBoundingClientRect(), under = getComputedStyle(s, '::after'), over = getComputedStyle(fade, '::before');
+        out.push({name: d.querySelector('span').textContent, rows: [...licList.children].filter(x => x.offsetHeight).length, top: Math.round(r.top - l.top), text: Math.round(Math.min(t.bottom, l.bottom) - r.bottom),
+          scrolls: licList.scrollTop > 1, over: over.display !== 'none' && +over.opacity > 0, under: under.content !== 'none' && +under.opacity > 0});
+        s.click(); await drawn(); }
+      return out; }''')
+    bad = [e for e in ends if e["rows"] != 1 or e["top"] or e["text"] < 200 or e["over"] or e["under"] != e["scrolls"]]
+    ok(len(ends) == len(rows) and ends[0]["scrolls"] and not bad, f"each of the {len(ends)} licenses, scrolled to its end: its row at the top, its text under it, nothing else, and a fade only between the two: {bad}")
+    ok(pg.evaluate("[...licList.children].every(d => d.offsetHeight && !d.open) && licList.scrollHeight <= licList.clientHeight") and where() == box, "...and folded again, all rows are back")
+    # a low window, where the rows have to be scrolled too
+    pg.set_viewport_size({"width": 1500, "height": 460}); settle(pg); pg.evaluate("licList.scrollTop = 1e6"); settle(pg)
+    before = row(last); pg.click(f"#licList summary >> nth={last}"); settle(pg); opened = row(last), pg.evaluate("licList.scrollTop")
+    pg.evaluate("licList.scrollTop = 1e6"); settle(pg); pg.click(f"#licList summary >> nth={last}"); settle(pg)
+    ok(before["top"] > 100 and opened == ({"open": True, "top": 0, "below": opened[0]["below"]}, 0) and row(last) == before,
+       f"in a low window a license opens at its first line, and folded again the rows are where they were: {before} -> {opened} -> {row(last)}")
+    pg.set_viewport_size({"width": 1500, "height": 1000}); settle(pg)
     pg.click("#licClose"); settle(pg); ok(not pg.is_visible("#dlgLicenses") and pg.is_visible("#dlgSettings"), "...and Close goes back to Settings")
     drive = pg.inner_text("#stLibDrive")
     ok(re.fullmatch(r"[\d.]+ [KMGT]B free", drive) is not None and pg.is_visible("#stLibDrive .meter") and pg.is_hidden("#stClipsDrive"),

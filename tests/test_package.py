@@ -185,8 +185,8 @@ try:
     parts = requests.get(BASE + "/licenses").json(); lic = "\n".join(p["text"] for p in parts)
     ok("x264" in lic and "GNU GENERAL PUBLIC LICENSE" in lic, "the licenses are inside the exe")
     from voidrec.licenses import PACKAGES
-    ok(all(w in lic for w in ("PYTHON SOFTWARE FOUNDATION LICENSE", "OpenSSL", "Zstandard")) and {"Python", *PACKAGES} <= {p["name"] for p in parts if p["version"] and p["license"]},
-       "...with those of Python and of every package in it")
+    ok(all(w in lic for w in ("PYTHON SOFTWARE FOUNDATION LICENSE", "OpenSSL", "Zstandard")) and {"Voidrec", "Python", *PACKAGES} <= {p["name"] for p in parts if p["version"] and p["license"]},
+       "...with those of Python and of every package in it, each with its version (Voidrec's own too)")
     ok(requests.get(BASE + "/api/config").json().get("ffmpeg") is True, "it has its own ffmpeg")
     import re
     from voidrec.version import from_git
