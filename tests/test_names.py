@@ -104,7 +104,7 @@ with sync_playwright() as p:
         did = DESKTOP_LOG.read_text(encoding="utf-8").splitlines()[seen:]
         ok([d.split("\t")[0] for d in did] == ["reveal", "copy", "drag-file"] and all(d.split("\t")[1] == str(FOLDER / f"{NASTY}.mp4") for d in did), "Show in folder, Copy file and dragging it get that file")
         # a name Windows keeps for itself is only known when the clip is made: the reason is at the field too, and the panel does not jump
-        pg.evaluate("document.querySelector('#toast').hidePopover()")      # (it lies over Create clip for 12 s)
+        pg.evaluate("document.querySelector('#toast').hidePopover()")      # (it lies over Create clip)
         pg.click("#tabs [data-tab=games]"); pg.hover("#mlist2 .mrow >> nth=0"); pg.click("#mlist2 .mrow >> nth=0 >> [data-cut]"); pg.wait_for_selector("#clipPanel:not([hidden])"); settle(pg)
         pg.click("#cpName"); keys.type("con"); pg.evaluate(HEIGHTS, "#clipPanel"); pg.click("#cpCreate"); until(pg, "document.querySelector('#nameTip').matches(':popover-open')"); settle(pg)
         ok(tip() == 'Windows doesn\'t allow a file called "con".' and pg.evaluate("document.activeElement.id") == "cpName" and len(pg.evaluate("[...__sizes]")) == 1 and pg.is_enabled("#cpCreate"),

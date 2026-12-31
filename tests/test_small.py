@@ -136,8 +136,9 @@ def fit(b):
         t = pg.evaluate("(() => { const a=document.querySelector('#tip').getBoundingClientRect(), b=document.querySelector('#tlwrap').getBoundingClientRect(); return [a.width, a.left-b.left, b.right-a.right]; })()")
         ok(t[0] > 50 and t[1] >= 0 and t[2] >= 0, f"{W}x{H}: the note on a multikill is inside the timeline's box ({t[0]:.0f}px wide, {t[1]:.0f} and {t[2]:.0f}px from its edges)"); pg.mouse.move(1, 1)
     ok(len(set(bad)) == 1, f"the timeline's box is always equally high, however long the time in its corner gets: {bad}")
-    pg.evaluate("toast('A message that is long enough to need more than one line in a window as narrow as this one', true)"); settle(pg)
+    pg.evaluate("toast('A message that is long enough to need more than one line in a window as narrow as this one', true); clearTimeout(toastTimer)"); settle(pg)
     t = pg.evaluate("(() => { const r=document.querySelector('#toast').getBoundingClientRect(); return [r.left, innerWidth-r.right]; })()"); ok(min(t) >= 15.5, f"a message keeps its distance from both edges: {t}")
+    x = pg.evaluate("(() => { const r=document.querySelector('#toast .x').getBoundingClientRect(), t=document.querySelector('#toast').getBoundingClientRect(); return [t.right-r.right, r.width, r.height]; })()"); pg.click("#toast .x"); ok(6 < x[0] < 12 and x[1:] == [22, 22] and not pg.is_visible("#toast"), f"... and its x is whole, at its right end, and takes it away: {x}")
     pg.close()
 
     # ---------- the games folder cannot be opened: what the window says about it, and above all the button, is inside its box

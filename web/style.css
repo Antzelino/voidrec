@@ -371,7 +371,7 @@ dialog { will-change: transform; }
 #stVersion { font-size: 11px; opacity: .8; }
 #stRiot { font-size: 11px; opacity: .8; margin-top: 8px; }
 
-#toast { position: fixed; inset: auto 16px 16px auto; margin: 0; color: var(--text); background: #0c0c0d; border: 1px solid #55555e; padding: 8px 14px; z-index: 50; max-width: min(420px, 100vw - 32px); }
+#toast { position: fixed; inset: auto 16px 16px auto; margin: 0; color: var(--text); background: #0c0c0d; border: 1px solid #55555e; padding: 8px 14px; z-index: 50; max-width: min(480px, 100vw - 32px); }
 #toast.bad { border-color: var(--danger); }
 #toast, #askText { overflow-wrap: anywhere; }   /* (a clip's name can be long and without a space) */
 /* at the field of a clip's name: what Windows does not allow in it (app.js placeNameTip) */
@@ -422,9 +422,11 @@ dialog { will-change: transform; }
 #find > div:first-child { position: relative; display: flex; }
 #findText { width: 100%; padding-right: 24px; }
 #findText:disabled::placeholder { color: #5c5c63; }
-#findX { position: absolute; right: 1px; top: 1px; width: 22px; height: 22px; padding: 0; display: grid; place-items: center; background: none; border: 0; border-radius: 3px; color: var(--muted); cursor: pointer; }
-#findX:hover { color: var(--text); }
-#findX svg { width: 10px; height: 10px; }
+#findX { position: absolute; right: 1px; top: 1px; }
+#toast .x { flex: none; margin-right: -6px; }      /* (the x itself ends where the text of a message without one does) */
+#findX, #toast .x { width: 22px; height: 22px; padding: 0; display: grid; place-items: center; background: none; border: 0; border-radius: 3px; color: var(--muted); cursor: pointer; }
+#findX:hover, #toast .x:hover { color: var(--text); }
+#findX svg, #toast .x svg { width: 10px; height: 10px; }
 #findSaid { overflow-wrap: anywhere; }
 .item.none { overflow-wrap: anywhere; border-bottom: 0; }
 

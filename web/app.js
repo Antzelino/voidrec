@@ -38,11 +38,17 @@ function toast(msg, bad = false, actions = []) {
     const b = document.createElement("button"); b.className = "btn sm"; b.innerHTML = label(esc(a.label));
     b.onclick = () => { a.fn(); }; t.append(b);
   }
+  // one that stays longer, as there is more to read or something to click, has an x to be rid of it sooner (it can lie over Create clip)
+  const stays = bad || actions.length > 0;
+  if (stays) {
+    const x = document.createElement("button"); x.className = "x"; x.title = "Close"; x.setAttribute("aria-label", "Close");
+    x.innerHTML = '<svg aria-hidden="true"><use href="#i-x"/></svg>'; x.onclick = () => { t.hidePopover(); showBar(); }; t.append(x);
+  }
   // (shown again = put on top again, also over a dialog that was opened since)
   if (t.matches(":popover-open")) t.hidePopover();
   if (t.parentElement !== toastHost()) toastHost().append(t);
   t.showPopover(); clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.hidePopover(), bad ? 7000 : actions.length ? 12000 : 3500);
+  toastTimer = setTimeout(() => t.hidePopover(), stays ? 7000 : 3500);
 }
 
 function fmtClock(sec, dec = 0) {

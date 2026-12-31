@@ -371,6 +371,9 @@ every point is answered (fixed, or explained why not).
   types a μ, also with Ctrl, so none of the letters worked, and `browserShortcut` took Ctrl+C, V, X, A and Z for keys to block. Where a letter of
   ours is typed, that counts (French: A is where A is printed), else the key's place. `test_keys.py` presses every key in both
   languages; seen with real Greek key messages in a real Edge window on the hidden desktop (2026-12-31).
+- A message (`toast`) is there for 3.5 s; one with a button or about a problem 7 s, with an x to close it (it was 12 s with a button, and no x, until
+  Dec 2026). It stays in the corner, also over Create clip: above the clip panel it cut across the timeline's box, and the owner found that
+  ugly (2026-12-31).
 - The shortcuts are not on screen: the keyboard button at the right of the player controls (or `?`) opens `#dlgKeys`.
 - The New clip panel: Enter in *Name* is a click on Create clip (one press, one clip; the focus then goes back to the player); in Start,
   End and the custom size it only takes what was typed. Esc does nothing there on purpose: the panel is no pop-up (the player and

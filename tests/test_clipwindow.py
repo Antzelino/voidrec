@@ -256,6 +256,7 @@ def trouble(b):
     ok(c["open"] and abs(c["at"] - 2) < .05 and said() == "It is open in another program.", f"a delete that did not work: it says why, and the clip is still there, where it was ({c['at']:.2f} s)"); pg.unroute("**/api/clips/old")
     # ---------- a message with buttons while the window is open can be clicked, and is still there afterwards
     V("window.hit = 0; toast('Clip saved', false, [{label: 'Copy file', fn: () => hit++}])"); settle(pg); pg.click("#toast button"); a = [V("hit"), look()["open"]]; close(); pg.click("#toast button"); ok(a == [1, True] and V("hit") == 2, f"a message can be clicked in front of the window, and after it is closed ({a})")
+    show("Penta Kill on"); V("toast('No', true); clearTimeout(toastTimer)"); settle(pg); pg.click("#toast .x"); settle(pg); a = V("clipVideo.paused"); pg.keyboard.press(" "); ok(until(pg, f"clipVideo.paused === {str(not a).lower()}") and look()["open"] and not pg.is_visible("#toast"), "its x takes it away, the window stays open, and Space plays or pauses the clip as before"); close()
 
     # ---------- a game that was just saved opens by itself: the clip window gives way, also from its full screen, or while a name is typed
     for how in ("f", "rename"):
