@@ -125,7 +125,7 @@ game's own report).
 - Click a marker to watch it, starting 3 seconds before. A thin mark is a single event; a bar with a number is a multikill, from its
   first kill to its last.
 - The small gold marks at the top are the clips you made from this game, each from where it starts to where it ends. Point at one to
-  see its picture and name, and click it to open the clip. Clips of the same moment have their marks side by side; zoom in to
+  see its picture and name, and click it to play the clip. Clips of the same moment have their marks side by side; zoom in to
   pull apart those that are close together. While you make a clip, the marks are dim.
 
 **Player:** click the video or press Space to play and pause. Under the video are Play, Mute and the volume (point at the slider
@@ -142,8 +142,8 @@ skipping goes on after the next gold part. It stays on for the next game you ope
 **Speed** plays the video slower or faster, from 0.25× (a quarter of the speed) to 2×, with its sound. Drag the slider, click on
 it, or point at it and use the mouse wheel for small steps; the keys `<` and `>` go through 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75 and 2.
 The slider stops by itself at 1× (the small mark), normal speed. To get back there quickly, double-click the slider or click the number, which is
-gold at any other speed. The speed stays for the next game you open, and is 1× again when you open Voidrec's window anew. Your clips are
-always made at normal speed.
+gold at any other speed. The speed stays for the next game you open and is the same for a clip you watch; it is 1× again when you open
+Voidrec's window anew. Your clips are always made at normal speed.
 
 **Full screen:** the button left of the keyboard one, `F`, or a double click on the video; the same again, or Esc, brings you
 back. Move the mouse, and a bar shows at the bottom: the whole game with its events, and under it the controls and the time.
@@ -157,7 +157,7 @@ save it.
 
 | Key | Does |
 | --- | --- |
-| Space | Play / pause (also a clip you have opened) |
+| Space | Play / pause |
 | `A` | Only the action, on / off |
 | `N` / `P` | Next / previous event |
 | `,` / `.` | One frame back / forward |
@@ -169,6 +169,8 @@ save it.
 | `F` | Full screen (or double-click the video) |
 | `Ctrl` + `F` | Search your games and clips |
 | `?` | Show all keys |
+
+The keys that play and move work in a clip you have opened, too; there, `N` and `P` go to the next and previous clip.
 
 **Layout:** drag the bar beside the History list, or the handle between the video and Events, to change their widths
 (double-click resets them; Voidrec remembers them). In a tall, narrow window (for example on a screen turned upright), Events
@@ -203,8 +205,15 @@ doesn't allow (`\ / : * ? " < > |`) are not taken when you type or paste them, a
 clip is called after your champion and the time.
 
 Clips start and end on exactly the frames you chose. You can make one while you play: the game gets the processor first, the
-clip whatever it leaves. Clips appear in the **Clips** tab, where you can play, rename and delete
-them, and as gold marks on the timeline of the game they came from. **Copy file** puts the clip on the clipboard (the button shows it worked): press Ctrl+V in Discord, WhatsApp Web and so on. **Show in folder** opens it
+clip whatever it leaves. Clips appear in the **Clips** tab, and as gold marks on the timeline of the game they came from.
+
+Click a clip to watch it. It opens in a window as big as Voidrec's own allows, and plays at once. Under the picture is the clip from start to
+end, with what happened in it in the colours of the timeline: point at an event to see what it is, click or drag to move through the clip.
+The controls and keys are the same as for a game: play, sound, speed, full screen. The arrows at the top (or `N` and `P`) go to the next and
+previous clip in the list; if you searched, only through what was found. **Show in game** opens the game the clip was made from and plays on
+from where the clip starts. It is greyed out when you no longer have that game. *Rename* and *Delete clip* are there as well.
+
+**Copy file** puts the clip on the clipboard (the button shows it worked): press Ctrl+V in Discord, WhatsApp Web and so on. **Show in folder** opens it
 in Explorer. You can also **drag a clip** from the list straight into a chat, an email or a folder, as you would drag
 the file itself.
 

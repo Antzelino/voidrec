@@ -14,7 +14,7 @@ import traceback
 import webbrowser
 from pathlib import Path
 
-from flask import Flask, Response, abort, jsonify, request, send_file, send_from_directory
+from flask import Flask, Response, abort, jsonify, make_response, request, send_file, send_from_directory
 from werkzeug.exceptions import HTTPException
 from werkzeug.serving import ThreadedWSGIServer
 
@@ -318,11 +318,24 @@ def api_job(jid):
     return jsonify({k: j[k] for k in ("state", "progress", "error", "clip")})
 
 
+NO_CLIP = "This clip is not in the clips folder any more."
+
+
 def _clip_or_404(cid):
     files = clipmod.clip_files(cfg(), cid)
     if not files:
-        abort(404)
+        abort(make_response(*err(NO_CLIP, 404)))
     return files
+
+
+@app.get("/api/clips/<cid>")
+def api_clip(cid):
+    """What a clip's window shows. The page asks for it before it plays the clip, so not while the videos are being moved:
+    Windows cannot move a file that is open."""
+    if MOVING.is_set():
+        return err(MOVING_NOW, 409)
+    clip = clipmod.clip_info(cfg(), cid)
+    return jsonify(clip) if clip else err(NO_CLIP, 404)
 
 
 @app.get("/api/clips/<cid>/video")

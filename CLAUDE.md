@@ -311,7 +311,7 @@ every point is answered (fixed, or explained why not).
   not the user's (`openGame`) is named (`action.opened`). A jump takes as long as a click on the timeline, and at most one picture past
   the end of a part is shown (measured with a 4 GB 1440p file). The gold while the button is pointed at is a class set by app.js, not a
   `#main:has(...:hover)`: with that rule every picture of a playing video took four times as long to style (13 -> 52 ms a second).
-- **Full screen** (Dec 2026; the owner's pick was a slim bar): `#vidcol` goes full screen, and `#fsbar` in it, which is no box at all in
+- **Full screen** (Dec 2026; the owner's pick was a slim bar; the clip window's player does the same with the same code, `#dcPlayer`): `#vidcol` goes full screen, and `#fsbar` in it, which is no box at all in
   the window (`display: contents`), is the bar then: the events on a strip, and under it the page's one and only Play row. So whatever is
   added to `#transport` is there as well; nothing is copied or moved. The strip is drawn only while it can be seen (`drawStrip`,
   `placeStrip`). The page behind is held at its size (`holdPage`) until the window has its old one back, so it is as it was in the very
@@ -365,7 +365,8 @@ every point is answered (fixed, or explained why not).
   with them (`.panel.measure`), does not change. A game that was just saved and would be hidden clears the search.
 - The window behaves like an app: `app.js` blocks the browser's right-click menu, shortcuts (except copy/paste/select/undo, zoom,
   F5), dragging (except clips) and drops; `winsys.prepare_window_profile` turns off Edge's selection pop-up in the window's profile.
-- The viewer has no native video controls (own Play/Mute/volume). Volume never affects exports.
+- The viewer has no native video controls (own Play/Mute/volume), for a clip neither. Volume never affects exports. What switches on and off with
+  a key (Space, A, F, M) does so once, however long the key is held.
 - The shortcuts are not on screen: the keyboard button at the right of the player controls (or `?`) opens `#dlgKeys`.
 - The New clip panel: Enter in *Name* is a click on Create clip (one press, one clip; the focus then goes back to the player); in Start,
   End and the custom size it only takes what was typed. Esc does nothing there on purpose: the panel is no pop-up (the player and
@@ -373,8 +374,18 @@ every point is answered (fixed, or explained why not).
 - **A popup opens with `openPopup(dlg)`**, never `showModal()` alone: that puts the focus on the first button, so Space closed Settings
   and renamed a clip instead of playing it (`<dialog autofocus>` is no help, Edge 159 ignores it). The exceptions: "are you sure?" starts
   on Cancel, so that no stray key deletes, and Licenses on its list, so that the keys scroll it. `openClip(c)` shows a clip from anywhere.
-- The browser's own video controls (the clip window has them) act on Space before the page's normal key listeners, and what is pressed
-  while their time bar or full-screen button has the focus never reaches the page at all.
+- **The clip window** (`#dlgClip`, Dec 2026; the owner's pick: the same pop-up, as big as the window allows, with a player like the game's). `openClip`
+  asks `/api/clips/<id>` first (`clip_info` in clips.py: the record, the picture size and fps - looked up once for older clips -, the events of its
+  game that are in it), so everything is in its final place in the first picture. That question is also what says that a clip is gone, that its
+  folder is, or that the folders are being moved (`clipFailed`); so it takes as long as the clips' drive needs to wake up, as for a game.
+  Its size is CSS alone: 185px of its height are not the picture; when a part of it gets another height, change that number (`test_clipwindow.py`
+  notices). Its times are the clip's own seconds (`dc.marks`). A click on an event goes where it was clicked, not 3 s before it: in ten
+  seconds that would be somewhere else. The strip, the full screen, the row that gives way, the volume and the speed are the same code as the
+  game's: `GAME` and `CLIP` are the two players, `gameStrip` and `clipStrip` their strips. There are no browser controls any more, and nothing of
+  what they needed. `letClipGo` lets go of the file for a rename or a delete and keeps the picture meanwhile. While it is open, messages (`#toast`)
+  are put into it: outside an open popup nothing can be clicked, a click on *Copy file* in a message went to what was behind it. The second
+  click of a double click on a row or a mark lands in it (`clipNew`) and does nothing there. Edge's own Esc was tried with real keys in a real
+  Edge window (2026-12-31): from the clip's full screen it leads back to the clip window, also when a game's full screen lies under it.
 - Row actions (Delete, Copy file on game/clip rows) are 24px icon-only buttons (`iconBtn` in app.js, bin/copy symbols in
   index.html) with the name as tooltip; header and dialog buttons keep their words.
 - Buttons (owner's choices): two heights, 28px and 24px (`.sm`); every label sits in `<span class="t">` (app.js `label()`) so

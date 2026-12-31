@@ -118,7 +118,7 @@ with sync_playwright() as p:
         if "showKeys" in opening:
             k=pg.evaluate("document.querySelector('#dlgKeys h3').getBoundingClientRect().left - document.getElementById('keysTitle').getBoundingClientRect().left")
             ok(abs(k)<0.5, f"the shortcuts list starts where its title does ({k:.1f}px off)")
-            ok(pg.evaluate("!document.querySelector('.dlg-head svg')"), "no pop-up has an icon beside its title")
+            ok(pg.evaluate("[...document.querySelectorAll('.dlg-head svg')].every(e => e.closest('#dcPrev, #dcNext'))"), "no pop-up has an icon beside its title (the clip window has two arrows)")
         pg.evaluate("document.querySelector('dialog[open]').close()")
     ok(len(set(heads))==1, f"every pop-up window has the same height of title bar: {heads}")
     off=lambda ids: pg.evaluate("ids => ids.map(i => document.getElementById(i).disabled)", ids)

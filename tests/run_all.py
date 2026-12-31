@@ -89,6 +89,7 @@ SUITES = {
     "history": Suite("browser"),              # History by day, and the search box over History and Clips
     "clips": Suite("browser"),                  # clip export: range, quality, frame accuracy, size target, Clips tab
     "clips2": Suite("browser"),               # delete clips from the list
+    "clipwindow": Suite("browser", ("window", "player", "full", "trouble")),      # a clip in its window: size, player, keys, full screen, Show in game, what is gone
     "names": Suite("browser", ("panel", "rename")),       # a clip's name: what Windows allows in a file's name, and what is said about the rest
     "marks": Suite("browser"),                # the clips made from a game: marks on its timeline, their number in History
     "api": Suite("browser"),                  # viewer HTTP API, security guards, retention, icons, names

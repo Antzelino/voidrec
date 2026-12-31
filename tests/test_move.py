@@ -166,6 +166,10 @@ r1 = web.delete("/api/games/2026-12-04_10-00-00_Garen", headers=H)
 r2 = web.post("/api/settings", headers=H, json={"library_dir": str(PROJ / "third")})
 r3 = web.post("/api/clips", headers=H, json={"gameId": "2026-12-04_10-00-00_Garen", "start": 0, "end": 1})
 r4 = web.get("/api/settings", headers=H).get_json()
+from voidrec import storage        # noqa: E402
+storage.MOVING.set(); r10 = web.get("/api/clips/c1", headers=H); storage.MOVING.clear(); r11 = web.get("/api/clips/c1", headers=H); r12 = web.get("/api/clips/nothing", headers=H)
+ok(r10.status_code == 409 and "being moved" in r10.get_json()["error"] and r11.status_code == 200 and r11.get_json()["name"] == "Ahri penta" and r12.status_code == 404 and "not in the clips folder" in r12.get_json()["error"],
+   f"no clip is opened while the videos are moved (Windows cannot move a file that is open): {r10.status_code} {r11.status_code} {r12.status_code}")
 ok(r1.status_code == 409 and r2.status_code == 409 and r3.status_code == 400 and "being moved" in r3.get_json()["error"],
    f"no deleting, no other folder and no new clip while the videos are moved: {r1.status_code} {r2.status_code} {r3.get_json()}")
 ok(r4["move"]["state"] == "waiting" and r4["library_dir"] == str(B), "Settings show the move waiting; the folder is the old one until it is done")

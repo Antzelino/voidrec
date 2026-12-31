@@ -58,6 +58,8 @@ with sync_playwright() as p:
     exp = round((B - A) * 30)
     ok(abs(frames - exp) <= 1, f"clip is frame-accurate: {frames} frames, expected {exp} for {B-A:.3f} s at 30 fps")
 
+    rec = json.loads(next((PROJ / "library/clips").glob("*.json")).read_text(encoding="utf-8")); ok([rec.get(k) for k in ("width", "height", "fps")] == [640, 360, 30], f"its shape and pictures per second are written down (the clip window needs them at once): {rec}")
+
     # closing the panel without exporting makes no clip
     pg.hover("#mlist2 .mrow:has-text('Penta Kill')"); pg.click("#mlist2 .mrow:has-text('Penta Kill') [data-cut]"); pg.wait_for_selector("#clipPanel:not([hidden])")
     pg.click("#cpClose"); ok(pg.is_hidden("#clipPanel") and len(list((PROJ / "games/clips").glob("*.mp4"))) == 1, "Close just closes the panel; nothing was created")
@@ -116,7 +118,7 @@ with sync_playwright() as p:
     s = pg.evaluate(state)
     ok(s[0], "the game video is paused while a clip is open")
     ok(abs(s[1] - 0.3) < 0.01 and s[2] is True, f"the clip uses your volume and mute: volume {s[1]}, muted {s[2]}")
-    pg.evaluate("(() => { const v = document.getElementById('dcVideo'); v.muted = false; v.volume = 0.6; })()")
+    pg.locator("#dcVol").fill("0.6")
     pg.wait_for_function("Math.abs(document.getElementById('video').volume - 0.6) < 0.01 && !document.getElementById('video').muted")
     ok(json.loads(pg.evaluate("localStorage.getItem('voidrec.prefs')"))["volume"] == 0.6, "a volume set on the clip holds for the game video, and is remembered")
     ok(V("0") is None or pg.evaluate("document.getElementById('dcVideo').readyState") >= 1, "clip plays in the dialog")

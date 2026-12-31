@@ -15,7 +15,7 @@ from pathlib import Path
 
 from .ffmpegutil import find_ffmpeg, probe, run_ffmpeg
 from .storage import CLIPS_DB, MOVING, VideoFolder, find_game, library_path, name_room, open_folder, plain_name, utf16_len
-from .util import log, read_json, test_desktop, write_json_atomic
+from .util import log, read_json, short_error, test_desktop, write_json_atomic
 from .winsys import recycle
 
 JOBS: dict = {}
@@ -106,6 +106,51 @@ def _locate(cid: str, videos: VideoFolder):
         except OSError:
             pass
     return meta, mp4
+
+
+# what the page has to know about a clip's video before the browser has loaded it: its window has the right shape at once
+FACTS = ("fps", "width", "height")
+
+
+def _facts(mp4: Path) -> dict:
+    try:
+        info = probe(mp4, timeout=3)              # (not longer: the clip's window opens only when this has answered)
+        return {k: round(info[k], 3) for k in FACTS if info.get(k)}
+    except (OSError, subprocess.SubprocessError) as e:
+        log(f"Could not look at the picture size of the clip {mp4.name} ({short_error(e)}).")
+        return {}
+
+
+def clip_info(cfg, cid: str):
+    """Everything the clip's window shows, or None if there is no such clip in the clips folder: its record, and "game": the
+    events of its game that are in it ({"offset", "markers"}, as in the game's own record), None when that game is not there
+    any more (or its folder cannot be opened: the clip can still be watched)."""
+    if not plain_name(cid):
+        return None
+    adopt_old_clips(cfg)
+    hit = _locate(cid, VideoFolder(clips_dir(cfg)))
+    if not hit:
+        return None
+    meta, mp4 = hit
+    if not all(meta.get(k) for k in FACTS):       # (made before these were written down: once)
+        found = _facts(mp4)
+        if found:
+            meta.update(found)
+            try:
+                _save(meta)
+            except OSError as e:
+                log(f"Could not note down the picture size of the clip {mp4.name} ({short_error(e)}).")
+    try:
+        game = find_game(library_path(cfg), meta.get("gameId") or "")
+    except OSError:
+        game = None
+    if game and game["_video"]:
+        off, a, b = game["video"].get("offset") or 0, meta.get("videoStart") or 0, meta.get("videoEnd") or 0
+        inside = [m for m in game.get("markers") or [] if m.get("tEnd", m["t"]) + off >= a and m["t"] + off <= b]
+        game = {"offset": off, "markers": inside}
+    else:
+        game = None
+    return {**meta, "bytes": mp4.stat().st_size, "game": game}
 
 
 def clip_files(cfg, cid: str):
@@ -292,7 +337,7 @@ def _run_job(job, cfg, src, game, start, end, name, quality, fps):
             meta = {"id": cid, "name": stem, "file": mp4.name, "gameId": game.get("id"), "champion": champ,
                     "createdAt": datetime.now().isoformat(timespec="seconds"),
                     "videoStart": round(start, 3), "videoEnd": round(end, 3), "duration": round(dur, 3),
-                    "quality": quality, "bytes": mp4.stat().st_size, "overTarget": bool(over)}
+                    "quality": quality, "bytes": mp4.stat().st_size, "overTarget": bool(over), **_facts(mp4)}
             _save(meta)
             job["clip"] = meta
             job["progress"] = 1.0

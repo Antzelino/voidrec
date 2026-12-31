@@ -94,11 +94,11 @@
       <!-- in full screen a bar over the bottom of the picture, with the events on a strip (app.js, "full screen"); else only its
            controls are there, as a row under the video -->
       <div id="fsbar">
-      <div id="strip"><div id="stripIn"><div id="stripGold" class="parts"></div><div id="stripClip" hidden></div><div id="stripEvents"></div><div id="stripClips" class="clipmarks"></div><div id="stripLine" hidden></div><div id="stripPlay"></div><div id="stripTip" hidden></div></div></div>
+      <div id="strip" class="strip"><div id="stripIn" class="strip-in"><div id="stripGold" class="parts"></div><div id="stripClip" hidden></div><div id="stripEvents" class="strip-events"></div><div id="stripClips" class="clipmarks"></div><div id="stripLine" class="strip-line" hidden></div><div id="stripPlay" class="strip-play"></div><div id="stripTip" class="strip-tip" hidden></div></div></div>
       <div id="transport">
         <button id="btnPlay" class="btn sm icbtn" title="Play / pause (Space)"><span class="swap"><span><svg class="bi" aria-hidden="true"><use href="#i-play"/></svg><span class="t">Play</span></span><span><svg class="bi" aria-hidden="true"><use href="#i-pause"/></svg><span class="t">Pause</span></span></span></button>
         <button id="btnMute" class="btn sm icbtn icon-only" title="Mute (M)" aria-label="Mute"><svg class="bi bi-lg" aria-hidden="true"><use href="#i-sound"/></svg><svg class="bi bi-lg" aria-hidden="true"><use href="#i-muted"/></svg></button>
-        <input id="vol" type="range" min="0" max="1" step="0.01" title="Volume - drag, click or use the mouse wheel (only for this viewer; exported clips are not affected)">
+        <input id="vol" class="vol" type="range" min="0" max="1" step="0.01" title="Volume - drag, click or use the mouse wheel (only for this viewer; exported clips are not affected)">
         <span id="fsTime" class="mono"></span>
         <button id="btnAction" class="btn sm icbtn" aria-label="Only the action" aria-pressed="false" disabled><svg class="bi" aria-hidden="true"><use href="#i-action"/></svg><span class="t">Only the action</span></button>
         <span id="speed" class="speed"></span>
@@ -183,17 +183,35 @@
   </section>
 </main>
 
-<dialog id="dlgClip">
+<!-- a clip, as big as the window allows, with a player of its own that has the same controls as the game's (app.js, "the clip window") -->
+<dialog id="dlgClip" aria-labelledby="dcTitle">
   <div class="dlg-head"><b id="dcTitle"></b><button class="btn sm" id="dcRename" title="Give this clip, and its file, a new name"><span class="t">Rename</span></button>
     <form id="dcForm" autocomplete="off" hidden><input id="dcName" autocomplete="off" spellcheck="false" aria-label="New name">
       <button class="btn sm primary" type="submit"><span class="t">Save</span></button><button class="btn sm" type="button" id="dcCancel"><span class="t">Cancel</span></button></form>
-    <span class="grow"></span><button class="btn sm" id="dcClose"><span class="t">Close</span></button></div>
-  <video id="dcVideo" controls disablepictureinpicture></video>
+    <span class="grow"></span>
+    <button class="btn sm icbtn icon-only" id="dcPrev" title="Previous clip (P)" aria-label="Previous clip"><svg class="bi" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+    <button class="btn sm icbtn icon-only" id="dcNext" title="Next clip (N)" aria-label="Next clip"><svg class="bi" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+    <button class="btn sm" id="dcClose"><span class="t">Close</span></button></div>
+  <div id="dcPlayer">
+    <div id="dcStage"><video id="dcVideo" disablepictureinpicture></video><div id="dcNoVideo" hidden></div></div>
+    <div id="dcBar">
+      <div id="dcStrip" class="strip"><div class="strip-in"><div class="strip-events"></div><div class="strip-line" hidden></div><div class="strip-play"></div><div class="strip-tip" hidden></div></div></div>
+      <div id="dcRow">
+        <button id="dcPlay" class="btn sm icbtn" title="Play / pause (Space)"><span class="swap"><span><svg class="bi" aria-hidden="true"><use href="#i-play"/></svg><span class="t">Play</span></span><span><svg class="bi" aria-hidden="true"><use href="#i-pause"/></svg><span class="t">Pause</span></span></span></button>
+        <button id="dcMute" class="btn sm icbtn icon-only" title="Mute (M)" aria-label="Mute"><svg class="bi bi-lg" aria-hidden="true"><use href="#i-sound"/></svg><svg class="bi bi-lg" aria-hidden="true"><use href="#i-muted"/></svg></button>
+        <input id="dcVol" class="vol" type="range" min="0" max="1" step="0.01" title="Volume - drag, click or use the mouse wheel (only for this viewer; the clip's file is not affected)">
+        <span id="dcTime" class="mono"></span>
+        <span id="dcSpeed" class="speed"></span>
+        <span class="grow"></span>
+        <button id="dcFull" class="btn sm icbtn icon-only" title="Full screen (F)" aria-label="Full screen"><svg class="bi bi-lg" aria-hidden="true"><use href="#i-full"/></svg><svg class="bi bi-lg" aria-hidden="true"><use href="#i-unfull"/></svg></button>
+      </div>
+    </div>
+  </div>
   <div class="sub" id="dcMeta"></div>
   <div class="dlg-foot">
     <button class="btn" id="dcFolder"><span class="t">Show in folder</span></button>
     <button class="btn icbtn" id="dcCopy"><span class="swap"><span><span class="t">Copy file</span></span><span><span class="t">Copied</span></span></span></button>
-    <span class="grow"></span>
+    <button class="btn" id="dcGame"><span class="t">Show in game</span></button>
     <button class="btn danger" id="dcDelete"><span class="t">Delete clip</span></button>
   </div>
 </dialog>
@@ -289,7 +307,7 @@
   <div class="fades"><div id="licList" tabindex="-1"></div></div>
 </dialog>
 
-<!-- what the mouse and the keys do (the "keyboard" button by the player controls, or the ? key) -->
+<!-- what the mouse and the keys do (the "keyboard" button by the player controls, or the ? key; in the clip window what they do there) -->
 <dialog id="dlgKeys" aria-labelledby="keysTitle">
   <div class="dlg-head"><b id="keysTitle">Shortcuts</b><span class="grow"></span><button class="btn sm" id="keysClose"><span class="t">Close</span></button></div>
   <div class="keys">
@@ -297,24 +315,24 @@
       <h3>Timeline</h3>
       <dl>
         <dt><kbd>Click</kbd> <kbd>Drag</kbd></dt><dd>Jump / scrub</dd>
-        <dt><kbd>Wheel</kbd></dt><dd>Zoom</dd>
-        <dt><kbd>Shift</kbd> + <kbd>Wheel</kbd></dt><dd>Move left / right</dd>
-        <dt><kbd>N</kbd> <kbd>P</kbd></dt><dd>Next / previous event</dd>
+        <dt class="ingame"><kbd>Wheel</kbd></dt><dd class="ingame">Zoom</dd>
+        <dt class="ingame"><kbd>Shift</kbd> + <kbd>Wheel</kbd></dt><dd class="ingame">Move left / right</dd>
+        <dt><kbd>N</kbd> <kbd>P</kbd></dt><dd>Next / previous <span class="ingame">event</span><span class="inclip">clip</span></dd>
         <dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Back / forward 5 s</dd>
         <dt><kbd>,</kbd> <kbd>.</kbd></dt><dd>One frame back / forward</dd>
       </dl>
     </section>
     <section>
-      <h3>Clips and playback</h3>
+      <h3><span class="ingame">Clips and playback</span><span class="inclip">Playback</span></h3>
       <dl>
-        <dt><kbd>C</kbd></dt><dd>Clip the highlighted event</dd>
-        <dt><kbd>I</kbd> <kbd>O</kbd></dt><dd>Clip starts / ends here</dd>
+        <dt class="ingame"><kbd>C</kbd></dt><dd class="ingame">Clip the highlighted event</dd>
+        <dt class="ingame"><kbd>I</kbd> <kbd>O</kbd></dt><dd class="ingame">Clip starts / ends here</dd>
         <dt><kbd>Space</kbd></dt><dd>Play / pause</dd>
-        <dt><kbd>A</kbd></dt><dd>Only the action, on / off</dd>
+        <dt class="ingame"><kbd>A</kbd></dt><dd class="ingame">Only the action, on / off</dd>
         <dt><kbd>&lt;</kbd> <kbd>&gt;</kbd></dt><dd>Slower / faster</dd>
         <dt><kbd>M</kbd></dt><dd>Sound off / on</dd>
         <dt><kbd>F</kbd></dt><dd>Full screen (or double-click)</dd>
-        <dt><kbd>Ctrl</kbd> + <kbd>F</kbd></dt><dd>Search games and clips</dd>
+        <dt class="ingame"><kbd>Ctrl</kbd> + <kbd>F</kbd></dt><dd class="ingame">Search games and clips</dd>
         <dt><kbd>?</kbd></dt><dd>This list</dd>
       </dl>
     </section>

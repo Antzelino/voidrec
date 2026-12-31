@@ -16,7 +16,7 @@ async function api(path, opts = {}) {
   const r = await fetch(path, o);
   let data = null; try { data = await r.json(); } catch {}
   // (folder: this failed because the games or the clips folder cannot be opened, see showAway; field: what was typed there is refused)
-  if (!r.ok) throw Object.assign(new Error((data && data.error) || `${path} -> ${r.status}`), {folder: (data && data.folder) || null, field: data && data.field});
+  if (!r.ok) throw Object.assign(new Error((data && data.error) || `${path} -> ${r.status}`), {status: r.status, folder: (data && data.folder) || null, field: data && data.field});
   return data;
 }
 
@@ -40,6 +40,7 @@ function toast(msg, bad = false, actions = []) {
   }
   // (shown again = put on top again, also over a dialog that was opened since)
   if (t.matches(":popover-open")) t.hidePopover();
+  if (t.parentElement !== toastHost()) toastHost().append(t);
   t.showPopover(); clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.hidePopover(), bad ? 7000 : actions.length ? 12000 : 3500);
 }
@@ -143,7 +144,7 @@ const S = {
   clip: null,            // {a, b} in game seconds
   drag: null, ovdrag: null, lastJob: null,
 };
-const video = $("#video");
+const video = $("#video"), clipVideo = $("#dcVideo");      // (the clip window's: its volume is always the game video's)
 let scrubTarget = null, previewEnd = null, lastClock = "";
 
 /* ------------------------------------------------ time mapping
@@ -482,15 +483,7 @@ async function useStatus(s) {
       let done = !fresh;
       if (fresh) {
         try { await refreshLists(); } catch {}
-        const id = s.show.id;
-        if (S.games.some(g => g.id === id)) {
-          if ($("#dlgClip").open) $("#dlgClip").close();
-          showTab("games"); if (sideShown()) showSide(false);
-          if (!found(S.games).some(g => g.id === id)) clearFind();        // (a search must not hide a game that was just saved)
-          if (S.cur?.id !== id) await openGame(id);
-          done = S.cur?.id === id;
-          if (done) [...document.querySelectorAll("#glist .item")].find(e => e.dataset.id === id)?.scrollIntoView({block: "nearest"});
-        }
+        if (S.games.some(g => g.id === s.show.id)) done = await goToGame(s.show.id);
       }
       if (done || ++showTries >= 3) { shownN = ask; showTries = 0; }   // (Voidrec may be restarting: else again at the next look)
     } finally { showing = false; }
@@ -526,6 +519,18 @@ async function useStatus(s) {
   }
   openTries = 0;
   if (st) recWas = st;     // (no state = Voidrec has just restarted and its recorder has not reported yet: what it was doing before still counts)
+}
+
+// A game comes to the front, as if it had been clicked in History (it was just saved; its notification was clicked; "Show in game"
+// of a clip). True when it is open
+async function goToGame(id) {
+  askedClipId = null; if (dlgClip.open) dlgClip.close();
+  showTab("games"); if (sideShown()) showSide(false);
+  if (!found(S.games).some(g => g.id === id)) clearFind();        // (a search must not hide it)
+  if (S.cur?.id !== id) await openGame(id);
+  if (S.cur?.id !== id) return false;
+  [...document.querySelectorAll("#glist .item")].find(e => e.dataset.id === id)?.scrollIntoView({block: "nearest"});
+  return true;
 }
 
 function unloadVideo() { video.pause(); video.removeAttribute("src"); video.load(); }
@@ -818,9 +823,10 @@ function renderBand() {
   band.style.display = (b < S.v0 || a > S.v1) ? "none" : "";
 }
 
-// A strip that shows the whole game (this one, and the one in full screen): where a moment is on it, in %, and its events
-const ovPct = g => { const [d0, d1] = domain(); return clamp((g - d0) / (d1 - d0) * 100, 0, 100); };
-const ovEvents = () => S.shown.map(m => `<i class="${outside(m)}" style="left:${ovPct(m.t)}%;width:${ovPct(m.tEnd ?? m.t) - ovPct(m.t)}%;background:${meta(m.type).color}"></i>`).join("");
+// A strip that shows the whole game (this one, and the one in full screen), or a clip: where a moment is on it, in %, and its events
+const ovPct = (g, [d0, d1] = domain()) => clamp((g - d0) / (d1 - d0) * 100, 0, 100);
+const ovEvents = (marks = S.shown, span = domain()) => marks.map(m => { const l = ovPct(m.t, span);
+  return `<i class="${outside(m)}" style="left:${l}%;width:${ovPct(m.tEnd ?? m.t, span) - l}%;background:${meta(m.type).color}"></i>`; }).join("");
 function renderOverview() {
   const p = ovPct;
   $("#ovlayer").innerHTML = ovEvents();
@@ -896,7 +902,7 @@ function clipTip(tip, c) {
   if (tip.clip === c && tip.querySelector(".cliptip")) return;
   tip.clip = c;
   tip.innerHTML = `<div class="cliptip">${c.hasThumb ? `<img alt="" src="/api/clips/${enc(c.id)}/thumb">` : ""}<div><div class="name">${esc(c.name)}</div>`
-    + `<span class="s">Clip &middot; ${fmtClock(Math.floor(c.duration))} &middot; ${fmtBytes(c.bytes)}</span><span class="s">click: open it</span></div></div>`;
+    + `<span class="s">Clip &middot; ${fmtClock(Math.floor(c.duration))} &middot; ${fmtBytes(c.bytes)}</span><span class="s">click: play it</span></div></div>`;
 }
 // ... and how many a game has, in its row in History. Written into the rows and not made with them: a new clip must not make the whole list anew
 function countClips() {
@@ -938,11 +944,11 @@ function setHot(h) {
   if (S.hot != null && S.hot >= 0) { const n = el.querySelector(`[data-k="${S.hot}"]`); if (n) n.classList.add("hot"); }
 }
 
-// what is said about where the mouse is: the event there (m), else the time
-function tipHtml(m, gs) {
-  if (!m) return `<b>${fmtClock(gs, 3)}</b>` + (S.drag ? "" : '<span class="s">click to jump here</span>');
+// what is said about where the mouse is: the event there (m; and what a click on it does), else the time
+function tipHtml(m, gs, dragged = S.drag, click = `click: jump ${S.cfg.seekLead} s before`) {
+  if (!m) return `<b>${fmtClock(gs, 3)}</b>` + (dragged ? "" : '<span class="s">click to jump here</span>');
   const d = m.data || {};
-  const second = d.victims ? `${d.kills} kills: ${d.victims.join(", ")}` : `click: jump ${S.cfg.seekLead} s before`;
+  const second = d.victims ? `${d.kills} kills: ${d.victims.join(", ")}` : click;
   return `${markerIcons(m, 20)}<b>${esc(m.label)}</b> <span class="mono">${fmtClock(m.t, 1)}</span><span class="s">${esc(second)}</span>`;
 }
 function updateHover(e) {
@@ -1022,7 +1028,7 @@ $("#zfit").onclick = () => { fitView(); renderTimeline(); };
 
 // overview strip: drag the window to pan, click elsewhere to centre it there
 const ov = $("#overview");
-const ovToG = (cx, el = ov) => { const [d0, d1] = domain(), r = el.getBoundingClientRect(); return d0 + clamp((cx - r.left) / r.width, 0, 1) * (d1 - d0); };
+const ovToG = (cx, el = ov, [d0, d1] = domain()) => { const r = el.getBoundingClientRect(); return d0 + clamp((cx - r.left) / r.width, 0, 1) * (d1 - d0); };
 function moveView(v0) { const w = S.v1 - S.v0; S.v0 = v0; S.v1 = v0 + w; clampView(); renderTimeline(); }
 ov.addEventListener("pointerdown", e => {
   if (!S.cur) return; ov.setPointerCapture(e.pointerId);
@@ -1044,12 +1050,15 @@ function setMuted(m) {
   video.muted = m; prefs.muted = m; savePrefs(); syncVolumeUI();
 }
 const toggleMute = () => setMuted(!(video.muted || video.volume === 0));
+// (there is one volume for all of Voidrec: the clip window has a slider and a Mute button, too, and they do the same)
+const onVol = (type, fn, opts) => document.querySelectorAll(".vol").forEach(v => v.addEventListener(type, fn, opts));
 function syncVolumeUI() {
   const lv = video.muted ? 0 : video.volume;
-  $("#vol").value = lv; $("#vol").style.setProperty("--v", lv);
+  document.querySelectorAll(".vol").forEach(v => { v.value = lv; v.style.setProperty("--v", lv); });
+  clipVideo.volume = video.volume; clipVideo.muted = video.muted;
   // Mute shows the current state (unlike Play): speaker with waves = sound on, speaker with X = silent (muted or volume 0)
-  const silent = video.muted || video.volume === 0, mb = $("#btnMute");
-  mb.classList.toggle("alt", silent); mb.title = silent ? "Unmute (M)" : "Mute (M)"; mb.setAttribute("aria-label", silent ? "Unmute" : "Mute");
+  const silent = video.muted || video.volume === 0;
+  for (const mb of [$("#btnMute"), $("#dcMute")]) { mb.classList.toggle("alt", silent); mb.title = silent ? "Unmute (M)" : "Mute (M)"; mb.setAttribute("aria-label", silent ? "Unmute" : "Mute"); }
   $("#btnPlay").classList.toggle("alt", !video.paused);                      // alt = "Pause" + two bars
 }
 video.addEventListener("click", togglePlay);
@@ -1057,17 +1066,17 @@ video.addEventListener("play", syncVolumeUI); video.addEventListener("pause", sy
 video.addEventListener("volumechange", syncVolumeUI);
 $("#btnPlay").onclick = e => { togglePlay(); e.currentTarget.blur(); };
 $("#btnMute").onclick = e => { toggleMute(); e.currentTarget.blur(); };
-$("#vol").addEventListener("input", e => {
+onVol("input", e => {
   const v = +e.target.value; video.volume = v; video.muted = v === 0 ? true : false;
   prefs.volume = v; prefs.muted = video.muted; savePrefs();
 });
 // remember the volume you settled on (where you let go, or where a drag to 0 started), for Unmute
-$("#vol").addEventListener("pointerdown", () => { if (!video.muted && video.volume > 0) { prefs.lastVolume = video.volume; savePrefs(); } });
-$("#vol").addEventListener("change", e => { if (+e.target.value > 0) { prefs.lastVolume = +e.target.value; savePrefs(); } e.target.blur(); });
+onVol("pointerdown", () => { if (!video.muted && video.volume > 0) { prefs.lastVolume = video.volume; savePrefs(); } });
+onVol("change", e => { if (+e.target.value > 0) { prefs.lastVolume = +e.target.value; savePrefs(); } letGo(e.target); });
 // let go of focus when the mouse button comes up, even if the value didn't change (a click on the knob alone):
 // the gold focus outline is only for while you drag (keyboard Tab focus still keeps it)
-$("#vol").addEventListener("pointerup", e => e.target.blur());
-$("#vol").addEventListener("lostpointercapture", e => e.target.blur());
+onVol("pointerup", e => letGo(e.target));
+onVol("lostpointercapture", e => letGo(e.target));
 // saved prefs can be anything (old versions, hand edits): fall back to sane values instead of breaking the player
 const volPref = (x, dflt) => { const n = Number(x); return x !== null && x !== "" && Number.isFinite(n) ? clamp(n, 0, 1) : dflt; };
 prefs.volume = volPref(prefs.volume, 1); prefs.lastVolume = volPref(prefs.lastVolume, undefined); prefs.muted = prefs.muted === true; savePrefs();
@@ -1080,7 +1089,7 @@ function setVolume(v) {
   prefs.volume = v; prefs.muted = video.muted; savePrefs(); syncVolumeUI();
 }
 let lastWheel = 0;
-$("#vol").addEventListener("wheel", e => {
+onVol("wheel", e => {
   if (e.ctrlKey) return;
   e.preventDefault(); e.stopPropagation();
   const cur = video.muted ? 0 : video.volume;
@@ -1119,7 +1128,7 @@ function setSpeed(v) {
 }
 // < and >: from one of the usual speeds to the next. (Held down, they stop at 1x)
 function speedKey(dir, held) {
-  if ($("#btnPlay").disabled || (held && speed.now === 1)) return;
+  if ($(dlgClip.open ? "#dcPlay" : "#btnPlay").disabled || (held && speed.now === 1)) return;
   setSpeed((dir > 0 ? SPEED.keys.find(v => v > speed.now) : SPEED.keys.findLast(v => v < speed.now)) ?? speed.now); showBar();
 }
 function speedControl(box, el) {
@@ -1129,7 +1138,7 @@ function speedControl(box, el) {
   el.addEventListener("ratechange", () => { if (el.playbackRate !== speed.now) setSpeed(el.playbackRate); });
   bar.addEventListener("input", () => setSpeed(speedAt(+bar.value)));
   bar.addEventListener("dblclick", () => setSpeed(1));
-  for (const type of ["change", "pointerup", "lostpointercapture"]) bar.addEventListener(type, () => bar.blur());    // (as the volume's)
+  for (const type of ["change", "pointerup", "lostpointercapture"]) bar.addEventListener(type, () => letGo(bar));    // (as the volume's)
   bar.addEventListener("keydown", e => {
     const dir = /^(Arrow(Right|Up)|PageUp)$/.test(e.key) ? 1 : /^(Arrow(Left|Down)|PageDown)$/.test(e.key) ? -1 : 0, far = {Home: 0.25, End: 2}[e.key];
     if (!dir && !far) return;
@@ -1154,9 +1163,10 @@ function speedControl(box, el) {
   };
   for (const type of ["pointerenter", "pointerleave"]) box.addEventListener(type, using);
   val.addEventListener("pointerenter", () => { val.title = folded() || speed.now === 1 ? "Playback speed (< and >)" : "Back to 1\u00d7"; });
-  // it closes with a click anywhere else, Esc, or Tab out of it, and when the window's size changes
+  // it closes with a click anywhere else, Esc, or Tab out of it, and when the window's size changes. (Not when what was clicked gives
+  // the focus back to the popup it is in: letGo)
   document.addEventListener("pointerdown", e => { if (!box.contains(e.target)) open(false); }, true);
-  box.addEventListener("focusout", e => { if (e.relatedTarget && !box.contains(e.relatedTarget)) open(false); });
+  box.addEventListener("focusout", e => { if (e.relatedTarget && !box.contains(e.relatedTarget) && !e.relatedTarget.matches("dialog")) open(false); });
   addEventListener("resize", () => open(false));
   document.addEventListener("keydown", e => {
     if (e.key !== "Escape" || !box.classList.contains("open")) return;
@@ -1196,10 +1206,10 @@ function jump(dir) {
   video.currentTime = atEnd ? vd : frameCenter(target);
   if (!atEnd) video.play().catch(() => {});
 }
-function stepFrame(dir) {
-  if (!S.cur || !S.cur.video) return;
-  video.pause(); const f = fps(), k = Math.floor(video.currentTime * f + 1e-6);
-  video.currentTime = Math.max(0, (k + dir + 0.5) / f);
+function stepFrame(dir, v = video, f = fps()) {
+  if (v === video && (!S.cur || !S.cur.video)) return;
+  v.pause(); const k = Math.floor(v.currentTime * f + 1e-6);
+  v.currentTime = Math.max(0, (k + dir + 0.5) / f);
 }
 
 /* ============================================================ "Only the action"
@@ -1285,17 +1295,18 @@ function toggleAction() {
 $("#btnAction").onclick = toggleAction;
 
 // The Play row is too narrow for everything in it: the speed folds up to its value, "Only the action" gives up its words, then the volume gets
-// shorter (style.css), Play gives up its word, and last the speed is not there. (The spacer has a width only when nothing else wants more)
+// shorter (style.css), Play gives up its word, and last the speed is not there. (The spacer has a width only when nothing else wants
+// more.) The clip window's row does the same
 const GIVES = ["snug", "tight", "tighter", "tightest"];
 const rowLo = bar => { bar.style.width = "min-content"; const w = bar.getBoundingClientRect().width; bar.style.width = ""; return w; };
-function fitPlayer() {
-  const bar = $("#transport"); bar.classList.remove(...GIVES);
+function fitPlayer(bar = $("#transport")) {
+  bar.classList.remove(...GIVES);
   for (const how of GIVES) {
     if (how === "snug" || how === "tight" ? bar.querySelector(".grow").getBoundingClientRect().width >= 1 : rowLo(bar) <= bar.getBoundingClientRect().width + 0.05) return;
     bar.classList.add(how);
   }
 }
-new ResizeObserver(fitPlayer).observe($("#transport"));
+for (const bar of [$("#transport"), $("#dcRow")]) new ResizeObserver(() => fitPlayer(bar)).observe(bar);
 
 /* The playhead, the highlighted event and the clock follow the video: at every frame while something moves (the video
    plays or jumps, the timeline is dragged), else a few times a second. (At every frame all the time, Voidrec's window cost
@@ -1335,75 +1346,98 @@ $("#clock").addEventListener("mouseenter", e => { e.target.title = e.target.text
    bottom of the picture (#fsbar): the same buttons, so what is added to the row is there as well. Above them a strip shows the
    whole game: its events, the parts of "Only the action", the clip's range and the playhead.
    The bar and the mouse pointer go BAR_STAYS after the last thing the user did, while the video plays; hidden, nothing in it is drawn.
-   The page behind keeps the size it had until it shows again (holdPage), so that nothing in it has moved then. */
+   The page behind keeps the size it had until it shows again (holdPage), so that nothing in it has moved then.
+   The player of the clip window does all of this in the same way (CLIP), also when a clip was opened in the full screen of a game: its
+   own then lies over that one. */
 const vidcol = $("#vidcol"), fsbar = $("#fsbar"), strip = $("#strip"), stripIn = $("#stripIn"), BAR_STAYS = 2500;
-const inFull = () => vidcol.matches(":fullscreen");      // (also while a clip's own video is full screen over it)
-let fsTop = null;                // what fills the screen: this, or a clip's video
+// box: what goes full screen, with the picture (stage) and the bar in it; draw: what the bar shows, when it can be seen
+const GAME = {box: vidcol, stage: $("#stage"), video, bar: fsbar, button: $("#btnFull"), draw: () => drawStrip()};
+const CLIP = {box: $("#dcPlayer"), stage: $("#dcStage"), video: clipVideo, bar: $("#dcBar"), button: $("#dcFull"), draw: () => placeClip()};
+const inFull = (p = GAME) => p.box.matches(":fullscreen");          // (the game's also while the clip's lies over it)
+const fullNow = () => [GAME, CLIP].find(p => p.box === document.fullscreenElement);        // the one that fills the screen
+let fsTop = null;                // ... and what did until now
 let fsHeld = null;               // the size of the window that the page is held at: from just before the full screen until just after it
 function holdPage() {
   fsHeld = {w: innerWidth, h: innerHeight, over: false, parts: [rootEl, $("#side"), $("#main"), $("#evcol")]};
+  if (dlgClip.open) fsHeld.parts.push(dlgClip);
   const sizes = fsHeld.parts.map(e => e.getBoundingClientRect());
-  fsHeld.parts.forEach((e, i) => { e.style.width = sizes[i].width + "px"; e.style.height = sizes[i].height + "px"; if (e !== rootEl) e.style.flex = "none"; });
+  fsHeld.parts.forEach((e, i) => { e.style.width = sizes[i].width + "px"; e.style.height = sizes[i].height + "px"; if (e !== rootEl) e.style.flex = "none";
+    if (e === dlgClip) e.style.margin = `${sizes[i].top}px 0 0 ${sizes[i].left}px`; });
 }
 function letPageGo() {
   if (!fsHeld) return;
-  for (const e of fsHeld.parts) e.style.width = e.style.height = e.style.flex = "";
+  for (const e of fsHeld.parts) e.style.width = e.style.height = e.style.flex = e.style.margin = "";
   fsHeld = null; refit();
 }
 // (the window has its old size back a moment before or after the end of the full screen; an intermediate size does not count)
 const pageBack = () => { if (fsHeld && fsHeld.over && innerWidth === fsHeld.w && innerHeight === fsHeld.h) letPageGo(); };
 addEventListener("resize", pageBack, true);
 
-function toggleFullscreen() {
-  if (inFull()) return void document.exitFullscreen().catch(() => {});
-  if ($("#btnFull").disabled || (fsHeld && !fsHeld.over)) return;        // (there is nothing to play; or it is on its way)
-  letPageGo(); holdPage(); drawStrip();                           // (drawn before it is seen)
-  vidcol.requestFullscreen().catch(letPageGo);
+function toggleFullscreen(p = GAME) {
+  if (inFull(p)) return void document.exitFullscreen().catch(() => {});
+  if (p.button.disabled || (fsHeld && !fsHeld.over && !fullNow())) return;        // (there is nothing to play; or it is on its way)
+  if (!fullNow()) { letPageGo(); holdPage(); }                    // (else the page is held already: a clip in the full screen of its game)
+  p.draw();                                                       // (drawn before it is seen)
+  p.box.requestFullscreen().catch(() => fullNow() || letPageGo());
 }
-$("#btnFull").onclick = e => { toggleFullscreen(); e.currentTarget.blur(); };
+for (const p of [GAME, CLIP]) p.button.onclick = e => { toggleFullscreen(p); letGo(e.currentTarget); };
+// What is outside of it cannot be clicked in full screen, and nothing outside an open popup: the messages come into the one that is in front
+const toastHost = () => inFull(CLIP) ? CLIP.box : dlgClip.open ? dlgClip : inFull() ? vidcol : document.body;
+function hostToast() {
+  const t = $("#toast"), said = t.matches(":popover-open") && !(fsNote && fsNote.isConnected);         // (fsNote: how to go on from the full screen)
+  toastHost().append(t); if (said) t.showPopover();              // (shown again = on top again)
+}
 document.addEventListener("fullscreenchange", () => {
-  const on = inFull(), b = $("#btnFull"), t = $("#toast"), name = on ? "Leave full screen" : "Full screen", was = fsTop;
-  fsTop = document.fullscreenElement;
-  if (!fsHeld || (on && t.parentElement === vidcol)) return;       // (a clip's own video, from the window or over this)
-  b.title = `${name} (F)`; b.setAttribute("aria-label", name);
-  // (what is outside of it cannot be clicked in full screen, except in a dialog: the messages come in. Shown again = on top again)
-  const said = t.matches(":popover-open") && !(fsNote && fsNote.isConnected);         // (fsNote: how to go on from the full screen)
-  (on ? vidcol : document.body).append(t); if (said) t.showPopover();
+  const was = fsTop; fsTop = document.fullscreenElement;
+  if (!fsHeld) return;
+  for (const p of [GAME, CLIP]) {
+    const name = inFull(p) ? "Leave full screen" : "Full screen";
+    p.button.title = `${name} (F)`; p.button.setAttribute("aria-label", name); p.box.classList.remove("quiet");
+  }
+  hostToast();
   if (S.drag) endDrag();
-  S.ovdrag = null; syncControls(); clearTimeout(barTimer); vidcol.classList.remove("quiet");
-  if (on) return showBar();
-  hideStripTip();
+  S.ovdrag = null; clipDrag = null; syncControls(); syncClip(); clearTimeout(barTimer);
+  hideStripTip(); hideStripTip(clipStrip);
+  if (fullNow()) return showBar();
   // Esc with a popup open (the shortcuts, a clip): Edge leaves the full screen and keeps the key, so what Esc closes in the window is
-  // closed here: the popup on top. (Not when it was a clip's own full screen that ended)
-  if (was === vidcol) [...document.querySelectorAll("dialog[open]")].at(-1)?.close();
+  // closed here: the popup on top. (Not the clip's window when it was its own full screen that ended)
+  const popup = [...document.querySelectorAll("dialog[open]")].at(-1);
+  if (popup && was && !(popup === dlgClip && was === CLIP.box)) popup.close();
   fsHeld.over = true; pageBack(); setTimeout(() => { if (fsHeld && fsHeld.over) letPageGo(); }, 500);
 });
 
 // A double click on the video, too. Its two clicks have already played and paused, or the other way round; where the video was
 // paused it is put back to that picture (which is not "moved by hand" to "Only the action": Play goes on as it would have)
 let fsPressed = null;
-$("#stage").addEventListener("mousedown", e => { if (e.detail === 1) fsPressed = {paused: video.paused, at: video.currentTime, free: action.free}; });
-$("#stage").addEventListener("dblclick", e => {
-  if (e.target.closest("button") || $("#btnFull").disabled) return;
-  if (fsPressed && fsPressed.paused && e.target === video) { video.pause(); video.currentTime = action.opened = fsPressed.at; action.free = fsPressed.free; }
-  toggleFullscreen();
-});
+for (const p of [GAME, CLIP]) {
+  p.stage.addEventListener("mousedown", e => { if (e.detail === 1) fsPressed = {paused: p.video.paused, at: p.video.currentTime, free: action.free}; });
+  p.stage.addEventListener("dblclick", e => {
+    if (e.target.closest("button") || p.button.disabled) return;
+    if (fsPressed && fsPressed.paused && e.target === p.video) {
+      p.video.pause(); p.video.currentTime = fsPressed.at;
+      if (p === GAME) { action.opened = fsPressed.at; action.free = fsPressed.free; }
+    }
+    toggleFullscreen(p);
+  });
+}
 
 let barTimer = 0, mouseAt = "";
 const barSeen = () => !!fsHeld && !vidcol.classList.contains("quiet");
 // what keeps it there: paused, the mouse on it (or on a message), something in it being dragged, moving around in it with Tab. (The
 // end of each of these shows it anew, so nobody has to look again)
-const barStays = () => video.paused || fsbar.matches(":hover, :active") || $("#toast").matches(":hover") || (html.classList.contains("kbd") && fsbar.matches(":focus-within"));
+const barStays = ({video, bar}) => video.paused || bar.matches(":hover, :active") || $("#toast").matches(":hover") || (html.classList.contains("kbd") && bar.matches(":focus-within"));
 function showBar() {
-  if (!inFull()) return;
-  if (!barSeen()) { vidcol.classList.remove("quiet"); drawStrip(); }
+  const p = fullNow(); if (!p) return;
+  if (p.box.classList.contains("quiet")) { p.box.classList.remove("quiet"); p.draw(); }
   clearTimeout(barTimer);
-  barTimer = setTimeout(() => { if (inFull() && !barStays()) vidcol.classList.add("quiet"); }, BAR_STAYS);
+  barTimer = setTimeout(() => { if (inFull(p) && !barStays(p)) p.box.classList.add("quiet"); }, BAR_STAYS);
 }
-// (the browser also says the mouse moved when what is under it changed)
-vidcol.addEventListener("pointermove", e => { const at = `${e.screenX},${e.screenY}`; if (at !== mouseAt) { mouseAt = at; showBar(); } });
-for (const type of ["pointerleave", "pointerup", "focusout"]) fsbar.addEventListener(type, showBar);
-for (const type of ["play", "pause", "volumechange", "ratechange"]) video.addEventListener(type, showBar);
+for (const p of [GAME, CLIP]) {
+  // (the browser also says the mouse moved when what is under it changed)
+  p.box.addEventListener("pointermove", e => { const at = `${e.screenX},${e.screenY}`; if (at !== mouseAt) { mouseAt = at; showBar(); } });
+  for (const type of ["pointerleave", "pointerup", "focusout"]) p.bar.addEventListener(type, showBar);
+  for (const type of ["play", "pause", "volumechange", "ratechange"]) p.video.addEventListener(type, showBar);
+}
 document.addEventListener("keydown", e => { if (/^(ArrowLeft|ArrowRight|Tab|[anp,.])$/i.test(e.key)) showBar(); });      // (the keys that jump: where am I now?)
 
 let stripHtml = "";
@@ -1425,31 +1459,34 @@ function placeStrip(g) {
   const text = !S.cur ? "" : g == null ? total : `${fmtClock(Math.floor(clamp(g, 0, end)))} / ${total}`;
   if (text !== time.textContent) { time.textContent = text; time.style.minWidth = `${2 * total.length + 3}ch`; }     // (as wide at 9:59 as at 10:00)
 }
+// Pointing at a strip: this one, or the clip window's (clipStrip). in: the strip itself; marks: its events; span: what it shows, from..to;
+// snap: the picture that is nearest; dragged: it is being dragged; html: what is said about an event or a time; clips: the marks of clips above it
+const gameStrip = {in: stripIn, clips: $("#stripClips"), marks: () => S.shown, span: domain, snap: snapG, dragged: () => S.drag, html: tipHtml};
 // what is at this place of the strip: above it a clip's mark, else the nearest event, and of those that lie over each other the upper one (as in hitAt)
-function stripHit(cx, cy) {
-  const clip = cy < stripIn.getBoundingClientRect().top + 2 && clipAt($("#stripClips"), cx); if (clip) return clip;
+function stripHit({clientX: cx, clientY: cy}, s = gameStrip) {
+  const clip = s.clips && cy < s.in.getBoundingClientRect().top + 2 && clipAt(s.clips, cx); if (clip) return clip;
   let best = null, bs = 5;
-  [...$("#stripEvents").children].forEach((e, i) => {
+  [...$(".strip-events", s.in).children].forEach((e, i) => {
     const r = e.getBoundingClientRect(), dx = Math.max(r.left - cx, cx - r.right, 0);
-    if (dx < bs || (dx === bs && best)) { bs = dx; best = {m: S.shown[i], el: e}; }
+    if (dx < bs || (dx === bs && best)) { bs = dx; best = {m: s.marks()[i], el: e}; }
   });
   return best;
 }
-function stripHover(e) {
-  const hit = S.drag ? null : stripHit(e.clientX, e.clientY), g = snapG(ovToG(e.clientX, stripIn)), tip = $("#stripTip"), line = $("#stripLine"), x = ovPct(g) / 100 * stripIn.clientWidth;
-  for (const o of stripIn.querySelectorAll(".hot")) if (o !== hit?.el) o.classList.remove("hot");
+function stripHover(e, s = gameStrip) {
+  const w = s.in.clientWidth, hit = s.dragged() ? null : stripHit(e, s), g = s.snap(ovToG(e.clientX, s.in, s.span())), tip = $(".strip-tip", s.in), line = $(".strip-line", s.in), x = ovPct(g, s.span()) / 100 * w;
+  for (const o of s.in.querySelectorAll(".hot")) if (o !== hit?.el) o.classList.remove("hot");
   if (hit) hit.el.classList.add("hot");
   line.hidden = false; line.style.left = x + "px";
-  if (hit && hit.c) clipTip(tip, hit.c); else tip.innerHTML = tipHtml(hit && hit.m, g);
+  if (hit && hit.c) clipTip(tip, hit.c); else tip.innerHTML = s.html(hit && hit.m, g);
   tip.hidden = false;
-  tip.style.left = clamp(x - tip.offsetWidth / 2, 0, Math.max(0, stripIn.clientWidth - tip.offsetWidth)) + "px";
+  tip.style.left = clamp(x - tip.offsetWidth / 2, 0, Math.max(0, w - tip.offsetWidth)) + "px";
 }
-function hideStripTip() { $("#stripTip").hidden = $("#stripLine").hidden = true; for (const o of stripIn.querySelectorAll(".hot")) o.classList.remove("hot"); }
+function hideStripTip(s = gameStrip) { $(".strip-tip", s.in).hidden = $(".strip-line", s.in).hidden = true; for (const o of s.in.querySelectorAll(".hot")) o.classList.remove("hot"); }
 // click, drag, click an event: as on the timeline
 strip.addEventListener("pointerdown", e => {
   if (e.button !== 0 || !S.cur) return;
   strip.setPointerCapture(e.pointerId);
-  const hit = stripHit(e.clientX, e.clientY), g = ovToG(e.clientX, stripIn);
+  const hit = stripHit(e), g = ovToG(e.clientX, stripIn);
   S.drag = {kind: "scrub", x0: e.clientX, hit, moved: !hit, g}; previewEnd = null;
   if (!hit) scrubTo(g);
   stripHover(e);
@@ -1469,7 +1506,7 @@ let fsNote = null;
 function clipNote() {
   if (!inFull()) return;
   showBar();
-  toast(`Clip from ${fmtClock(S.clip.a, 1)} to ${fmtClock(S.clip.b, 1)} (${(S.clip.b - S.clip.a).toFixed(1)} s). The keys I and O set its start and end.`, false, [{label: "Finish the clip", fn: toggleFullscreen}]);
+  toast(`Clip from ${fmtClock(S.clip.a, 1)} to ${fmtClock(S.clip.b, 1)} (${(S.clip.b - S.clip.a).toFixed(1)} s). The keys I and O set its start and end.`, false, [{label: "Finish the clip", fn: () => toggleFullscreen()}]);
   fsNote = $("#toast").firstElementChild;
 }
 
@@ -1524,12 +1561,13 @@ const k0 = e => (e.key || "").toLowerCase();
 document.addEventListener("keydown", e => {
   const isText = ["SELECT", "TEXTAREA"].includes(e.target.tagName) || (e.target.tagName === "INPUT" && e.target.type !== "range");
   if (isText || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === "?" && $("#dlgKeys").open) { e.preventDefault(); return $("#dlgKeys").close(); }
-  if (e.key === "?" && !document.querySelector("dialog[open]")) { e.preventDefault(); return showKeys(); }
-  if (e.target.type === "range" && !/^[m<>]$/i.test(e.key)) return;          // on the sliders only M, < and > are ours (arrows/Home/End move them)
-  if (document.querySelector("dialog[open]") && !e.target.closest("dialog")) return;
-  if (document.querySelector("dialog[open]")) return;
-  const k = e.key;
+  const k = e.key, clip = dlgClip.open && !document.querySelector("dialog[open]:not(#dlgClip)");      // (clip: the clip window is in front)
+  if (k === "?" && !e.repeat && $("#dlgKeys").open) { e.preventDefault(); return $("#dlgKeys").close(); }
+  if (k === "?" && !e.repeat && (clip || !document.querySelector("dialog[open]"))) { e.preventDefault(); return showKeys(); }
+  if (e.target.type === "range" && !/^[m<>]$/i.test(k)) return;          // on the sliders only M, < and > are ours (arrows/Home/End move them)
+  if (!clip && document.querySelector("dialog[open]")) return;
+  if (e.repeat && /^[ afm]$/i.test(k)) return e.preventDefault();       // (what switches on and off: once, however long the key is held)
+  if (clip) return clipKey(e);
   if (k === "Escape" && inFull()) return toggleFullscreen();       // (Edge does this by itself, and keeps the key)
   if (k === "Escape" && sideShown()) return showSide(false);
   if (e.target.tagName === "BUTTON" && (k === " " || k === "Enter")) return;   // let a focused button act
@@ -1550,7 +1588,7 @@ document.addEventListener("keydown", e => {
 });
 
 // the shortcuts list (a button by the player controls, or the ? key)
-function showKeys() { openPopup($("#dlgKeys")); }
+function showKeys() { $("#dlgKeys").classList.toggle("clip", dlgClip.open); openPopup($("#dlgKeys")); }        // (what they do in the clip window, there)
 $("#btnKeys").onclick = e => { e.currentTarget.blur(); showKeys(); };
 $("#keysClose").onclick = () => $("#dlgKeys").close();
 
@@ -1661,7 +1699,7 @@ async function createClip() {
 async function copyClip(id, btn) {
   if (!id) return;
   try { await api(`/api/clips/${enc(id)}/copy`, {method: "POST"}); }
-  catch (e) { return toast(e.message, true); }
+  catch (e) { return clipFailed(e, id); }
   if (!btn) return toast("Copied - paste it into Discord with Ctrl+V");   // from the "Clip saved" message
   btn.classList.remove("back"); btn.classList.add("alt");   // the button itself says it worked, where you are looking
   clearTimeout(btn.copiedTimer);
@@ -1769,29 +1807,38 @@ $("#mlist2").onclick = e => {
   if (e.target.closest("[data-cut]")) clipFromMarker(m); else seekToMarker(m);
 };
 
-// ---- clips tab + player dialog
-let clipsCache = [], openClipId = null;
+// ---- clips tab
+let clipsCache = [];
 async function loadClips() {
   try { clipsCache = await api("/api/clips"); }
   catch (e) {
-    if (e.folder) { clipsCache = []; $("#clist").innerHTML = `<div class="item sub">${esc(e.message)}</div>`; clipsChanged(); refitSide(); showFound(); }
+    if (e.folder) { clipsCache = []; $("#clist").innerHTML = `<div class="item sub">${esc(e.message)}</div>`; clipsChanged(); refitSide(); showFound(); syncClip(); }
     return;
   }
   $("#clist").innerHTML = clipsCache.map((c, i) => `<div class="item clipitem" data-i="${i}" draggable="true">
     ${c.hasThumb ? `<img alt="" draggable="false" src="/api/clips/${enc(c.id)}/thumb">` : '<div class="noimg"></div>'}
-    <div><div class="champ">${esc(c.name)}</div>
+    <div><div class="champ" title="${esc(c.name)}">${esc(c.name)}</div>
     <div class="sub">${fmtClock(Math.floor(c.duration))} &middot; ${fmtBytes(c.bytes)}${c.champion ? " &middot; " + esc(c.champion) : ""}</div>
     <div class="sub">${esc((c.createdAt || "").replace("T", " ").slice(0, 16))}</div></div>
     <span class="acts">${iconBtn("copy", "copy check", "Copy file")}${iconBtn("del", "bin", "Delete", " danger")}</span></div>`).join("")
     || '<div class="item sub">No clips yet. Pick an event and press "Clip", or press I / O while watching.</div>';
-  clipsChanged(); refitSide(); showFound();
+  clipsChanged(); refitSide(); showFound(); followClip();
+}
+// Something could not be done with a clip. If it is gone (deleted or moved in Explorer), or its folder is, the list and the window say so, too
+function clipFailed(e, id) {
+  const gone = e.status === 404, name = clipsCache.find(c => c.id === id)?.name;
+  if ((gone || e.folder) && dlgClip.open && dc.id === id) dlgClip.close();
+  toast(gone && name ? `"${name}" is not in the clips folder any more.` : e.message, true);
+  if (gone || e.folder) loadClips();
 }
 async function deleteClip(id) {
   const clip = clipsCache.find(c => c.id === id);
   if (!await ask("Delete clip?", `${clip ? `"${clip.name}"` : "This clip"} will be moved to the Recycle Bin.`)) return;
-  if (openClipId === id && $("#dlgClip").open) { const v = $("#dcVideo"); v.pause(); v.removeAttribute("src"); v.load(); await sleep(250); }
-  try { await api(`/api/clips/${enc(id)}`, {method: "DELETE"}); if ($("#dlgClip").open) $("#dlgClip").close(); toast("Clip moved to the Recycle Bin"); loadClips(); }
-  catch (e) { toast(e.message, true); }
+  const goOn = dlgClip.open && dc.id === id ? await letClipGo() : null;
+  try { await api(`/api/clips/${enc(id)}`, {method: "DELETE"}); }
+  catch (e) { goOn?.(); return clipFailed(e, id); }
+  if (dlgClip.open) dlgClip.close();
+  toast("Clip moved to the Recycle Bin"); loadClips();
 }
 $("#clist").onclick = e => {
   const it = e.target.closest(".item[data-i]"); if (!it) return;
@@ -1799,78 +1846,207 @@ $("#clist").onclick = e => {
   if (act) { const id = clipsCache[+it.dataset.i].id; return act.dataset.act === "del" ? deleteClip(id) : copyClip(id, act); }
   openClip(clipsCache[+it.dataset.i]);
 };
-// show a clip (a record from clipsCache) in its window; from anywhere, whichever tab is open
-function openClip(c) {
-  openClipId = c.id;
-  const quality = String(c.quality || ""), named = quality.startsWith("size:") ? `Fit under ${quality.slice(5)} MB` : quality === "best" ? "Best" : quality === "balanced" ? "Balanced" : quality;
-  endRename(); $("#dcTitle").textContent = c.name; $("#dcMeta").textContent = [fmtClock(Math.floor(c.duration)), fmtBytes(c.bytes), named].filter(Boolean).join(" · ");
-  video.pause(); previewEnd = null;                                       // the game video does not play on behind the clip
-  clipVideo.volume = video.volume; clipVideo.muted = video.muted;          // one volume for Voidrec
-  clipVideo.src = `/api/clips/${enc(c.id)}/video`;
-  openPopup($("#dlgClip"));
-}
-// ... in both directions: what you set on the clip's own controls holds for the game video too
-const clipVideo = $("#dcVideo");
-clipVideo.addEventListener("volumechange", () => {
-  if (!$("#dlgClip").open) return;
-  video.volume = clipVideo.volume; video.muted = clipVideo.muted;
-  prefs.volume = video.volume; prefs.muted = video.muted; savePrefs();
+// drag a clip into a chat, a folder, anywhere that takes a file. A page can only drag a download (which only folders
+// take), so it stops its own drag and Voidrec carries on with the file itself, while the button is still held.
+$("#clist").addEventListener("dragstart", e => {
+  const it = e.target.closest(".item[data-i]"), c = it && clipsCache[+it.dataset.i];
+  e.preventDefault();
+  if (c) api(`/api/clips/${enc(c.id)}/drag`, {method: "POST"}).catch(err => clipFailed(err, c.id));
 });
 
-// Space plays / pauses the clip: one press once, whatever was clicked last. (Asked before anything in the window is: the browser's
-// own controls act on Space as well once they have the focus, or swallow it. Whoever moves around with Tab presses with it
-// what the ring is on, in those controls too.)
-document.addEventListener("keydown", e => {
-  if (e.key !== " " || e.ctrlKey || e.metaKey || e.altKey || !$("#dlgClip").open || document.querySelector("dialog[open]:not(#dlgClip)")) return;
-  if (e.target.matches("button, input") || (e.target === clipVideo && html.classList.contains("kbd"))) return;
-  e.preventDefault(); e.stopPropagation();
-  if (!e.repeat) clipVideo.paused ? clipVideo.play().catch(() => {}) : clipVideo.pause();
-}, true);
-// (their time bar and full-screen button would keep the next Space to themselves: after a click there the video has the focus again)
-for (const type of ["lostpointercapture", "fullscreenchange"]) clipVideo.addEventListener(type, () => clipVideo.focus());
+/* ============================================================ the clip window
+   A clip, as big as the window allows (style.css), with a player like the game's: its events on a strip, the same buttons, the same keys.
+   What it needs to know is asked for first (/api/clips/<id>): everything is in its final place when the window opens, and nothing moves
+   when the browser has loaded the video. The next and the previous one are those of the Clips list as it is shown, a search included. */
+const dlgClip = $("#dlgClip"), clipStripEl = $("#dcStrip");
+let dc = null;                       // the clip in the window: its record, len (seconds), marks (its events, in the clip's own seconds)
+let askedClipId = null;              // the one that was asked for last: it may still be on its way
+let clipDrag = null, clipTo = null;  // where the strip is being dragged to / where the video has yet to go (seconds)
+let clipRest = 0;                    // where it is while the file is let go of (letClipGo)
+let clipFrame = 0, clipNew = false;
 
-// renaming a clip, in the dialog: the title turns into a text field
+// show a clip (a record from clipsCache) in its window, and play it; from anywhere, whichever tab is open
+async function openClip(c) {
+  askedClipId = c.id;
+  let r; try { r = await api(`/api/clips/${enc(c.id)}`); }
+  catch (e) { if (askedClipId === c.id) { askedClipId = dlgClip.open ? dc.id : null; clipFailed(e, c.id); } return; }
+  if (askedClipId !== c.id) return;                       // (another one was clicked meanwhile, or the window was closed)
+  const off = r.game ? r.game.offset - r.videoStart : 0;
+  dc = {...r, len: r.duration || 1, fps: r.fps || 60, marks: (r.game ? r.game.markers : []).filter(isVisible).map(m => ({...m, t: Math.max(0, m.t + off), tEnd: (m.tEnd ?? m.t) + off}))};
+  const q = String(r.quality || ""), named = q.startsWith("size:") ? `Fit under ${q.slice(5)} MB` : {best: "Best", balanced: "Balanced"}[q] || q;
+  endRename(); clipName(r.name);
+  const about = $("#dcMeta"); about.textContent = about.title = [r.champion, (r.createdAt || "").replace("T", " ").slice(0, 16), fmtClock(Math.floor(r.duration)), fmtBytes(r.bytes), named].filter(Boolean).join(" · ");
+  setClipShape(r.width || 16, r.height || 9); clipDrag = clipTo = null; hideStripTip(clipStrip); drawClipMarks();
+  $("#dcNoVideo").hidden = true; clipVideo.style.display = ""; clipVideo.removeAttribute("poster");
+  clipVideo.src = `/api/clips/${enc(r.id)}/video`;
+  if (!dlgClip.open) {
+    video.pause(); previewEnd = null;                     // the game video does not play on behind the clip
+    fsPressed = null; clipNew = true; openPopup(dlgClip); hostToast();
+  } else if (inFull(CLIP)) toast(`Now open: ${r.name}`);
+  clipVideo.play().catch(() => {}); syncClip(); placeClip();
+}
+const clipName = name => { dc.name = name; $("#dcTitle").textContent = $("#dcTitle").title = name; };
+function drawClipMarks() {
+  const el = $(".strip-events", clipStripEl); el.innerHTML = ovEvents(dc.marks, clipStrip.span());
+  for (const e of el.children) e.style.left = `min(${e.style.left}, 100% - 4px)`;       // (one at the very end stays within the strip)
+}
+function setClipShape(width, height) { if (width > 0 && height > 0) dlgClip.style.setProperty("--shape", width / height); }
+// the clip before (-1) or after (1) this one in the list. (One that the search does not find was opened from elsewhere: then in the whole list)
+function clipBeside(dir) {
+  const at = list => list.findIndex(c => c.id === askedClipId), hits = found(clipsCache), list = at(hits) < 0 ? clipsCache : hits;
+  return at(list) < 0 ? null : list[at(list) + dir] || null;
+}
+function otherClip(dir) { const c = clipBeside(dir); if (c) openClip(c); }
+// what can be done with it: greyed out is what there is nothing for
+function syncClip() {
+  if (!dlgClip.open || !dc) return;
+  for (const e of dlgClip.querySelectorAll("#dcPlay, #dcMute, #dcVol, #dcSpeed :is(button, input)")) e.disabled = !!clipVideo.error;
+  $("#dcFull").disabled = !!clipVideo.error && !inFull(CLIP);
+  $("#dcPrev").disabled = !clipBeside(-1); $("#dcNext").disabled = !clipBeside(1);
+  $("#dcGame").disabled = !dc.game;
+  $("#dcGame").title = dc.game ? "Watch it in its game, from where the clip starts" : $("#away").hidden ? "The game it was made from is not there any more" : "Your games cannot be opened right now";
+  if (document.activeElement?.disabled) dlgClip.focus();   // (a greyed-out button would keep the keys to itself)
+}
+// The list was read again: the clip may have a new name (given to its file in Explorer), or be gone
+function followClip() {
+  if (!dlgClip.open || !dc) return;
+  const now = clipsCache.find(c => c.id === dc.id);
+  if (!now) { const {name} = dc; dlgClip.close(); return toast(`"${name}" is not in the clips folder any more.`, true); }
+  if ($("#dcForm").hidden) clipName(now.name);
+  syncClip();
+}
+addEventListener("focus", () => { if (dlgClip.open) loadClips(); });          // (back from Explorer, say)
+
+// ---- the player: the playhead and the time follow the video at every frame while something moves
+const clipNow = () => clipDrag ?? clipTo ?? (clipVideo.getAttribute("src") ? clipVideo.currentTime : clipRest);
+function placeClip() {
+  if (!dc || CLIP.box.classList.contains("quiet")) return;       // (hidden, nothing in the bar is touched)
+  const tenths = s => fmtClock(Math.floor(s * 10 + 1e-6) / 10, 1), t = clamp(clipNow(), 0, dc.len), total = tenths(dc.len), text = `${tenths(t)} / ${total}`, time = $("#dcTime");
+  $(".strip-play", clipStripEl).style.left = ovPct(t, clipStrip.span()) + "%";
+  if (text !== time.textContent) { time.textContent = text; time.style.minWidth = `${2 * total.length + 3}ch`; }
+}
+const wakeClip = () => { clipFrame = clipFrame || requestAnimationFrame(clipTick); };
+function clipTick() {
+  clipFrame = 0; if (!dlgClip.open) return;
+  if (clipTo != null && !clipVideo.seeking) { clipVideo.currentTime = clipTo; clipTo = null; }
+  placeClip();
+  if (!clipVideo.paused || clipVideo.seeking || clipTo != null) wakeClip();
+}
+const playClip = () => { clipVideo.paused ? clipVideo.play().catch(() => {}) : clipVideo.pause(); };       // (at its end: from the start again)
+for (const type of ["play", "pause", "seeking", "seeked", "loadedmetadata"]) clipVideo.addEventListener(type, wakeClip);
+for (const type of ["play", "pause"]) clipVideo.addEventListener(type, () => $("#dcPlay").classList.toggle("alt", !clipVideo.paused));      // (alt = "Pause")
+clipVideo.addEventListener("click", () => { if (!clipVideo.error) playClip(); });
+clipVideo.addEventListener("loadedmetadata", () => {             // (what the record says is right, unless the file was changed with another program)
+  if (Math.abs(clipVideo.duration - dc.len) > 0.1) { dc.len = clipVideo.duration; drawClipMarks(); }
+  setClipShape(clipVideo.videoWidth, clipVideo.videoHeight);
+});
+clipVideo.addEventListener("error", async () => {
+  if (!clipVideo.getAttribute("src")) return;
+  const {id} = dc, err = clipVideo.error || {};
+  try { await api(`/api/clips/${enc(id)}`); } catch (e) { if (dlgClip.open && dc.id === id) clipFailed(e, id); return; }        // (it is gone, or its drive is)
+  if (!dlgClip.open || dc.id !== id || !clipVideo.error) return;
+  report(`clip did not play: ${id} (error ${err.code}: ${err.message})`);
+  $("#dcNoVideo").textContent = "This clip could not be played. Its file may be damaged."; $("#dcNoVideo").hidden = false; clipVideo.style.display = "none";
+  syncClip();
+});
+$("#dcPlay").onclick = playClip; $("#dcMute").onclick = toggleMute; speedControl($("#dcSpeed"), clipVideo);
+$("#dcPrev").onclick = () => otherClip(-1); $("#dcNext").onclick = () => otherClip(1);
+
+// ---- its strip: a click goes to that moment, also on an event (a clip is too short to start before it), and dragging moves through it
+const clipStrip = {in: $(".strip-in", clipStripEl), marks: () => dc.marks, span: () => [0, dc.len], snap: t => clamp(Math.round(t * dc.fps) / dc.fps, 0, dc.len), dragged: () => clipDrag != null,
+  html: (m, t) => tipHtml(m, t, clipDrag != null, "click to jump here")};
+function dragClip(e) {
+  clipDrag = ovToG(e.clientX, clipStrip.in, clipStrip.span());
+  clipTo = clipDrag < dc.len ? (Math.floor(clipDrag * dc.fps) + 0.5) / dc.fps : clipVideo.duration || dc.len;       // (the middle of a picture; its right end is the end)
+  wakeClip();
+}
+clipStripEl.addEventListener("pointerdown", e => { if (e.button !== 0 || clipVideo.error) return; clipStripEl.setPointerCapture(e.pointerId); dragClip(e); stripHover(e, clipStrip); });
+clipStripEl.addEventListener("pointermove", e => { if (clipDrag != null) dragClip(e); stripHover(e, clipStrip); });
+for (const type of ["pointerup", "pointercancel"]) clipStripEl.addEventListener(type, () => { clipDrag = null; });
+clipStripEl.addEventListener("pointerleave", () => { if (clipDrag == null) hideStripTip(clipStrip); });
+
+// ---- the keys, as for a game
+function clipKey(e) {
+  const k = k0(e);
+  if (k === "escape" && inFull(CLIP)) { e.preventDefault(); return toggleFullscreen(CLIP); }       // (Edge does this by itself, and keeps the key. Else it closes the window)
+  if (e.target.tagName === "BUTTON" && (k === " " || k === "enter")) return;                       // let a focused button act
+  if (e.repeat && /^[np]$/.test(k)) return;
+  if (k === "n") otherClip(1);
+  else if (k === "p") otherClip(-1);
+  else if (clipVideo.error) return;
+  else if (k === " ") { e.preventDefault(); playClip(); }
+  else if (k === "f") toggleFullscreen(CLIP);
+  else if (k === "m") toggleMute();
+  else if (k === "arrowright") { e.preventDefault(); clipVideo.currentTime += 5; }
+  else if (k === "arrowleft") { e.preventDefault(); clipVideo.currentTime -= 5; }
+  else if (k === ",") stepFrame(-1, clipVideo, dc.fps);
+  else if (k === ".") stepFrame(1, clipVideo, dc.fps);
+  else if (k === "<" || k === ">") speedKey(k === ">" ? 1 : -1, e.repeat);
+}
+
+// ---- renaming: the title turns into a text field
 function endRename() {
   const typing = $("#dcForm").contains(document.activeElement);
   $("#dcForm").hidden = true; $("#dcTitle").hidden = false; $("#dcRename").hidden = false; hideNameTip();
-  if (typing) (html.classList.contains("kbd") ? $("#dcRename") : $("#dlgClip")).focus();   // (it would be lost with the field)
+  if (typing) (html.classList.contains("kbd") ? $("#dcRename") : dlgClip).focus();   // (it would be lost with the field)
 }
 $("#dcRename").onclick = () => {
   $("#dcTitle").hidden = true; $("#dcRename").hidden = true; $("#dcForm").hidden = false;
   const box = $("#dcName"); box.value = $("#dcTitle").textContent; box.focus(); box.select();
 };
 $("#dcCancel").onclick = endRename;
-$("#dcName").onkeydown = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); endRename(); } };   // (not: close the dialog)
+$("#dcName").onkeydown = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); endRename(); } };   // (not: close the window)
+// Windows cannot rename or delete a file that is being played: let go of it (what is seen stays: the picture, the playhead). What this
+// gives back goes on where it was
+async function letClipGo() {
+  const v = clipVideo, was = dc, at = clipNow(), playing = !v.paused;
+  if (v.readyState > 1) { const c = document.createElement("canvas"), k = Math.min(1, v.clientWidth * devicePixelRatio / v.videoWidth); c.width = v.videoWidth * k; c.height = v.videoHeight * k; c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); v.poster = c.toDataURL("image/jpeg", 0.92); }
+  clipRest = at; v.pause(); v.removeAttribute("src"); v.load();
+  await sleep(250);
+  return () => {
+    if (!dlgClip.open || dc !== was || v.getAttribute("src")) return;
+    v.src = `/api/clips/${enc(was.id)}/video`; v.currentTime = at; if (playing) v.play().catch(() => {});
+    v.addEventListener("canplay", () => v.removeAttribute("poster"), {once: true});
+  };
+}
 $("#dcForm").onsubmit = async e => {
   e.preventDefault();
-  const id = openClipId, name = $("#dcName").value.trim(), v = $("#dcVideo");
-  if (!name || name === $("#dcTitle").textContent) return endRename();
-  const at = v.currentTime, playing = !v.paused;
-  hideNameTip(); v.style.height = v.getBoundingClientRect().height + "px";    // (the window keeps its size while there is no video)
-  v.pause(); v.removeAttribute("src"); v.load();   // Windows cannot rename a file that is being played
-  await sleep(250);
+  const was = dc, name = $("#dcName").value.trim(), here = () => dlgClip.open && dc === was;
+  if (!name || name === dc.name) return endRename();
+  hideNameTip();
+  const goOn = await letClipGo();
   try {
-    const c = await api(`/api/clips/${enc(id)}/rename`, {method: "POST", body: {name}});
-    if (openClipId === id) { $("#dcTitle").textContent = c.name; endRename(); }
+    const c = await api(`/api/clips/${enc(was.id)}/rename`, {method: "POST", body: {name}});
+    if (here()) { clipName(c.name); endRename(); }
     await loadClips();
-  } catch (err) { openClipId === id ? nameRefused($("#dcName"), err.message) : toast(err.message, true); }
-  if (openClipId === id && $("#dlgClip").open) {   // back to where you were
-    v.src = `/api/clips/${enc(id)}/video`;
-    v.addEventListener("loadedmetadata", () => { v.style.height = ""; v.currentTime = at; if (playing) v.play().catch(() => {}); }, {once: true});
-  }
+  } catch (err) { here() && err.status !== 404 && !err.folder ? nameRefused($("#dcName"), err.message) : clipFailed(err, was.id); }
+  goOn();
 };
-// drag a clip into a chat, a folder, anywhere that takes a file. A page can only drag a download (which only folders
-// take), so it stops its own drag and Voidrec carries on with the file itself, while the button is still held.
-$("#clist").addEventListener("dragstart", e => {
-  const it = e.target.closest(".item[data-i]"), c = it && clipsCache[+it.dataset.i];
-  e.preventDefault();
-  if (c) api(`/api/clips/${enc(c.id)}/drag`, {method: "POST"}).catch(err => toast(err.message, true));
+
+// ---- what else can be done with it
+$("#dcFolder").onclick = () => { const {id} = dc; api(`/api/clips/${enc(id)}/reveal`, {method: "POST"}).catch(e => clipFailed(e, id)); };
+$("#dcCopy").onclick = () => copyClip(dc.id, $("#dcCopy"));
+$("#dcDelete").onclick = () => deleteClip(dc.id);
+// "Show in game": its game, from where the clip starts, like a click on an event
+$("#dcGame").onclick = async () => {
+  const was = dc;
+  try { await loadGames(); } catch { return; }                    // (it may have been cleaned up while the window was open)
+  if (!dlgClip.open || dc !== was) return;
+  if (!S.games.some(g => g.id === was.gameId)) { dc.game = null; syncClip(); return toast("The game it was made from is not there any more.", true); }
+  if (await goToGame(was.gameId)) seekToG(v2g(was.videoStart));
+};
+$("#dcClose").onclick = () => dlgClip.close();
+dlgClip.addEventListener("close", () => {
+  askedClipId = null; clipVideo.pause(); clipVideo.removeAttribute("src"); clipVideo.removeAttribute("poster"); clipVideo.load();
+  if (inFull(CLIP)) toggleFullscreen(CLIP);
+  if (dlgClip.contains($("#toast"))) hostToast();
 });
-$("#dcClose").onclick = () => $("#dlgClip").close();
-$("#dlgClip").addEventListener("close", () => { const v = $("#dcVideo"); v.pause(); v.removeAttribute("src"); v.load(); v.style.height = ""; });
-$("#dcFolder").onclick = () => openClipId && api(`/api/clips/${enc(openClipId)}/reveal`, {method: "POST"}).catch(e => toast(e.message, true));
-$("#dcCopy").onclick = () => copyClip(openClipId, $("#dcCopy"));
-$("#dcDelete").onclick = () => openClipId && deleteClip(openClipId);
+// The second click of a double click on a row, or on a clip's mark, lands in the window that the first one has opened: it does nothing there
+for (const type of ["mousedown", "mouseup", "click", "dblclick"]) dlgClip.addEventListener(type, e => {
+  if (e.detail < 2 && type === "mousedown") clipNew = false;
+  if (clipNew && e.detail > 1) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+
 
 /* ============================================================ settings */
 const LIMIT_DEFAULT = {games: 50, gb: 100};
@@ -2070,7 +2246,7 @@ function followMove() {
     if (moveRunning(m)) {
       if (m.state === "moving" && !moveBusy) {        // let go of the videos: Windows cannot move a file that is open
         moveBusy = true;
-        if ($("#dlgClip").open) $("#dlgClip").close();
+        if (dlgClip.open) dlgClip.close();
         if (S.cur) openGame(S.cur.id);
       }
       line.hidden = false;
@@ -2173,7 +2349,7 @@ function closeOnBackdrop(dlg) {
   dlg.addEventListener("mousedown", e => { downOutside = e.target === dlg && outside(e) && e.detail < 2; });      // (not the second half of the double click that opened it)
   dlg.addEventListener("mouseup", e => { if (downOutside && e.target === dlg && outside(e)) dlg.close(); downOutside = false; });
 }
-closeOnBackdrop($("#dlgSettings")); closeOnBackdrop($("#dlgClip")); closeOnBackdrop($("#dlgAsk")); closeOnBackdrop($("#dlgKeys")); closeOnBackdrop($("#dlgLicenses"));
+closeOnBackdrop($("#dlgSettings")); closeOnBackdrop(dlgClip); closeOnBackdrop($("#dlgAsk")); closeOnBackdrop($("#dlgKeys")); closeOnBackdrop($("#dlgLicenses"));
 
 $("#stSave").onclick = async () => {
   const f = stRead(), body = {

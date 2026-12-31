@@ -223,9 +223,9 @@ label.chk { color: var(--text); }
 #hoverline { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed rgba(255,255,255,.55); pointer-events: none; z-index: 4; }
 #playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; pointer-events: none; z-index: 5; }
 #playhead::before { content: ""; position: absolute; top: 0; left: -4px; border: 5px solid transparent; border-top: 8px solid #fff; border-bottom: 0; }
-#tip, #stripTip { position: absolute; top: 24px; z-index: 6; background: #0c0c0d; border: 1px solid #55555e; padding: 4px 8px; pointer-events: none; width: max-content; max-width: 100%; font-size: 12px; line-height: 1.35; }
-#tip b, #stripTip b { font-family: var(--mono); font-weight: 600; }
-#tip .s, #stripTip .s { color: var(--muted); display: block; }
+#tip, .strip-tip { position: absolute; top: 24px; z-index: 6; background: #0c0c0d; border: 1px solid #55555e; padding: 4px 8px; pointer-events: none; width: max-content; max-width: 100%; font-size: 12px; line-height: 1.35; }
+#tip b, .strip-tip b { font-family: var(--mono); font-weight: 600; }
+#tip .s, .strip-tip .s { color: var(--muted); display: block; }
 #overview { position: relative; height: 22px; margin: 0 10px; background: #121214; border: 1px solid var(--line); cursor: pointer; touch-action: none; user-select: none; }
 #ovlayer { position: absolute; inset: 0; }
 #ovlayer i { position: absolute; top: 5px; bottom: 5px; min-width: 2px; }
@@ -314,12 +314,36 @@ dialog { will-change: transform; }
 .dlg-foot { border-top: 1px solid var(--line); }
 #dlgAsk { width: min(420px, 94vw); }
 #askText { padding: 14px; }
-#dlgClip video { width: 100%; max-height: 62vh; background: #000; display: block; }
+/* A clip: as big as the window allows, with --room around it, in the clip's own shape (--shape, app.js). 185px of its height are not the
+   picture: the title bar 45, the strip 32, the controls 24, the line under them 33, the buttons 49, the frame 2. Where the window is narrower
+   than that, the picture gets smaller (and the buttons go on two lines); it is never cut off, and nothing else gives way */
+#dlgClip { --room: clamp(8px, 3vmin, 24px); --pic: calc(100vh - 2 * var(--room) - 185px); max-width: none; max-height: calc(100vh - 2 * var(--room));
+           width: min(100vw - 2 * var(--room), max(460px, var(--pic) * var(--shape, 16 / 9) + 2px)); }
+#dlgClip[open] { display: flex; flex-direction: column; }
+#dlgClip > * { flex: none; }
+#dlgClip > #dcPlayer { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+#dcPlayer > * { flex: none; }
+#dcStage { flex: 0 1 auto; min-height: 0; aspect-ratio: var(--shape, 16 / 9); background: #000; overflow: hidden; }
+#dcStage video { width: 100%; height: 100%; object-fit: contain; display: block; cursor: pointer; }
+#dcNoVideo { height: 100%; display: flex; align-items: center; justify-content: center; padding: 0 12px; text-align: center; color: var(--muted); }
+#dcPlayer:fullscreen { display: block; background: #000; }
+#dcPlayer:fullscreen #dcStage { position: absolute; inset: 0; aspect-ratio: auto; }
+#dcPlayer:not(:fullscreen) .strip { padding: 8px 14px; }
+#dcPlayer:not(:fullscreen) .strip-in { background: #121214; box-shadow: 0 0 0 1px var(--line); }
+#dcPlayer:not(:fullscreen) #dcRow { padding: 0 14px; }
+#dcTime { font-size: 12px; white-space: nowrap; }
+#dcPlayer:not(:fullscreen) #dcTime { color: var(--muted); }
+#dcRow:not(.snug) #dcSpeed { margin-left: 8px; }
+.snug #dcSpeed .speedbar { left: auto; right: -34px; transform: none; }   /* (all of it within the window, however narrow) */
+#dcPrev svg { transform: scaleX(-1); }
+.dlg-head:has(#dcForm:not([hidden])) :is(#dcPrev, #dcNext) { display: none; }   /* (their room is the name's while it is typed) */
+#dlgClip .dlg-foot { flex-wrap: wrap; }
+#dcDelete { margin-left: auto; }
 #dlgClip .dlg-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }   /* (pre: also two spaces in a row, as the file has them) */
-#dcForm { display: flex; flex: 8; gap: 8px; align-items: center; }
+#dcForm { display: flex; flex: 8; min-width: 0; gap: 8px; align-items: center; }
 #dcForm[hidden] { display: none; }
 #dcName { flex: 1; min-width: 0; }
-#dcMeta { padding: 8px 14px; }
+#dcMeta { padding: 8px 14px; line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .st-grid, .inst-grid { padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 140px); overflow: auto; }   /* (140: title bar, Save bar, a margin) */
 .st-grid input.wide { width: 100%; }
 .st-folder { display: flex; gap: 6px; align-items: flex-end; }   /* a folder: its field and "Browse..." */
@@ -410,7 +434,7 @@ dialog { will-change: transform; }
 
 /* event rows */
 .mrow .icons { min-width: 62px; }
-#tip .icons, #stripTip .icons { margin-right: 6px; vertical-align: middle; }
+#tip .icons, .strip-tip .icons { margin-right: 6px; vertical-align: middle; }
 
 /* storage meter (sidebar footer + settings) */
 .meter { height: 4px; background: var(--panel2); margin-top: 5px; }
@@ -421,13 +445,13 @@ dialog { will-change: transform; }
 
 /* video: no native controls, click to play/pause */
 #stage video { cursor: pointer; }
-#transport { display: flex; gap: 8px; align-items: center; }
+#transport, #dcRow { display: flex; gap: 8px; align-items: center; }
 /* too narrow for all of it (app.js fitPlayer): "Only the action" is its icon, then the volume gets shorter, last Play is its icon */
-.tight #btnAction, .tighter #btnPlay { width: 24px; padding: 0; }
-.tight #btnAction .t, .tighter #btnPlay .t { display: none; }
+.tight #btnAction, .tighter :is(#btnPlay, #dcPlay) { width: 24px; padding: 0; }
+.tight #btnAction .t, .tighter :is(#btnPlay, #dcPlay) .t { display: none; }
 /* (37, and the gaps: so the narrowest the row can be, 197px, is what it was before that button and the full-screen one) */
-.tighter #vol { width: 37px; }
-#transport.tighter { gap: 6px; }
+.tighter .vol { width: 37px; }
+:is(#transport, #dcRow).tighter { gap: 6px; }
 .tighter .grow { margin-left: -6px; }
 /* Playback speed (app.js, speedControl): the value, and a slider like the volume's, but its filled part starts at 1x, at two thirds, where a
    small mark is. Where there is no room for the slider (.snug), the value is a button that shows it above; in the narrowest row
@@ -450,37 +474,43 @@ dialog { will-change: transform; }
 .snug .speed .lbl { display: none; }
 .snug .speedbar { display: none; position: absolute; }
 .snug > .speed.open .speedbar { display: flex; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 7; padding: 7px 8px; background: #0c0c0d; border: 1px solid #55555e; }
-.tightest:not(.paced, .sets) > .speed, .tightest:is(.paced, .sets) #vol { display: none; }
-.tightest :is(#btnPlay, #btnMute) { order: -2; } .tightest > .speed { order: -1; }       /* (exactly where the volume was: nothing else moves) */
+.tightest:not(.paced, .sets) > .speed, .tightest:is(.paced, .sets) .vol { display: none; }
+.tightest :is(#btnPlay, #btnMute, #dcPlay, #dcMute) { order: -2; } .tightest > .speed { order: -1; }       /* (exactly where the volume was: nothing else moves) */
 /* Full screen (app.js): the video's column fills the screen. Over the bottom of the picture lies a bar, on a dark fade: the whole game's
-   events on a strip, and under it the player's controls - the very same row that is under the video else (#fsbar is no box then) */
+   events on a strip, and under it the player's controls - the very same row that is under the video else (#fsbar is no box then).
+   The clip window's player (#dcPlayer) looks the same there; in the window it has its strip and controls under the picture */
 #fsbar { display: contents; }
 #fsbar > * { flex: none; }
 #strip, #fsTime { display: none; }
 #main #vidcol:fullscreen { display: block; background: #000; }
 #main #vidcol:fullscreen #stage { position: absolute; inset: 0; max-height: none; aspect-ratio: auto; }
-#vidcol:fullscreen #fsbar { display: block; position: absolute; inset: auto 0 0; isolation: isolate; padding-bottom: 14px; transition: opacity .2s, visibility .2s; }
-#vidcol:fullscreen #fsbar::before { content: ""; position: absolute; inset: -44px 0 0; z-index: -1; pointer-events: none;
+:is(#vidcol, #dcPlayer):fullscreen :is(#fsbar, #dcBar) { display: block; position: absolute; inset: auto 0 0; isolation: isolate; padding-bottom: 14px; transition: opacity .2s, visibility .2s; }
+:is(#vidcol, #dcPlayer):fullscreen :is(#fsbar, #dcBar)::before { content: ""; position: absolute; inset: -44px 0 0; z-index: -1; pointer-events: none;
   background: linear-gradient(transparent, rgba(0,0,0,.55) 44px, rgba(0,0,0,.85)); }
-#vidcol:fullscreen #transport { padding: 0 20px; }
-#vidcol:fullscreen #btnFull svg:first-child { display: none; }
-#vidcol:fullscreen #btnFull svg + svg { display: block; }
+:is(#vidcol, #dcPlayer):fullscreen :is(#transport, #dcRow) { padding: 0 20px; }
+:is(#vidcol, #dcPlayer):fullscreen :is(#btnFull, #dcFull) svg:first-child { display: none; }
+:is(#vidcol, #dcPlayer):fullscreen :is(#btnFull, #dcFull) svg + svg { display: block; }
 #vidcol:fullscreen #fsTime { display: block; font-size: 12px; white-space: nowrap; }
-#vidcol.quiet #fsbar { opacity: 0; visibility: hidden; }
-#vidcol.quiet, #vidcol.quiet video { cursor: none; }
+.quiet:is(#vidcol, #dcPlayer) :is(#fsbar, #dcBar) { opacity: 0; visibility: hidden; }
+.quiet:is(#vidcol, #dcPlayer), .quiet:is(#vidcol, #dcPlayer) video { cursor: none; }
 /* (the strip takes the mouse up to the edges of the screen, and a little above and below what is seen of it) */
-#vidcol:fullscreen #strip { display: block; padding: 18px 20px 8px; cursor: pointer; touch-action: none; user-select: none; }
-#stripIn { position: relative; height: 16px; background: rgba(18,18,20,.8); box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
-#stripEvents { position: absolute; inset: 0; }
-#stripEvents i { position: absolute; top: 3px; bottom: 3px; min-width: 4px; }
-#stripEvents i.hot { outline: 2px solid #fff; z-index: 1; }
+.strip { padding: 8px 20px; cursor: pointer; touch-action: none; user-select: none; }
+#vidcol:fullscreen #strip { display: block; padding-top: 18px; }
+.strip-in { position: relative; height: 16px; background: rgba(18,18,20,.8); box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
+.strip-events { position: absolute; inset: 0; }
+.strip-events i { position: absolute; top: 3px; bottom: 3px; min-width: 4px; }
+.strip-events i.hot { outline: 2px solid #fff; z-index: 1; }
 #stripClip { position: absolute; top: 0; bottom: 0; min-width: 2px; background: rgba(200,170,110,.4); box-shadow: inset 2px 0 var(--accent), inset -2px 0 var(--accent); }
-#stripLine { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1px dashed rgba(255,255,255,.55); }
-#stripPlay { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; background: #fff; z-index: 2; }
+.strip-line { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 1px dashed rgba(255,255,255,.55); }
+.strip-play { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; background: #fff; z-index: 2; }
 #stripClips { top: -12px; }     /* (above the strip, as they are above the lanes: clear of the playhead) */
 #stripClips i { box-shadow: 0 0 0 2px rgba(18,18,20,.8); }
-#stripTip { top: auto; bottom: 32px; }
-#vidcol:fullscreen #toast { inset: auto 20px 168px auto; }   /* (above the bar, and above what is said about an event there) */
+.strip-tip { top: auto; bottom: 26px; }
+#stripTip { bottom: 32px; }
+:is(#vidcol, #dcPlayer):fullscreen #toast { inset: auto 20px 168px auto; }   /* (above the bar, and above what is said about an event there) */
+/* (in the clip window: over the corner of the picture, so that none of its buttons is covered) */
+#dcStage { anchor-name: --clip; }
+#dlgClip > #toast { position-anchor: --clip; inset: auto anchor(right) anchor(bottom) auto; margin: 0 8px 8px 0; }
 /* icon buttons (Play, Mute, Settings, zoom): whole-pixel icon sizes, so nothing lands between pixels at 100% */
 .btn.icbtn svg.bi { display: block; width: 12px; height: 12px; flex: none; fill: currentColor; }
 .btn.icbtn svg.bi.bi-lg { width: 14px; height: 14px; }
@@ -495,18 +525,18 @@ dialog { will-change: transform; }
 .btn.icbtn.icon-only.alt svg.bi + svg.bi { display: block; }
 /* own slider so the filled part runs exactly from the left end to the thumb, and the thumb reaches both ends. 110px long; in a
    narrow window it gives way (down to 40px), so that the video's column still fits beside Events */
-#vol { -webkit-appearance: none; appearance: none; width: 40px; flex: 1000 1 auto; max-width: 110px; height: 18px; background: transparent; margin: 0; --v: 1; --th: 14px; cursor: pointer; }
+.vol { -webkit-appearance: none; appearance: none; width: 40px; flex: 1000 1 auto; max-width: 110px; height: 18px; background: transparent; margin: 0; --v: 1; --th: 14px; cursor: pointer; }
 /* hover = "you can act here" (drag, click or use the mouse wheel): a soft pill behind it and a slightly bigger thumb */
-#vol { border-radius: 9px; padding: 0 4px; box-sizing: content-box; transition: background-color .12s; }
-#vol:hover:not(:disabled), .kbd #vol:focus-visible { background-color: rgba(255,255,255,.08); }
-#vol:hover:not(:disabled)::-webkit-slider-thumb { transform: scale(1.1); }
-#vol:hover:not(:disabled)::-moz-range-thumb { transform: scale(1.1); }
-#vol:disabled { opacity: .5; cursor: default; }
-#vol::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) calc(var(--v) * (100% - var(--th)) + var(--th) / 2), #3a3a42 0); }
-#vol::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #eee; border: 0; margin-top: -5px; }
-#vol::-moz-range-track { height: 4px; border-radius: 2px; background: #3a3a42; }
-#vol::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
-#vol::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #eee; border: 0; }
+.vol { border-radius: 9px; padding: 0 4px; box-sizing: content-box; transition: background-color .12s; }
+.vol:hover:not(:disabled), .kbd .vol:focus-visible { background-color: rgba(255,255,255,.08); }
+.vol:hover:not(:disabled)::-webkit-slider-thumb { transform: scale(1.1); }
+.vol:hover:not(:disabled)::-moz-range-thumb { transform: scale(1.1); }
+.vol:disabled { opacity: .5; cursor: default; }
+.vol::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) calc(var(--v) * (100% - var(--th)) + var(--th) / 2), #3a3a42 0); }
+.vol::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #eee; border: 0; margin-top: -5px; }
+.vol::-moz-range-track { height: 4px; border-radius: 2px; background: #3a3a42; }
+.vol::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+.vol::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #eee; border: 0; }
 .item.clipitem { position: relative; }
 /* just copied: a green tick / "Copied" for a moment. The row's tick stays even if the mouse leaves (without Delete). */
 .btn[data-act=copy].alt, #dcCopy.alt { color: #6fbf73; border-color: #4d8a50 !important; }
@@ -536,6 +566,7 @@ dialog { will-change: transform; }
 .keys dl { display: grid; grid-template-columns: max-content 1fr; gap: 7px 14px; margin: 0; align-items: center; }
 .keys dt { white-space: nowrap; color: var(--muted); font-size: 12px; }
 .keys dd { margin: 0; }
+#dlgKeys.clip .ingame, #dlgKeys:not(.clip) .inclip { display: none; }   /* (opened in the clip window: what the keys do there) */
 kbd { display: inline-block; min-width: 22px; padding: 0 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px;
       background: var(--panel2); color: var(--text); font: 600 12px/18px "Segoe UI", system-ui, sans-serif; text-align: center; }
 
