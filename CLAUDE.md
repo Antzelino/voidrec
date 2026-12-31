@@ -367,6 +367,10 @@ every point is answered (fixed, or explained why not).
   F5), dragging (except clips) and drops; `winsys.prepare_window_profile` turns off Edge's selection pop-up in the window's profile.
 - The viewer has no native video controls (own Play/Mute/volume), for a clip neither. Volume never affects exports. What switches on and off with
   a key (Space, A, F, M) does so once, however long the key is held.
+- **Shortcuts go by `keyOf(e)`, never `e.key`** (Dec 2026; the owner types Greek too): with another alphabet switched on the key with M on it
+  types a μ, also with Ctrl, so none of the letters worked, and `browserShortcut` took Ctrl+C, V, X, A and Z for keys to block. Where a letter of
+  ours is typed, that counts (French: A is where A is printed), else the key's place. `test_keys.py` presses every key in both
+  languages; seen with real Greek key messages in a real Edge window on the hidden desktop (2026-12-31).
 - The shortcuts are not on screen: the keyboard button at the right of the player controls (or `?`) opens `#dlgKeys`.
 - The New clip panel: Enter in *Name* is a click on Create clip (one press, one clip; the focus then goes back to the player); in Start,
   End and the custom size it only takes what was typed. Esc does nothing there on purpose: the panel is no pop-up (the player and

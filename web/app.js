@@ -1438,7 +1438,7 @@ for (const p of [GAME, CLIP]) {
   for (const type of ["pointerleave", "pointerup", "focusout"]) p.bar.addEventListener(type, showBar);
   for (const type of ["play", "pause", "volumechange", "ratechange"]) p.video.addEventListener(type, showBar);
 }
-document.addEventListener("keydown", e => { if (/^(ArrowLeft|ArrowRight|Tab|[anp,.])$/i.test(e.key)) showBar(); });      // (the keys that jump: where am I now?)
+document.addEventListener("keydown", e => { if (/^(ArrowLeft|ArrowRight|Tab|[anp,.])$/i.test(keyOf(e))) showBar(); });      // (the keys that jump: where am I now?)
 
 let stripHtml = "";
 function drawStrip() {
@@ -1521,8 +1521,17 @@ for (const type of ["dragover", "drop"]) document.addEventListener(type, e => e.
 // the wheel button (the browser's drifting "autoscroll") and the mouse "back" / "forward" side buttons
 for (const type of ["mousedown", "mouseup"]) document.addEventListener(type, e => { if (e.button === 1 || e.button === 3 || e.button === 4) e.preventDefault(); });
 const CTRL_KEEP = new Set(["c", "x", "v", "a", "z", "y", "+", "-", "=", "0", "insert", "backspace", "delete", "arrowleft", "arrowright", "arrowup", "arrowdown", "home", "end"]);
+// The key that was pressed, for every shortcut: go by this, never by e.key. It is what the key types; but with the keyboard set to another
+// alphabet (Greek, Russian...) that is α or ф, also together with Ctrl, and then it is the letter in that place: the one printed on the
+// same key. (Not always the place: on a French keyboard A is where Q is here)
+const PLACES = {Comma: ",<", Period: ".>", Slash: "/?"};
+function keyOf(e) {
+  const k = e.key || "", letter = /^Key([A-Z])$/.exec(e.code);
+  if (k.length !== 1 || k <= "~") return k;
+  return letter ? letter[1].toLowerCase() : PLACES[e.code]?.[+e.shiftKey] ?? k;
+}
 function browserShortcut(e) {
-  const k = (e.key || "").toLowerCase();
+  const k = k0(e);
   if (e.getModifierState("AltGraph")) return false;                   // AltGr types characters (it reads as Ctrl+Alt)
   if (e.ctrlKey || e.metaKey) return e.shiftKey ? !["z", "+", "arrowleft", "arrowright", "home", "end"].includes(k) : !CTRL_KEEP.has(k);
   if (e.altKey) return ["arrowleft", "arrowright", "home", "d", "e", "f"].includes(k);   // back / forward / home / menus
@@ -1557,11 +1566,11 @@ for (const d of document.querySelectorAll("dialog")) {
   d.addEventListener("close", () => { const a = document.activeElement; if (!html.classList.contains("kbd") && a && a.matches(CONTROLS)) letGo(a); });
 }
 
-const k0 = e => (e.key || "").toLowerCase();
+const k0 = e => keyOf(e).toLowerCase();
 document.addEventListener("keydown", e => {
   const isText = ["SELECT", "TEXTAREA"].includes(e.target.tagName) || (e.target.tagName === "INPUT" && e.target.type !== "range");
   if (isText || e.ctrlKey || e.metaKey || e.altKey) return;
-  const k = e.key, clip = dlgClip.open && !document.querySelector("dialog[open]:not(#dlgClip)");      // (clip: the clip window is in front)
+  const k = keyOf(e), clip = dlgClip.open && !document.querySelector("dialog[open]:not(#dlgClip)");      // (clip: the clip window is in front)
   if (k === "?" && !e.repeat && $("#dlgKeys").open) { e.preventDefault(); return $("#dlgKeys").close(); }
   if (k === "?" && !e.repeat && (clip || !document.querySelector("dialog[open]"))) { e.preventDefault(); return showKeys(); }
   if (e.target.type === "range" && !/^[m<>]$/i.test(k)) return;          // on the sliders only M, < and > are ours (arrows/Home/End move them)

@@ -171,6 +171,7 @@ save it.
 | `?` | Show all keys |
 
 The keys that play and move work in a clip you have opened, too; there, `N` and `P` go to the next and previous clip.
+They also work while your keyboard is set to Greek or another alphabet: press the key with that letter on it.
 
 **Layout:** drag the bar beside the History list, or the handle between the video and Events, to change their widths
 (double-click resets them; Voidrec remembers them). In a tall, narrow window (for example on a screen turned upright), Events
