@@ -95,6 +95,7 @@ with sync_playwright() as p:
     ok(pg.input_value("#cpName") == "Next one" and pg.is_visible("#clipPanel"), f"the next clip's name, typed meanwhile, stays when the first is ready: {pg.input_value('#cpName')!r}")
     pg.evaluate("clearTimeout(toastTimer)"); msg = pg.inner_text("#toast"); settle(pg); pg.screenshot(path=str(SHOTS / "ui_clip_saved.png")); free = "(() => { const r = $('#cpCreate').getBoundingClientRect(); return $('#cpCreate').contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 3)); })()"
     was = pg.evaluate(free); pg.click("#toast .x"); ok(not was and not pg.is_visible("#toast") and pg.evaluate(free), "the message that it is ready lies over Create clip: its x takes it away at once")
+    ok(pg.inner_text("#cpMsg") == "Clip saved" and pg.is_enabled("#cpCreate"), f"... and the panel does not go on saying that it is being made: {pg.inner_text('#cpMsg')!r}")
     waits = pg.evaluate("(() => { const real = setTimeout, all = []; window.setTimeout = (f, ms) => (all.push(ms), real(f, ms)); const x = () => !!$('#toast .x'); toast('x'); all.push(x()); toast('x', true); all.push(x()); toast('x', false, [{label: 'y', fn() {}}]); all.push(x()); window.setTimeout = real; return all; })()"); ok(waits == [3500, False, 7000, True, 7000, True], f"a message is there for 3.5 s; one with a button or a problem for 7, with an x: {waits}")
     pg.fill("#cpName", ""); pg.click("#cpClose"); pg.unroute("**/api/jobs/*")
     small = PROJ / "games/clips/Small test.mp4"

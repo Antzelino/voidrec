@@ -1694,7 +1694,7 @@ async function createClip() {
         const c = j.clip;
         if ($("#cpName").value === typed) $("#cpName").value = "";   // (else it is the next clip's name, typed meanwhile)
         if (S.clip === mine) closeClip();     // done: the panel goes away; make another clip any time
-        else S.lastJob = null;
+        else { S.lastJob = null; $("#cpMsg").textContent = "Clip saved"; }      // (the panel is the next clip's already: it must not jump)
         loadClips();
         toast(`Clip saved: "${c.name}" (${fmtBytes(c.bytes).replace(" ", "\u00a0")})` + (c.overTarget ? " - could not get under the size target; try a shorter clip or a bigger size" : ""), false, [
           {label: "Show in folder", fn: () => api(`/api/clips/${enc(c.id)}/reveal`, {method: "POST"}).catch(e => toast(e.message, true))},
