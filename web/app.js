@@ -559,6 +559,7 @@ function clearGame() {
   $("#lanes").innerHTML = ""; $("#ruler").innerHTML = ""; $("#mlist2").innerHTML = ""; $("#chips").innerHTML = ""; $("#mcount").textContent = "";
   $("#ovlayer").innerHTML = ""; $("#clock").textContent = "";
   $("#novideo").hidden = $("#away").hidden = true; video.style.display = "";
+  if (inFull()) toggleFullscreen();       // (nothing left to show there; the window says why)
   syncControls();
 }
 
@@ -568,6 +569,7 @@ function syncControls() {
   $("#main").classList.toggle("nogame", !game);
   for (const id of ["#btnPlay", "#btnMute", "#vol"]) $(id).disabled = !playable;
   for (const id of ["#zin", "#zout", "#zfit"]) $(id).disabled = !game;
+  $("#btnFull").disabled = !playable && !inFull();
   syncAction();
 }
 
@@ -595,9 +597,11 @@ async function openGame(id) {
   let g;
   try { g = await api(`/api/games/${enc(id)}`); }
   catch (e) { if (e.folder) showAway(e); else toast(e.message, true); return; }
+  const another = S.cur && S.cur.id !== id;
   S.cur = g; S.len = (g.video && g.video.duration) || null; $("#away").hidden = true;
   document.querySelectorAll("#glist .item").forEach(e => e.classList.toggle("sel", e.dataset.id === id));
   renderHeader();
+  if (another && inFull()) { showBar(); toast(`Now open: ${$("#title").textContent}`); }      // (a game that was just saved, or whose notification was clicked)
   const nv = $("#novideo");
   if (g.video && moveBusy) {
     unloadVideo(); video.style.display = "none"; nv.hidden = false;
@@ -813,13 +817,16 @@ function renderBand() {
   band.style.display = (b < S.v0 || a > S.v1) ? "none" : "";
 }
 
+// A strip that shows the whole game (this one, and the one in full screen): where a moment is on it, in %, and its events
+const ovPct = g => { const [d0, d1] = domain(); return clamp((g - d0) / (d1 - d0) * 100, 0, 100); };
+const ovEvents = () => S.shown.map(m => `<i class="${outside(m)}" style="left:${ovPct(m.t)}%;width:${ovPct(m.tEnd ?? m.t) - ovPct(m.t)}%;background:${meta(m.type).color}"></i>`).join("");
 function renderOverview() {
-  const [d0, d1] = domain(), span = d1 - d0;
-  const p = g => clamp((g - d0) / span * 100, 0, 100);
-  $("#ovlayer").innerHTML = S.shown.map(m => `<i class="${outside(m)}" style="left:${p(m.t)}%;width:${p(m.tEnd ?? m.t) - p(m.t)}%;background:${meta(m.type).color}"></i>`).join("");
+  const p = ovPct;
+  $("#ovlayer").innerHTML = ovEvents();
   const w = $("#ovwin"); w.style.left = p(S.v0) + "%"; w.style.width = Math.max(0.5, p(S.v1) - p(S.v0)) + "%";
   const c = $("#ovclip");
   if (S.clip) { c.hidden = false; c.style.left = p(S.clip.a) + "%"; c.style.width = Math.max(0.3, p(S.clip.b) - p(S.clip.a)) + "%"; } else c.hidden = true;
+  drawStrip();
 }
 
 function currentG() {
@@ -828,6 +835,7 @@ function currentG() {
   return S.cur && S.cur.video ? v2g(video.currentTime || 0) : null;
 }
 function placePlayhead(g) {
+  placeStrip(g);
   const ph = $("#playhead"), op = $("#ovplay");
   if (g == null || !S.cur) { ph.style.display = "none"; op.style.display = "none"; return; }
   // game second 0's frame centre can sit a hair before second 0 (e.g. 2.392 vs offset 2.394): keep it on the timeline
@@ -866,19 +874,19 @@ function setHot(h) {
   if (S.hot != null && S.hot >= 0) { const n = el.querySelector(`[data-k="${S.hot}"]`); if (n) n.classList.add("hot"); }
 }
 
+// what is said about where the mouse is: the event there (m), else the time
+function tipHtml(m, gs) {
+  if (!m) return `<b>${fmtClock(gs, 3)}</b>` + (S.drag ? "" : '<span class="s">click to jump here</span>');
+  const d = m.data || {};
+  const second = d.victims ? `${d.kills} kills: ${d.victims.join(", ")}` : `click: jump ${S.cfg.seekLead} s before`;
+  return `${markerIcons(m, 20)}<b>${esc(m.label)}</b> <span class="mono">${fmtClock(m.t, 1)}</span><span class="s">${esc(second)}</span>`;
+}
 function updateHover(e) {
   const gs = snapG(xToG(e.clientX)), line = $("#hoverline"), tip = $("#tip");
   const hit = S.drag ? null : hitAt(e.clientX, e.clientY);
   setHot(hit);
   line.hidden = false; line.style.left = pct(gs) + "%";
-  if (hit) {
-    const m = hit.m, d = m.data || {};
-    const second = d.victims ? `${d.kills} kills: ${d.victims.join(", ")}` : `click: jump ${S.cfg.seekLead} s before`;
-    tip.innerHTML = `${markerIcons(m, 20)}<b>${esc(m.label)}</b> <span class="mono">${fmtClock(m.t, 1)}</span><span class="s">${esc(second)}</span>`;
-  } else {
-    tip.innerHTML = `<b>${fmtClock(gs, 3)}</b>` + (S.drag ? "" : '<span class="s">click to jump here</span>');
-  }
-  tip.hidden = false;
+  tip.innerHTML = tipHtml(hit && hit.m, gs); tip.hidden = false;
   const W = $("#tlin").clientWidth, x = pct(gs) / 100 * W, w = tip.offsetWidth;
   tip.style.left = (x + 14 + w > W ? Math.max(0, x - 14 - w) : x + 14) + "px";
   tl.style.cursor = clipHandleAt(e.clientX) ? "ew-resize" : "pointer";
@@ -949,7 +957,7 @@ $("#zfit").onclick = () => { fitView(); renderTimeline(); };
 
 // overview strip: drag the window to pan, click elsewhere to centre it there
 const ov = $("#overview");
-const ovToG = cx => { const [d0, d1] = domain(), r = ov.getBoundingClientRect(); return d0 + clamp((cx - r.left) / r.width, 0, 1) * (d1 - d0); };
+const ovToG = (cx, el = ov) => { const [d0, d1] = domain(), r = el.getBoundingClientRect(); return d0 + clamp((cx - r.left) / r.width, 0, 1) * (d1 - d0); };
 function moveView(v0) { const w = S.v1 - S.v0; S.v0 = v0; S.v1 = v0 + w; clampView(); renderTimeline(); }
 ov.addEventListener("pointerdown", e => {
   if (!S.cur) return; ov.setPointerCapture(e.pointerId);
@@ -965,9 +973,6 @@ window.addEventListener("resize", () => { if (S.cur) renderTimeline(); });
    The <video> has no native controls. Click it to play/pause; the right-click menu is disabled so the browser's
    "Show all controls" cannot bring them back. Volume only affects this viewer - exported clips are cut from the file. */
 function togglePlay() { if (video.paused) { toAction(); video.play().catch(() => {}); } else video.pause(); }
-function toggleFullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen(); else $("#stage").requestFullscreen && $("#stage").requestFullscreen().catch(() => {});
-}
 function setMuted(m) {
   // unmuting after the slider was dragged to 0: bring back the last volume you had (not 0)
   if (!m && video.volume === 0) { video.volume = clamp(Number(prefs.lastVolume) || 1, 0.01, 1); prefs.volume = video.volume; }
@@ -1183,6 +1188,141 @@ function tick() {
 
 $("#clock").addEventListener("mouseenter", e => { e.target.title = e.target.textContent; });     // (a narrow window cuts it off)
 
+/* ============================================================ full screen
+   The video's column (#vidcol) goes full screen, and with it the row of player controls, which style.css then puts into a bar over the
+   bottom of the picture (#fsbar): the same buttons, so what is added to the row is there as well. Above them a strip shows the
+   whole game: its events, the parts of "Only the action", the clip's range and the playhead.
+   The bar and the mouse pointer go BAR_STAYS after the last thing the user did, while the video plays; hidden, nothing in it is drawn.
+   The page behind keeps the size it had until it shows again (holdPage), so that nothing in it has moved then. */
+const vidcol = $("#vidcol"), fsbar = $("#fsbar"), strip = $("#strip"), stripIn = $("#stripIn"), BAR_STAYS = 2500;
+const inFull = () => document.fullscreenElement === vidcol;
+let fsHeld = null;               // the size of the window that the page is held at: from just before the full screen until just after it
+function holdPage() {
+  fsHeld = {w: innerWidth, h: innerHeight, over: false, parts: [rootEl, $("#side"), $("#main"), $("#evcol")]};
+  const sizes = fsHeld.parts.map(e => e.getBoundingClientRect());
+  fsHeld.parts.forEach((e, i) => { e.style.width = sizes[i].width + "px"; e.style.height = sizes[i].height + "px"; if (e !== rootEl) e.style.flex = "none"; });
+}
+function letPageGo() {
+  if (!fsHeld) return;
+  for (const e of fsHeld.parts) e.style.width = e.style.height = e.style.flex = "";
+  fsHeld = null; refit();
+}
+// (the window has its old size back a moment before or after the end of the full screen; an intermediate size does not count)
+const pageBack = () => { if (fsHeld && fsHeld.over && innerWidth === fsHeld.w && innerHeight === fsHeld.h) letPageGo(); };
+addEventListener("resize", pageBack, true);
+
+function toggleFullscreen() {
+  if (inFull()) return void document.exitFullscreen().catch(() => {});
+  if ($("#btnFull").disabled || (fsHeld && !fsHeld.over)) return;        // (there is nothing to play; or it is on its way)
+  letPageGo(); holdPage(); drawStrip();                           // (drawn before it is seen)
+  vidcol.requestFullscreen().catch(letPageGo);
+}
+$("#btnFull").onclick = e => { toggleFullscreen(); e.currentTarget.blur(); };
+document.addEventListener("fullscreenchange", () => {
+  const on = inFull(), b = $("#btnFull"), t = $("#toast"), name = on ? "Leave full screen" : "Full screen";
+  if (!fsHeld) return;                                 // (a clip's own video)
+  b.title = `${name} (F)`; b.setAttribute("aria-label", name);
+  // (what is outside of it cannot be clicked in full screen, except in a dialog: the messages come in. Shown again = on top again)
+  const said = t.matches(":popover-open") && !(fsNote && fsNote.isConnected);         // (fsNote: how to go on from the full screen)
+  (on ? vidcol : document.body).append(t); if (said) t.showPopover();
+  if (S.drag) endDrag();
+  S.ovdrag = null; syncControls(); clearTimeout(barTimer); vidcol.classList.remove("quiet");
+  if (on) return showBar();
+  hideStripTip();
+  if ($("#dlgKeys").open) $("#dlgKeys").close();     // (Esc: Edge leaves the full screen and does not close the list)
+  fsHeld.over = true; pageBack(); setTimeout(() => { if (fsHeld && fsHeld.over) letPageGo(); }, 500);
+});
+
+// A double click on the video, too. Its two clicks have already played and paused, or the other way round; where the video was
+// paused it is put back to that picture (which is not "moved by hand" to "Only the action": Play goes on as it would have)
+let fsPressed = null;
+$("#stage").addEventListener("mousedown", e => { if (e.detail === 1) fsPressed = {paused: video.paused, at: video.currentTime, free: action.free}; });
+$("#stage").addEventListener("dblclick", e => {
+  if (e.target.closest("button") || $("#btnFull").disabled) return;
+  if (fsPressed && fsPressed.paused && e.target === video) { video.pause(); video.currentTime = action.opened = fsPressed.at; action.free = fsPressed.free; }
+  toggleFullscreen();
+});
+
+let barTimer = 0, mouseAt = "";
+const barSeen = () => !!fsHeld && !vidcol.classList.contains("quiet");
+// what keeps it there: paused, the mouse on it (or on a message), something in it being dragged, moving around in it with Tab. (The
+// end of each of these shows it anew, so nobody has to look again)
+const barStays = () => video.paused || fsbar.matches(":hover, :active") || $("#toast").matches(":hover") || (html.classList.contains("kbd") && fsbar.matches(":focus-within"));
+function showBar() {
+  if (!inFull()) return;
+  if (!barSeen()) { vidcol.classList.remove("quiet"); drawStrip(); }
+  clearTimeout(barTimer);
+  barTimer = setTimeout(() => { if (inFull() && !barStays()) vidcol.classList.add("quiet"); }, BAR_STAYS);
+}
+// (the browser also says the mouse moved when what is under it changed)
+vidcol.addEventListener("pointermove", e => { const at = `${e.screenX},${e.screenY}`; if (at !== mouseAt) { mouseAt = at; showBar(); } });
+for (const type of ["pointerleave", "pointerup", "focusout"]) fsbar.addEventListener(type, showBar);
+for (const type of ["play", "pause", "volumechange", "ratechange"]) video.addEventListener(type, showBar);
+document.addEventListener("keydown", e => { if (/^(ArrowLeft|ArrowRight|Tab|[anp,.])$/i.test(e.key)) showBar(); });      // (the keys that jump: where am I now?)
+
+let stripHtml = "";
+function drawStrip() {
+  if (!barSeen()) return;
+  drawParts($("#stripGold"), ...domain());
+  const c = $("#stripClip"); c.hidden = !S.clip;
+  if (S.clip) { c.style.left = ovPct(S.clip.a) + "%"; c.style.width = ovPct(S.clip.b) - ovPct(S.clip.a) + "%"; }
+  const events = ovEvents();                         // (left alone when they are the same: the mouse may be at one)
+  if (events !== stripHtml) { $("#stripEvents").innerHTML = stripHtml = events; hideStripTip(); }
+  placeStrip(currentG());
+}
+function placeStrip(g) {
+  if (!barSeen()) return;
+  const [, end] = domain(), total = fmtClock(Math.floor(end)), ph = $("#stripPlay"), time = $("#fsTime");
+  ph.hidden = g == null; if (g != null) ph.style.left = ovPct(g) + "%";
+  const text = !S.cur ? "" : g == null ? total : `${fmtClock(Math.floor(clamp(g, 0, end)))} / ${total}`;
+  if (text !== time.textContent) { time.textContent = text; time.style.minWidth = `${2 * total.length + 3}ch`; }     // (as wide at 9:59 as at 10:00)
+}
+// the event at this place of the strip: the nearest one, and of those that lie over each other the upper one (as in hitAt)
+function stripHit(cx) {
+  let best = null, bs = 5;
+  [...$("#stripEvents").children].forEach((e, i) => {
+    const r = e.getBoundingClientRect(), dx = Math.max(r.left - cx, cx - r.right, 0);
+    if (dx < bs || (dx === bs && best)) { bs = dx; best = {m: S.shown[i], el: e}; }
+  });
+  return best;
+}
+function stripHover(e) {
+  const hit = S.drag ? null : stripHit(e.clientX), g = snapG(ovToG(e.clientX, stripIn)), tip = $("#stripTip"), line = $("#stripLine"), x = ovPct(g) / 100 * stripIn.clientWidth;
+  for (const o of stripIn.querySelectorAll(".hot")) if (o !== hit?.el) o.classList.remove("hot");
+  if (hit) hit.el.classList.add("hot");
+  line.hidden = false; line.style.left = x + "px";
+  tip.innerHTML = tipHtml(hit && hit.m, g); tip.hidden = false;
+  tip.style.left = clamp(x - tip.offsetWidth / 2, 0, Math.max(0, stripIn.clientWidth - tip.offsetWidth)) + "px";
+}
+function hideStripTip() { $("#stripTip").hidden = $("#stripLine").hidden = true; for (const o of stripIn.querySelectorAll(".hot")) o.classList.remove("hot"); }
+// click, drag, click an event: as on the timeline
+strip.addEventListener("pointerdown", e => {
+  if (e.button !== 0 || !S.cur) return;
+  strip.setPointerCapture(e.pointerId);
+  const hit = stripHit(e.clientX), g = ovToG(e.clientX, stripIn);
+  S.drag = {kind: "scrub", x0: e.clientX, hit, moved: !hit, g}; previewEnd = null;
+  if (!hit) scrubTo(g);
+  stripHover(e);
+});
+strip.addEventListener("pointermove", e => {
+  if (!S.cur) return;
+  const d = S.drag;
+  if (d && (d.moved || Math.abs(e.clientX - d.x0) >= 4)) { d.moved = true; scrubTo(ovToG(e.clientX, stripIn)); }
+  stripHover(e);
+});
+strip.addEventListener("pointerup", endDrag);
+strip.addEventListener("pointercancel", endDrag);
+strip.addEventListener("pointerleave", () => { if (!S.drag) hideStripTip(); });
+
+// C, I and O work here, too, but the panel that makes the clip is behind: say what they did, and how to go on
+let fsNote = null;
+function clipNote() {
+  if (!inFull()) return;
+  showBar();
+  toast(`Clip from ${fmtClock(S.clip.a, 1)} to ${fmtClock(S.clip.b, 1)} (${(S.clip.b - S.clip.a).toFixed(1)} s). The keys I and O set its start and end.`, false, [{label: "Finish the clip", fn: toggleFullscreen}]);
+  fsNote = $("#toast").firstElementChild;
+}
+
 /* ============================================================ behave like an app, not a web page
    Switched off: the browser's right-click menu, its shortcuts (print, save, find, view source, back/forward...),
    dragging things around and dropping files in. Kept: selecting text, copy/paste, zoom, F5. (Edge's pop-up over selected
@@ -1240,6 +1380,7 @@ document.addEventListener("keydown", e => {
   if (document.querySelector("dialog[open]") && !e.target.closest("dialog")) return;
   if (document.querySelector("dialog[open]")) return;
   const k = e.key;
+  if (k === "Escape" && inFull()) return toggleFullscreen();       // (Edge does this by itself, and keeps the key)
   if (k === "Escape" && sideShown()) return showSide(false);
   if (e.target.tagName === "BUTTON" && (k === " " || k === "Enter")) return;   // let a focused button act
   if (k === " ") { e.preventDefault(); togglePlay(); }
@@ -1282,10 +1423,12 @@ function markClip(which) {
   if (!S.clip) { which === "a" ? setClip(g, Math.min(d1, g + 10)) : setClip(Math.max(d0, g - 10), g); }
   else if (which === "a") { S.clip.a = Math.min(g, S.clip.b - minGap()); setClip(S.clip.a, S.clip.b); }
   else { S.clip.b = Math.max(g, S.clip.a + minGap()); setClip(S.clip.a, S.clip.b); }
+  clipNote();
 }
 function clipFromMarker(m) {
   ensureVisible(m.t);
   setClip(m.t - S.cfg.clipBefore, (m.tEnd ?? m.t) + S.cfg.clipAfter);
+  clipNote();
 }
 
 function renderClipPanel(keepInputs = false) {
@@ -2096,7 +2239,8 @@ let tlSoon = 0; function renderTimelineSoon() { cancelAnimationFrame(tlSoon); tl
 new ResizeObserver(() => renderTimelineSoon()).observe($("#tlwrap"));
 new ResizeObserver(() => { if (canFollow()) centerActive(false); updateFollowBtn(); }).observe(evList);
 // (also a zoom change; pickLayout by itself, because the main area can keep its size while the left column takes all that is new)
-window.addEventListener("resize", () => { measureEv(); fitSide(); pickLayout(); });
+// (not in full screen: the page behind it keeps its size)
+window.addEventListener("resize", () => { if (fsHeld) return; measureEv(); fitSide(); pickLayout(); });
 /* Where the Events list goes: beside the video (a tall column, the usual case on a wide screen) or under the timeline
    (a tall window, e.g. a portrait screen, where a column beside the video would squeeze the picture into a strip with black
    bars above and below). Whichever way the video comes out bigger wins; beside it wins ties and anything up to 10% (it shows

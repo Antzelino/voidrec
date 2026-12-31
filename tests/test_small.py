@@ -31,11 +31,11 @@ LOOK = """(() => { const q=s=>document.querySelector(s), r=s=>q(s).getBoundingCl
     names.forEach((s,i) => names.slice(i+1).forEach(t => { const a=r(s), b=r(t), y=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
       if (y>0.5 && Math.min(a.right,b.right)-Math.max(a.left,b.left)>0.5) covered.push(`${s} and ${t}: ${Math.round(y)}px`); }));
     if (side && r('#side').right > m.left+0.5) covered.push('the left column and the main area');
-    const inside=['#btnSide','#btnFolder','#btnDelete','#btnPlay','#btnAction','#btnKeys','#tgOthers','#zout','#zfit','#cpClose','#cpName','#cpQuality','#cpCreate','#meta'].filter(s => seen(q(s)) && r(s).width);
+    const inside=['#btnSide','#btnFolder','#btnDelete','#btnPlay','#btnAction','#btnFull','#btnKeys','#tgOthers','#zout','#zfit','#cpClose','#cpName','#cpQuality','#cpCreate','#meta'].filter(s => seen(q(s)) && r(s).width);
     return {at: (side ? '' : 'alone ') + (!ev ? 'none' : q('#main').classList.contains('below') ? 'below' : 'beside'), covered, scrolled: q('#main').scrollTop,
       sideways: [...names, ...inside].filter(s => r(s).left<(side ? r('#side').right : 0)+15.5 || r(s).right>W-15.5),
       beyond: names.filter(s => r(s).top<15.5 || r(s).bottom>innerHeight-15.5),
-      dead: ['#btnSide','#btnPlay','#btnMute','#btnAction','#btnKeys','#tgOthers','#zfit','#cpClose','#cpCreate'].filter(s => q(s)).filter(s => { const b=r(s), hit=document.elementFromPoint(b.left+b.width/2, b.top+b.height/2);
+      dead: ['#btnSide','#btnPlay','#btnMute','#btnAction','#btnFull','#btnKeys','#tgOthers','#zfit','#cpClose','#cpCreate'].filter(s => q(s)).filter(s => { const b=r(s), hit=document.elementFromPoint(b.left+b.width/2, b.top+b.height/2);
         return b.width && !q(s).contains(hit); }),
       panel: seen(q('#clipPanel')) && r('#clipPanel').top>=0 && r('#clipPanel').bottom<=innerHeight,
       stray: [['#evcol',ev],['#side',side]].filter(([s,on]) => !on && [...q(s).querySelectorAll('*')].some(seen)).map(([s]) => s).concat(seen(q('#btnSide'))===side ? ['#btnSide'] : []),
@@ -44,12 +44,12 @@ LOOK = """(() => { const q=s=>document.querySelector(s), r=s=>q(s).getBoundingCl
       rows: ev ? Math.floor(q('#mlist2').clientHeight/30) : 0, video: Math.round(r('#stage').height),
       places: ['#gameHead','#stage','#transport','#filters','#tlwrap'].map(s => [r(s).left, r(s).top, r(s).width, r(s).height].map(Math.round).join())}; })()"""
 # the Play row: what is squeezed, cut off or gave way too early. "Only the action" gives up its words first, then the volume gets shorter, last
-# Play gives up its word; each only when it must, and everything is there at every width
-ROW = """window.playRow = () => { const t = document.querySelector('#transport'), w = e => e.getBoundingClientRect().width, words = id => !!document.querySelector(id + ' .t').getClientRects().length, all = [...t.children], bad = [];
+# Play gives up its word (and the gaps go from 8 to 6px); each only when it must, and everything is there at every width
+ROW = """window.playRow = () => { const t = document.querySelector('#transport'), w = e => e.getBoundingClientRect().width, words = id => !!document.querySelector(id + ' .t').getClientRects().length, all = [...t.children].filter(e => e.id !== 'fsTime'), bad = [];         // (that one is only there in full screen)
     const vol = w(document.querySelector('#vol')), spare = w(t.querySelector('.grow')), act = words('#btnAction'), play = words('#btnPlay');
-    all.forEach((e, i) => { const r = e.getBoundingClientRect(), n = all[i + 1]?.getBoundingClientRect(); if (n && Math.abs(n.left - r.right - 8) > 0.5) bad.push(`${e.id}: ${Math.round(n.left - r.right)}px to the next`); if (e.matches('.btn') && (e.scrollWidth > e.clientWidth + 1 || r.width < 23.9)) bad.push(`${e.id} is squeezed`); });
-    if (vol < 49.9) bad.push('the volume is too short'); if (act && vol < 119.9) bad.push('the volume before the words'); if (!play && act) bad.push('Play before the words');
-    if (!act && spare > 130) bad.push(`no words, with ${Math.round(spare)}px to spare`); if (!play && vol > 50 + 43 + 0.5) bad.push('Play without its word, with room for it');
+    all.forEach((e, i) => { const r = e.getBoundingClientRect(), n = all[i + 1]?.getBoundingClientRect(), gap = play ? 8 : all[i + 1]?.matches('.grow') ? 0 : 6; if (n && Math.abs(n.left - r.right - gap) > 0.5) bad.push(`${e.id}: ${Math.round(n.left - r.right)}px to the next`); if (e.matches('.btn') && (e.scrollWidth > e.clientWidth + 1 || r.width < 23.9)) bad.push(`${e.id} is squeezed`); });
+    if (vol < (play ? 49.9 : 46.9)) bad.push('the volume is too short'); if (act && vol < 119.9) bad.push('the volume before the words'); if (!play && act) bad.push('Play before the words');
+    if (!act && spare > 130) bad.push(`no words, with ${Math.round(spare)}px to spare`); if (!play && vol > 50 + 43 + 5 * 2 + 8 + 0.5) bad.push('Play without its word, with room for it');
     return bad; }"""
 wrong = lambda c: c["row"] or c["covered"] or c["sideways"] or [f"{s} shows" for s in c["stray"]] or (c["cut"] and "History rows are cut") or (c["bars"] and "wider than the window")
 # the size, then (two pictures later) what `js` finds; `act` is done in between

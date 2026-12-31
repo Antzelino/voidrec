@@ -136,6 +136,13 @@ the playhead; point at the button to see them before you switch it on. It plays 
 You can still go anywhere: click in a part of the timeline that is not gold, or use the keys, and the video plays on from there; the
 skipping goes on after the next gold part. It stays on for the next game you open, until you switch it off or close the window.
 
+**Full screen:** the button left of the keyboard one, `F`, or a double click on the video; the same again, or Esc, brings you
+back. Move the mouse, and a bar shows at the bottom: the whole game with its events, and under it the controls and the time.
+Click or drag on it to move through the game, point at an event to see what it is, click it to watch it. The bar hides after a
+moment while the video plays; the keys that jump show it briefly. All keys work there. If you set a clip with `C`, `I` or `O`,
+the bar shows its range in gold; *Finish the clip* in the message takes you back to the window, where you give it a name and
+save it.
+
 **Keys**
 
 | Key | Does |
@@ -148,7 +155,7 @@ skipping goes on after the next gold part. It stays on for the next game you ope
 | `I` / `O` | Set clip start / end |
 | `C` | Clip the highlighted event |
 | `M` | Mute |
-| `F` | Fullscreen |
+| `F` | Full screen (or double-click the video) |
 | `Ctrl` + `F` | Search your games and clips |
 | `?` | Show all keys |
 

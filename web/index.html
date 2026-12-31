@@ -23,6 +23,8 @@
   <symbol id="i-copy" viewBox="0 0 16 16"><path d="M1 1h9.4v3.4H8.8V2.6H2.6v6.2h1.8v1.6H1z"/><path fill-rule="evenodd" d="M5.6 5.6H15V15H5.6zM7.2 7.2v6.2h6.2V7.2z"/></symbol>
   <symbol id="i-check" viewBox="0 0 16 16"><path d="M2.4 8.3l3.7 3.7 7.5-7.6" fill="none" stroke="currentColor" stroke-width="2.2"/></symbol>
   <symbol id="i-keys" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M.8 3h14.4v10H.8zM2.2 4.4v7.2h11.6V4.4z"/><path d="M3.4 5.6h1.5v1.4H3.4zM5.8 5.6h1.5v1.4H5.8zM8.2 5.6h1.5v1.4H8.2zM10.6 5.6h1.5v1.4h-1.5zM3.4 7.8h1.5v1.4H3.4zM5.8 7.8h1.5v1.4H5.8zM8.2 7.8h1.5v1.4H8.2zM10.6 7.8h1.5v1.4h-1.5zM4.6 9.9h6.8v1.1H4.6z"/></symbol>
+  <symbol id="i-full" viewBox="0 0 16 16"><path d="M1.5 1.5h4.6v1.7H3.2v2.9H1.5zM14.5 1.5H9.9v1.7h2.9v2.9h1.7zM1.5 14.5h4.6v-1.7H3.2V9.9H1.5zM14.5 14.5H9.9v-1.7h2.9V9.9h1.7z"/></symbol>
+  <symbol id="i-unfull" viewBox="0 0 16 16"><path d="M6.1 1.5v4.6H1.5V4.4h2.9V1.5zM9.9 1.5v4.6h4.6V4.4h-2.9V1.5zM6.1 14.5V9.9H1.5v1.7h2.9v2.9zM9.9 14.5V9.9h4.6v1.7h-2.9v2.9z"/></symbol>
   <symbol id="i-menu" viewBox="0 0 16 16"><path d="M1.5 2.8h13v1.8h-13zM1.5 7.1h13v1.8h-13zM1.5 11.4h13v1.8h-13z"/></symbol>
   <symbol id="i-gear" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M6.383 2.743 L6.870 0.484 L9.130 0.484 L9.617 2.743 L10.574 3.139 L12.515 1.887 L14.113 3.485 L12.861 5.426 L13.257 6.383 L15.516 6.870 L15.516 9.130 L13.257 9.617 L12.861 10.574 L14.113 12.515 L12.515 14.113 L10.574 12.861 L9.617 13.257 L9.130 15.516 L6.870 15.516 L6.383 13.257 L5.426 12.861 L3.485 14.113 L1.887 12.515 L3.139 10.574 L2.743 9.617 L0.484 9.130 L0.484 6.870 L2.743 6.383 L3.139 5.426 L1.887 3.485 L3.485 1.887 L5.426 3.139Z M5.6 8.0a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0z"/></symbol>
 </svg>
@@ -88,13 +90,20 @@
           <button id="btnElsewhere" class="btn"><span class="t">Choose another folder...</span></button></div></div>
       </div>
 
+      <!-- in full screen a bar over the bottom of the picture, with the events on a strip (app.js, "full screen"); else only its
+           controls are there, as a row under the video -->
+      <div id="fsbar">
+      <div id="strip"><div id="stripIn"><div id="stripGold" class="parts"></div><div id="stripClip" hidden></div><div id="stripEvents"></div><div id="stripLine" hidden></div><div id="stripPlay"></div><div id="stripTip" hidden></div></div></div>
       <div id="transport">
         <button id="btnPlay" class="btn sm icbtn" title="Play / pause (Space)"><span class="swap"><span><svg class="bi" aria-hidden="true"><use href="#i-play"/></svg><span class="t">Play</span></span><span><svg class="bi" aria-hidden="true"><use href="#i-pause"/></svg><span class="t">Pause</span></span></span></button>
         <button id="btnMute" class="btn sm icbtn icon-only" title="Mute (M)" aria-label="Mute"><svg class="bi bi-lg" aria-hidden="true"><use href="#i-sound"/></svg><svg class="bi bi-lg" aria-hidden="true"><use href="#i-muted"/></svg></button>
         <input id="vol" type="range" min="0" max="1" step="0.01" title="Volume - drag, click or use the mouse wheel (only for this viewer; exported clips are not affected)">
+        <span id="fsTime" class="mono"></span>
         <button id="btnAction" class="btn sm icbtn" aria-label="Only the action" aria-pressed="false" disabled><svg class="bi" aria-hidden="true"><use href="#i-action"/></svg><span class="t">Only the action</span></button>
         <span class="grow"></span>
+        <button id="btnFull" class="btn sm icbtn icon-only" title="Full screen (F)" aria-label="Full screen"><svg class="bi bi-lg" aria-hidden="true"><use href="#i-full"/></svg><svg class="bi bi-lg" aria-hidden="true"><use href="#i-unfull"/></svg></button>
         <button id="btnKeys" class="btn sm icbtn icon-only" title="Shortcuts (?)" aria-label="Shortcuts"><svg class="bi bi-lg" aria-hidden="true"><use href="#i-keys"/></svg></button>
+      </div>
       </div>
     </div>
     <div id="evSplit" role="separator" aria-orientation="vertical" tabindex="0" title="Drag to make the events list wider or narrower (double-click to reset)"></div>
@@ -300,7 +309,7 @@
         <dt><kbd>Space</kbd></dt><dd>Play / pause</dd>
         <dt><kbd>A</kbd></dt><dd>Only the action, on / off</dd>
         <dt><kbd>M</kbd></dt><dd>Sound off / on</dd>
-        <dt><kbd>F</kbd></dt><dd>Full screen</dd>
+        <dt><kbd>F</kbd></dt><dd>Full screen (or double-click)</dd>
         <dt><kbd>Ctrl</kbd> + <kbd>F</kbd></dt><dd>Search games and clips</dd>
         <dt><kbd>?</kbd></dt><dd>This list</dd>
       </dl>

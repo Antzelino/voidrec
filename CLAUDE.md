@@ -311,10 +311,20 @@ every point is answered (fixed, or explained why not).
   not the user's (`openGame`) is named (`action.opened`). A jump takes as long as a click on the timeline, and at most one picture past
   the end of a part is shown (measured with a 4 GB 1440p file). The gold while the button is pointed at is a class set by app.js, not a
   `#main:has(...:hover)`: with that rule every picture of a playing video took four times as long to style (13 -> 52 ms a second).
+- **Full screen** (Dec 2026; the owner's pick was a slim bar): `#vidcol` goes full screen, and `#fsbar` in it, which is no box at all in
+  the window (`display: contents`), is the bar then: the events on a strip, and under it the page's one and only Play row. So whatever is
+  added to `#transport` is there as well; nothing is copied or moved. The strip is drawn only while it can be seen (`drawStrip`,
+  `placeStrip`). The page behind is held at its size (`holdPage`) until the window has its old one back, so it is as it was in the very
+  first picture (in Voidrec's real window the size changes in the same frame as the full screen ends, or one frame later). C, I and O show
+  the range on the strip, and a message says so with a button to the clip panel, which is in the window. **Edge takes no click for
+  anything outside the full-screen element, only for a dialog** - a message was in front of the picture, but a click on it went to the
+  video - so `#toast` is moved into `#vidcol` meanwhile. Esc is Edge's own there: the page never gets the key, also while a popup is open.
+  For tests: without a window Edge keeps its size in full screen (so does a real one with Playwright attached), and it refuses a page that
+  has lost the focus (one Tab too many).
 - The Play row in a narrow window (`fitPlayer`): "Only the action" gives up its words, then the volume gets shorter, then Play gives up
-  its word, so that the row's narrowest width (`vidLo`, 197px) is what it was before that button (a different one moves every point
-  where something steps aside). It goes by the spacer: that has a width only when nothing else in the row wants more. Something new
-  in the row must grow like the volume (`flex-grow` 1000), or have a fixed width.
+  its word and the gaps go from 8 to 6px, so that the row's narrowest width (`vidLo`, 197px) is what it was before that button and the
+  full-screen one (a different one moves every point where something steps aside). It goes by the spacer: that has a width only when
+  nothing else in the row wants more. Something new in the row must grow like the volume (`flex-grow` 1000), or have a fixed width.
 - The page's frame loop (`tick` in app.js: playhead, highlighted event, clock) runs at every frame only while the video plays,
   seeks or is dragged, else every 250 ms; `wake()` starts frames. (At every frame always, the window cost ~1.5% of a core just
   being on screen.) The History list is rebuilt only when its rows changed (rebuilt every 10 s, it ate clicks).
