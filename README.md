@@ -18,6 +18,9 @@ A small Windows app that runs in the background. You don't need OBS or any other
   50 fps, or 30 if you prefer smaller files. An hour of 1080p is roughly 1.7 GB on an NVIDIA card.
 - **A timeline of the game.** Your kills, deaths, assists and multikills are marked on a zoomable timeline and in a list
   beside the video. Click one to watch that moment.
+- **Watch just the good parts.** *Only the action* skips from one of your kills or deaths to the next. There's slow motion and
+  full screen too.
+- **Find any game.** Your games are listed by day, and the search finds them by champion, win or lose, penta, or date.
 - **Clips in a few clicks.** Press *Clip* on any event, adjust the start and end to the exact frame, and save. There's also
   a "fit under N MB" option for Discord. Drag a clip straight into a chat, or use *Copy file* and paste it.
 - **Keeps your disk in check.** Keep everything, the latest N games, or at most N GB. Your clips are never cleaned up.
