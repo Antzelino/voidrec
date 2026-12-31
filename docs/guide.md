@@ -148,7 +148,7 @@ copy of the game's files). Voidrec downloads each once and keeps it. Offline, a 
 
 1. Press **Clip** on an event (it shows on the highlighted row and when you point at a row), or press `I` and `O` while watching.
 2. Drag the gold edges on the timeline, or type exact times. Preview it if you like.
-3. Pick a quality and press **Create clip**.
+3. Pick a quality, type a name if you like, and press **Create clip** (or Enter in the Name field).
    - *Balanced*: about the size of that stretch of the recording, often less.
    - *Best*: at most about a quarter bigger. A clip can't look better than the recording.
    - *Fit under N MB*: a limit, for example for Discord. You get the *Best* clip if it is small enough, otherwise it is squeezed to fit.

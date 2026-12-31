@@ -62,10 +62,36 @@ with sync_playwright() as p:
     pg.hover("#mlist2 .mrow:has-text('Penta Kill')"); pg.click("#mlist2 .mrow:has-text('Penta Kill') [data-cut]"); pg.wait_for_selector("#clipPanel:not([hidden])")
     pg.click("#cpClose"); ok(pg.is_hidden("#clipPanel") and len(list((PROJ / "games/clips").glob("*.mp4"))) == 1, "Close just closes the panel; nothing was created")
 
-    # size target
+    # size target, all of it with real keys: Enter takes the time or size that was typed, and in the Name field it creates the clip
     pg.hover("#mlist2 .mrow:has-text('Penta Kill')"); pg.click("#mlist2 .mrow:has-text('Penta Kill') [data-cut]"); pg.wait_for_selector("#clipPanel:not([hidden])")
-    pg.fill("#cpName", "Small test"); pg.select_option("#cpQuality", "custom"); pg.fill("#cpCustom", "1"); pg.dispatch_event("#cpCustom", "change"); pg.click("#cpCreate")
+    asked, held = [], [True]                                     # the clips asked for; while held, a clip stays in the making
+    pg.on("request", lambda r: asked.append(json.loads(r.post_data)) if r.method == "POST" and r.url.endswith("/api/clips") else None)
+    pg.route("**/api/jobs/*", lambda r: r.fulfill(json={"state": "running", "progress": 0.4}) if held[0] else r.continue_())
+    def retype(sel, text): pg.click(sel); pg.keyboard.press("Control+A"); pg.keyboard.type(text)
+    def enter(): pg.keyboard.press("Enter"); settle(pg)
+    clock = lambda s: f"{int(s // 60)}:{s % 60:04.1f}"
+    retype("#cpA", clock(A + 1)); enter(); retype("#cpB", clock(B - 1)); enter()
+    secs = [float(m) * 60 + float(s) for m, s in (pg.input_value(f).split(":") for f in ("#cpA", "#cpB"))]
+    ok(abs(secs[0] - A - 1) < 0.1 and abs(secs[1] - B + 1) < 0.1 and pg.inner_text("#cpLen") == f"{secs[1] - secs[0]:.2f} s", f"Enter in Start and End takes the typed time: {secs}, {pg.inner_text('#cpLen')}")
+    pg.select_option("#cpQuality", "custom"); retype("#cpCustom", "1"); enter()
+    ok(pg.evaluate("prefs.custom") == 1 and not asked and pg.is_visible("#clipPanel"), "... and in the size field the typed size; none of them creates a clip")
+    pg.click("#cpName"); pg.evaluate("document.getElementById('cpName').addEventListener('keydown', e => { window.composing = e.isComposing; })")
+    ime = pg.context.new_cdp_session(pg); ime.send("Input.imeSetComposition", {"text": "\ud55c", "selectionStart": 1, "selectionEnd": 1}); enter()
+    ok(pg.evaluate("composing") is True and not asked, "Enter that ends a word of a Korean or Japanese keyboard creates nothing")
+    ime.send("Input.insertText", {"text": "\ud55c"}); ime.detach()
+    retype("#cpName", "Small test"); pg.evaluate("S.cfg.ffmpeg = false; renderClipPanel(true)"); enter()
+    ok(pg.is_disabled("#cpCreate") and not asked, "Enter does nothing while Create clip cannot be clicked (no ffmpeg)")
+    pg.evaluate("S.cfg.ffmpeg = true; renderClipPanel(true)")
+    for _ in range(4): pg.keyboard.down("Enter")                 # held down (the keyboard repeats it), then pressed twice more
+    pg.keyboard.up("Enter"); enter(); enter()
+    ok([(c["name"], c["quality"]) for c in asked] == [("Small test", "size:1")], f"Enter in the Name field creates the clip, once: {asked}")
+    ok(pg.evaluate("document.activeElement === document.body"), "... and the keys belong to the player again, as after a click on Create clip")
+    pg.click("#cpName"); enter(); ok(len(asked) == 1 and pg.is_disabled("#cpCreate"), "... and no other one while it is being made")
+    pg.screenshot(path=str(SHOTS / "ui_clip_enter.png"))
+    pg.hover("#mlist2 .mrow >> nth=0"); pg.click("#mlist2 .mrow >> nth=0 >> [data-cut]"); retype("#cpName", "Next one"); held[0] = False
     pg.wait_for_function(WAIT("Small test"), timeout=90000)
+    ok(pg.input_value("#cpName") == "Next one" and pg.is_visible("#clipPanel"), f"the next clip's name, typed meanwhile, stays when the first is ready: {pg.input_value('#cpName')!r}")
+    pg.fill("#cpName", ""); pg.click("#cpClose"); pg.unroute("**/api/jobs/*")
     small = PROJ / "games/clips/Small test.mp4"; msg = pg.inner_text("#toast")
     ok(small.exists() and small.stat().st_size <= 1024 * 1024, f"'fit under 1 MB' -> {small.stat().st_size/1048576:.2f} MiB  ({msg})")
     r = subprocess.run([FFMPEG, "-i", str(small)], capture_output=True, text=True).stderr

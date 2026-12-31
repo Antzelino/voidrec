@@ -1096,10 +1096,19 @@ $("#cpPreview").onclick = () => {
   seekToG(S.clip.a, S.clip.a); previewEnd = S.clip.b + offset();
 };
 $("#cpCreate").onclick = createClip;
+// Enter in the Name field is a click on Create clip, whenever that can be clicked: one press, also a long one, makes one clip,
+// and the keys then belong to the player again, as after a click. (In the other fields Enter only takes what was typed: "change")
+$("#cpName").addEventListener("keydown", e => {
+  const create = $("#cpCreate");
+  if (e.key !== "Enter" || e.repeat || e.isComposing || create.disabled) return;   // (composing: it ends a Korean, Japanese... word)
+  create.click();
+  if (create.disabled) e.target.blur();   // the clip is being made
+});
 
 async function createClip() {
   if (!S.clip || !S.cur || !S.cur.video) return;
   const mine = S.clip, f = fps(), off = offset(), toV = g => Math.round((g + off) * f) / f;
+  const typed = $("#cpName").value;
   const sel = $("#cpQuality").value;
   const quality = sel === "custom" ? "size:" + (parseFloat($("#cpCustom").value) || 10) : sel;
   $("#cpStatus").hidden = false; $("#cpFill").style.width = "0%"; $("#cpMsg").textContent = "Starting...";
@@ -1112,7 +1121,8 @@ async function createClip() {
       $("#cpFill").style.width = Math.round((j.progress || 0) * 100) + "%";
       $("#cpMsg").textContent = j.state === "queued" ? "Waiting for another clip to finish..." : `Encoding ${Math.round((j.progress || 0) * 100)}%`;
       if (j.state === "done") {
-        const c = j.clip; $("#cpName").value = "";
+        const c = j.clip;
+        if ($("#cpName").value === typed) $("#cpName").value = "";   // (else it is the next clip's name, typed meanwhile)
         if (S.clip === mine) closeClip();     // done: the panel goes away; make another clip any time
         else S.lastJob = null;
         loadClips();
