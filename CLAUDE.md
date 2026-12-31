@@ -306,6 +306,11 @@ every point is answered (fixed, or explained why not).
 - The New clip panel: Enter in *Name* is a click on Create clip (one press, one clip; the focus then goes back to the player); in Start,
   End and the custom size it only takes what was typed. Esc does nothing there on purpose: the panel is no pop-up (the player and
   the timeline are used beside it), and Esc would throw away the edges.
+- **A popup opens with `openPopup(dlg)`**, never `showModal()` alone: that puts the focus on the first button, so Space closed Settings
+  and renamed a clip instead of playing it (`<dialog autofocus>` is no help, Edge 159 ignores it). The exceptions: "are you sure?" starts
+  on Cancel, so that no stray key deletes, and Licenses on its list, so that the keys scroll it. `openClip(c)` shows a clip from anywhere.
+- The browser's own video controls (the clip window has them) act on Space before the page's normal key listeners, and what is pressed
+  while their time bar or full-screen button has the focus never reaches the page at all.
 - Row actions (Delete, Copy file on game/clip rows) are 24px icon-only buttons (`iconBtn` in app.js, bin/copy symbols in
   index.html) with the name as tooltip; header and dialog buttons keep their words.
 - Buttons (owner's choices): two heights, 28px and 24px (`.sm`); every label sits in `<span class="t">` (app.js `label()`) so

@@ -143,6 +143,19 @@ with sync_playwright() as p:
     pg.click("#zfit"); settle(pg); was = V("v.paused"); pg.keyboard.press(" "); settle(pg)
     ok(V("v.paused") != was, "Space after clicking a button plays/pauses (it does not click that button again)")
     if not V("v.paused"): pg.keyboard.press(" ")
+    # a popup that opens has the focus itself: a stray Space or Enter does nothing (they closed Settings)
+    focus = lambda: pg.evaluate("document.activeElement.id")
+    for opener, dlg, close in (("#btnSettings", "dlgSettings", "stClose"), ("#btnKeys", "dlgKeys", "keysClose")):
+        pg.click(opener); pg.wait_for_selector(f"#{dlg}[open]"); settle(pg); at = focus()
+        pg.keyboard.press(" "); pg.keyboard.press("Enter"); settle(pg)
+        ok(at == dlg and pg.is_visible(f"#{dlg}") and anyring() == [], f"{opener} opens a popup with no button in focus, which Space and Enter leave alone: {at!r}")
+        pg.keyboard.press("Tab"); ok(anyring() == [close], f"... Tab goes to its first button: {anyring()}")
+        pg.keyboard.press("Enter"); settle(pg); ok(not pg.is_visible(f"#{dlg}"), "... which Enter then presses")
+    n = len(pg.query_selector_all("#glist .item[data-id]"))
+    for key in (" ", "Enter"):
+        pg.hover("#glist .item.game >> nth=1"); pg.click("#glist .item.game >> nth=1 >> [data-act=del]"); pg.wait_for_selector("#dlgAsk[open]"); settle(pg)
+        at = pg.evaluate("document.activeElement.textContent"); pg.keyboard.press(key); until(pg, "!dlgAsk.open"); settle(pg)
+        ok(at == "Cancel" and len(pg.query_selector_all("#glist .item[data-id]")) == n, f"only the Delete question starts on a button, Cancel: {key!r} deletes nothing")
     # ...but a typing field inside a label ("When I click an event, jump to [...] ms") keeps the focus a click gave it
     pg.click("#btnSettings"); settle(pg)
     held = {}

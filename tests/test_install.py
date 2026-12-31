@@ -42,6 +42,8 @@ try:
            "start with Windows and the Start menu are ticked, the desktop shortcut is not, the downloaded copy goes")
         pg.keyboard.press("Escape")
         ok(pg.evaluate("document.querySelector('#dlgInstall').open"), "Escape is not an answer")
+        pg.keyboard.press(" "); pg.keyboard.press("Enter")
+        ok(pg.is_checked("#instStartup") and pg.evaluate("document.activeElement.id === 'dlgInstall' && document.querySelector('#dlgInstall').open"), "... nor are Space and Enter, and they untick nothing")
 
         # "keep running from here": remembered, never shown again by itself - but Settings still offers it
         pg.click("#instKeep")

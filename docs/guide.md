@@ -119,7 +119,7 @@ and use the mouse wheel for 5% steps). The volume only affects the viewer, never
 
 | Key | Does |
 | --- | --- |
-| Space | Play / pause |
+| Space | Play / pause (also a clip you have opened) |
 | `N` / `P` | Next / previous event |
 | `,` / `.` | One frame back / forward |
 | ← / → | 5 seconds back / forward |

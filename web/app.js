@@ -994,6 +994,9 @@ const html = document.documentElement, CONTROLS = "button, input[type=checkbox],
 document.addEventListener("keydown", e => { if (e.key === "Tab") html.classList.add("kbd"); }, true);
 document.addEventListener("pointerdown", () => html.classList.remove("kbd"), true);
 function letGo(el) { const d = el.closest("dialog[open]"); if (d) d.focus(); else el.blur(); }
+// A popup that opens has the focus itself, too. The browser gives it to the first button in it: Space closed Settings, and renamed a
+// clip instead of playing it. (Not "are you sure?": there it is on Cancel, so that no key pressed too soon can delete.)
+function openPopup(d) { d.showModal(); d.focus(); }
 document.addEventListener("click", e => {
   if (!e.detail) return;                              // (0 = Enter or Space clicked it: that is keyboard use, keep the focus)
   const path = e.composedPath();                      // (not e.target.closest: a handler may have redrawn the button's label already)
@@ -1007,7 +1010,7 @@ document.addEventListener("click", e => {
 for (const d of document.querySelectorAll("dialog")) {
   d.tabIndex = -1;                                    // (a popup can hold the focus; style.css draws no ring around it)
   // a closed popup gives the focus back to what had it, e.g. the Settings button you clicked: not after a click, see above
-  d.addEventListener("close", () => { const a = document.activeElement; if (!html.classList.contains("kbd") && a && a.matches(CONTROLS)) a.blur(); });
+  d.addEventListener("close", () => { const a = document.activeElement; if (!html.classList.contains("kbd") && a && a.matches(CONTROLS)) letGo(a); });
 }
 
 const k0 = e => (e.key || "").toLowerCase();
@@ -1037,7 +1040,7 @@ document.addEventListener("keydown", e => {
 });
 
 // the shortcuts list (a button by the player controls, or the ? key)
-function showKeys() { $("#dlgKeys").showModal(); $("#dlgKeys").focus(); }   // (not Close: any key would then ring it)
+function showKeys() { openPopup($("#dlgKeys")); }
 $("#btnKeys").onclick = e => { e.currentTarget.blur(); showKeys(); };
 $("#keysClose").onclick = () => $("#dlgKeys").close();
 
@@ -1217,14 +1220,18 @@ $("#clist").onclick = e => {
   const it = e.target.closest(".item[data-i]"); if (!it) return;
   const act = e.target.closest("[data-act]");
   if (act) { const id = clipsCache[+it.dataset.i].id; return act.dataset.act === "del" ? deleteClip(id) : copyClip(id, act); }
-  const c = clipsCache[+it.dataset.i]; openClipId = c.id;
+  openClip(clipsCache[+it.dataset.i]);
+};
+// show a clip (a record from clipsCache) in its window; from anywhere, whichever tab is open
+function openClip(c) {
+  openClipId = c.id;
   const quality = String(c.quality || ""), named = quality.startsWith("size:") ? `Fit under ${quality.slice(5)} MB` : quality === "best" ? "Best" : quality === "balanced" ? "Balanced" : quality;
   endRename(); $("#dcTitle").textContent = c.name; $("#dcMeta").textContent = [fmtClock(Math.floor(c.duration)), fmtBytes(c.bytes), named].filter(Boolean).join(" · ");
   video.pause(); previewEnd = null;                                       // the game video does not play on behind the clip
   clipVideo.volume = video.volume; clipVideo.muted = video.muted;          // one volume for Voidrec
   clipVideo.src = `/api/clips/${enc(c.id)}/video`;
-  $("#dlgClip").showModal();
-};
+  openPopup($("#dlgClip"));
+}
 // ... in both directions: what you set on the clip's own controls holds for the game video too
 const clipVideo = $("#dcVideo");
 clipVideo.addEventListener("volumechange", () => {
@@ -1233,9 +1240,23 @@ clipVideo.addEventListener("volumechange", () => {
   prefs.volume = video.volume; prefs.muted = video.muted; savePrefs();
 });
 
+// Space plays / pauses the clip: one press once, whatever was clicked last. (Asked before anything in the window is: the browser's
+// own controls act on Space as well once they have the focus, or swallow it. Whoever moves around with Tab presses with it
+// what the ring is on, in those controls too.)
+document.addEventListener("keydown", e => {
+  if (e.key !== " " || e.ctrlKey || e.metaKey || e.altKey || !$("#dlgClip").open || document.querySelector("dialog[open]:not(#dlgClip)")) return;
+  if (e.target.matches("button, input") || (e.target === clipVideo && html.classList.contains("kbd"))) return;
+  e.preventDefault(); e.stopPropagation();
+  if (!e.repeat) clipVideo.paused ? clipVideo.play().catch(() => {}) : clipVideo.pause();
+}, true);
+// (their time bar and full-screen button would keep the next Space to themselves: after a click there the video has the focus again)
+for (const type of ["lostpointercapture", "fullscreenchange"]) clipVideo.addEventListener(type, () => clipVideo.focus());
+
 // renaming a clip, in the dialog: the title turns into a text field
 function endRename() {
+  const typing = $("#dcForm").contains(document.activeElement);
   $("#dcForm").hidden = true; $("#dcTitle").hidden = false; $("#dcRename").hidden = false; $("#dcMsg").textContent = "";
+  if (typing) (html.classList.contains("kbd") ? $("#dcRename") : $("#dlgClip")).focus();   // (it would be lost with the field)
 }
 $("#dcRename").onclick = () => {
   $("#dcTitle").hidden = true; $("#dcRename").hidden = true; $("#dcForm").hidden = false;
@@ -1515,7 +1536,7 @@ async function openSettings() {
   $("#stInstalled").hidden = !(inst && inst.installed);
   if (inst && inst.installed) $("#stInstalled").textContent = `Voidrec is installed in ${inst.dir}. To remove it, use Windows' Settings > Apps.`;
   $("#stMsg").textContent = ""; $("#stPlan").hidden = true;
-  $("#dlgSettings").showModal(); showCleanupPlan();
+  openPopup($("#dlgSettings")); showCleanupPlan();
   if (moveRunning(s.move)) followMove();
 }
 async function showCleanupPlan() {
@@ -1627,7 +1648,7 @@ function openInstall() {
   $("#instWhere").textContent = `Installed in ${inst.dir}`;
   $("#instMsg").hidden = true; $("#instGo").disabled = $("#instKeep").disabled = false;
   if ($("#dlgSettings").open) $("#dlgSettings").close();
-  $("#dlgInstall").showModal();
+  openPopup($("#dlgInstall"));
 }
 $("#instKeep").onclick = async () => { $("#dlgInstall").close(); try { await api("/api/install/decline", {method: "POST"}); } catch {} };
 $("#instGo").onclick = async () => {
