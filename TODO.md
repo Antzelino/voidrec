@@ -26,6 +26,16 @@ Things agreed on but not done yet.
 - **Voice chat in the recording.** Today the recording has only League's own sound. Riot's voice chat is played by another
   program; a second "process loopback" of that program could be mixed in, as an option. See `PLAN-native-app.md`, item 2.
 
+- **Sharing a clip at the right size.** Not decided yet how; work it out with the owner first (their thoughts, 2026-12-31). Today the
+  size is chosen before a clip is made (*Quality* > *Fit under N MB*), without knowing how big it will be or where it will be sent.
+  - *The idea:* save every clip once, at decent quality, and choose a size limit when sharing it, in the open clip's window: Voidrec
+    then makes a smaller copy that fits.
+  - *What complicates it:* the Clips list has a *Copy file* button of its own (and clips can be dragged out of it), with no place to
+    choose a size. Where do the smaller copies go, and for how long? Making one takes a moment, and copying is instant today.
+  - *Not only Discord:* also Messenger, WhatsApp, Instagram and maybe more, each probably with its own limit. Look them up when
+    building this, they change: Discord's free limit went from 10 to 20 MB in August 2026 (Dexerto), and *Fit under* has no 20.
+  - *For scale:* a clip of 10 to 15 s at the owner's settings (1440p, 50 fps, Sharp) is 12 to 27 MB as *Balanced*.
+
 - **As few dependencies as possible.** Go through everything Voidrec needs and remove or replace what can be, as far as it
   reasonably goes: the Python packages (`requirements.txt`: requests, flask, psutil, imageio-ffmpeg; also
   `requirements-build.txt` and `requirements-dev.txt`) and what else ends up inside `voidrec.exe`. Less to install and
