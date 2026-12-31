@@ -165,7 +165,7 @@ label.chk { color: var(--text); }
    and the whole top part takes what is left of the height, so the window never shows a scrollbar. (No smallest height for
    the video: in a short window that pushed the Play row over the filters) */
 #main > #top { flex: 1 1 0; min-height: 33px; display: flex; }   /* (33: the Play row; the Events' heading, its line, the frame) */
-#vidcol { flex: 1 1 0; min-width: min-content; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+#vidcol { flex: 1 1 0; min-width: var(--vid-lo, min-content); min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 #vidcol > * { flex: none; }
 #vidcol > #stage { flex: 1 1 0; min-height: 0; overflow: hidden; background: #000; display: flex; justify-content: center; }
 /* tall windows (a portrait screen, a narrow window): beside the video the Events column would squeeze the picture into a
@@ -212,7 +212,7 @@ label.chk { color: var(--text); }
 #ruler .tk.maj { height: 12px; background: #77777f; }
 #ruler .tl { position: absolute; top: 1px; padding-left: 3px; font: 11px var(--mono); color: var(--muted); white-space: nowrap; }
 #ruler .tl.end { transform: translateX(-100%); padding: 0 3px 0 0; }   /* no room after its tick: it goes before it */
-#lanes { position: relative; height: 61px; overflow: hidden; background: #121214; }   /* three rows (app.js: lane) */
+#lanes { position: relative; height: 61px; overflow: hidden; }   /* three rows (app.js: lane) */
 #lanes .mk { position: absolute; height: 13px; border-radius: 1px; font: 700 10px/13px var(--mono); text-align: center; color: #15130d; }
 #lanes .mk.sp { z-index: 1; }      /* (a multikill: nobody else's kill at the same moment lies over its number) */
 #lanes .mk.oth { opacity: .7; }
@@ -232,6 +232,17 @@ label.chk { color: var(--text); }
 #ovwin { position: absolute; top: 0; bottom: 0; border: 1px solid var(--accent); background: rgba(200,170,110,.12); }
 #ovclip { position: absolute; top: 0; bottom: 0; background: rgba(200,170,110,.35); }
 #ovplay { position: absolute; top: 0; bottom: 0; width: 1px; background: #fff; }
+/* "Only the action" (app.js): its parts are gold on the timeline and the strip while it is on (.action), and also while its button is
+   pointed at or has the keyboard's focus (.peek; not #main:has(...:hover): that made every picture of a playing video four times as
+   dear to style). Marks outside them are dim then (not the one the mouse is on). While it is on, the playhead is gold, too */
+.parts { position: absolute; inset: 0; overflow: hidden; }
+#tlparts { top: 22px; background: #121214; }   /* (the lanes' own ground: the parts lie on it, under the marks) */
+.parts i { position: absolute; top: 0; bottom: 0; min-width: 2px; background: rgba(200,170,110,.26); visibility: hidden; }
+#main:is(.action, .peek) .parts i { visibility: visible; }
+#main:is(.action, .peek) .out:not(.hot) { opacity: .28; }
+#main.action #btnAction { border-color: var(--accent); color: var(--accent); }
+#main.action :is(#playhead, #ovplay) { background: var(--accent); }
+#main.action #playhead::before { border-top-color: var(--accent); }
 .tlfoot { display: flex; gap: 6px; align-items: center; padding: 6px 10px 10px; }   /* the box keeps 10px on every side */
 .tlfoot .btn { flex: none; }
 #clock { color: var(--muted); font-size: 12px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -370,6 +381,10 @@ dialog { will-change: transform; }
 #stage:fullscreen { background: #000; display: flex; }
 #stage:fullscreen video { max-height: 100vh; height: 100vh; }
 #transport { display: flex; gap: 8px; align-items: center; }
+/* too narrow for all of it (app.js fitPlayer): "Only the action" is its icon, then the volume gets shorter, last Play is its icon */
+.tight #btnAction, .tighter #btnPlay { width: 24px; padding: 0; }
+.tight #btnAction .t, .tighter #btnPlay .t { display: none; }
+.tighter #vol { width: 51px; }   /* (so the narrowest the row can be, 197px, is what it was before that button) */
 /* icon buttons (Play, Mute, Settings, zoom): whole-pixel icon sizes, so nothing lands between pixels at 100% */
 .btn.icbtn svg.bi { display: block; width: 12px; height: 12px; flex: none; fill: currentColor; }
 .btn.icbtn svg.bi.bi-lg { width: 14px; height: 14px; }

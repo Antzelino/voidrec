@@ -80,6 +80,7 @@ SUITES = {
     "volume": Suite("browser"),               # volume controls under stress + mouse wheel
     "follow": Suite("browser"),               # live highlight of the current event
     "leftcol": Suite("browser"),              # left column minimum width, filter order, events column minimum
+    "action": Suite("browser", ("looks", "plays")),   # "Only the action": which parts are played, the gold, jumping and what the user does
     "layout": Suite("browser"),               # window fit, controls under the video, volume slider
     "small": Suite("browser", ("fit", "switch")),     # small windows: nothing cut off or covered; what steps aside, and when
     "away": Suite("browser"),                 # the games drive is not connected: what the window and Settings say, and do

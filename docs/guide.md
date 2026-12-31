@@ -115,11 +115,20 @@ game's own report).
 **Player:** click the video or press Space to play and pause. Under the video are Play, Mute and the volume (point at the slider
 and use the mouse wheel for 5% steps). The volume only affects the viewer, never your clips.
 
+**Only the action** (the button beside the volume, or `A`) plays one of your kills or deaths after the other and skips what lies
+between. The time on the button is how long that takes. Each part starts 8 seconds before a kill or death and ends 5 seconds after
+it; parts with less than 5 seconds between them are played as one. While it is on, these parts are gold on the timeline and so is
+the playhead; point at the button to see them before you switch it on. It plays the kills and deaths that **Show** shows: switch
+*Deaths* off there for only your kills. After the last part it stops, and Play starts at the first one again.
+You can still go anywhere: click in a part of the timeline that is not gold, or use the keys, and the video plays on from there; the
+skipping goes on after the next gold part. It stays on for the next game you open, until you switch it off or close the window.
+
 **Keys**
 
 | Key | Does |
 | --- | --- |
 | Space | Play / pause (also a clip you have opened) |
+| `A` | Only the action, on / off |
 | `N` / `P` | Next / previous event |
 | `,` / `.` | One frame back / forward |
 | ← / → | 5 seconds back / forward |
@@ -133,6 +142,8 @@ and use the mouse wheel for 5% steps). The volume only affects the viewer, never
 (double-click resets them; Voidrec remembers them). In a tall, narrow window (for example on a screen turned upright), Events
 moves under the timeline by itself, so the video can use the whole width. The clip panel then takes its room from the Events
 list: it shows fewer events until you close the panel, or none in a very small window.
+
+In a narrow window, *Only the action* is a button with just its symbol (two arrows); in a very narrow one, so is Play.
 
 In a window too small for everything, the left column steps aside: the button with the three lines at the top left shows History,
 Clips and Settings again. In a very small one there is no room for the Events list either; the timeline and the keys still take you

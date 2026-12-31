@@ -42,7 +42,7 @@ RECTS = """(() => { const dlg = [...document.querySelectorAll('dialog[open]')].p
     if (!r.width || r.bottom > innerHeight || r.top < 0 || ![2, r.height - 2].every(dy => document.elementFromPoint(r.left + r.width / 2, r.top + dy) === e)) return [];
     return [['box:' + (e.id || e.type), r.x, r.y, r.width, r.height, r.left + 3, r.left + 42, false]]; });
   return boxes.concat([...top.querySelectorAll('.btn, .tog, #tabs button')].flatMap(b => {
-    const t = [...b.querySelectorAll('.t')].find(e => getComputedStyle(e).visibility !== 'hidden'), r = b.getBoundingClientRect();
+    const t = [...b.querySelectorAll('.t')].find(e => getComputedStyle(e).visibility !== 'hidden' && e.getClientRects().length), r = b.getBoundingClientRect();
     if (!t || !r.width || getComputedStyle(b).visibility === 'hidden' || r.bottom > innerHeight || r.top < 0) return [];
     // only what can really be seen: not scrolled out of its list and not under something else
     if (![1, r.height - 1].every(dy => [4, r.width / 2, r.width - 4].every(dx => b.contains(document.elementFromPoint(r.left + dx, r.top + dy))))) return [];
@@ -105,6 +105,10 @@ def stand_ins(pg):
 def states(pg):
     """Walk the page through everything that has buttons; yields a name each time there is something to measure."""
     yield "main"
+    # (zoomed in there is no room for the words of "Only the action" beside the lists)
+    pg.evaluate("document.head.insertAdjacentHTML('beforeend', '<style id=room>#side, #sideSplit, #evcol, #evSplit { display: none !important }</style>')"); settle(pg)
+    yield "the Play row, with room"
+    pg.evaluate("document.getElementById('room').remove()"); settle(pg)
     # (only voidrec.exe with a newer release shows these two)
     pg.evaluate("showUpdate({state: 'waiting', update: {state: 'failed', version: '0.9', error: 'The download failed.'}})")
     yield "update line"

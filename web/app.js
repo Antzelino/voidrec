@@ -449,6 +449,7 @@ function syncControls() {
   $("#main").classList.toggle("nogame", !game);
   for (const id of ["#btnPlay", "#btnMute", "#vol"]) $(id).disabled = !playable;
   for (const id of ["#zin", "#zout", "#zfit"]) $(id).disabled = !game;
+  syncAction();
 }
 
 /* ============================================================ opening a game */
@@ -486,6 +487,7 @@ async function openGame(id) {
     nv.hidden = true; video.style.display = "";
     video.src = `/api/games/${enc(id)}/video`;
     if (offset() > 0) video.currentTime = startV();   // past the loading screen (the browser goes there as soon as it can)
+    action.free = false; action.opened = offset() > 0 ? startV() : null;
   } else {
     unloadVideo(); video.style.display = "none"; nv.hidden = false;
     nv.textContent = g.status === "recording" ? "This game is still being recorded." : "No video for this game (events only).";
@@ -639,7 +641,7 @@ const pct = g => ((g - S.v0) / (S.v1 - S.v0)) * 100;
 
 function renderTimeline() {
   if (!S.cur) return;
-  clampView(); renderRuler(); renderLanes(); renderBand(); renderOverview(); placePlayhead(currentG());
+  clampView(); syncAction(); renderRuler(); renderLanes(); renderBand(); renderOverview(); placePlayhead(currentG());
 }
 
 function renderRuler() {
@@ -677,7 +679,7 @@ function renderLanes() {
     S.hits.push({m, x0: left, x1: left + w, lane});
   }
   el.innerHTML = S.hits.reverse().map(({m, x0, x1, lane}, k) => { const mt = meta(m.type);
-    return `<div class="mk${m.tier ? " sp" : ""}${mt.group === "others" ? " oth" : ""}" data-k="${k}" style="left:${x0}px;width:${x1 - x0}px;top:${lane * LANE_H + 4}px;background:${mt.color}">${m.tier || ""}</div>`; }).join("");
+    return `<div class="mk${m.tier ? " sp" : ""}${mt.group === "others" ? " oth" : ""}${outside(m)}" data-k="${k}" style="left:${x0}px;width:${x1 - x0}px;top:${lane * LANE_H + 4}px;background:${mt.color}">${m.tier || ""}</div>`; }).join("");
 }
 
 function renderBand() {
@@ -695,7 +697,7 @@ function renderBand() {
 function renderOverview() {
   const [d0, d1] = domain(), span = d1 - d0;
   const p = g => clamp((g - d0) / span * 100, 0, 100);
-  $("#ovlayer").innerHTML = S.shown.map(m => `<i style="left:${p(m.t)}%;width:${p(m.tEnd ?? m.t) - p(m.t)}%;background:${meta(m.type).color}"></i>`).join("");
+  $("#ovlayer").innerHTML = S.shown.map(m => `<i class="${outside(m)}" style="left:${p(m.t)}%;width:${p(m.tEnd ?? m.t) - p(m.t)}%;background:${meta(m.type).color}"></i>`).join("");
   const w = $("#ovwin"); w.style.left = p(S.v0) + "%"; w.style.width = Math.max(0.5, p(S.v1) - p(S.v0)) + "%";
   const c = $("#ovclip");
   if (S.clip) { c.hidden = false; c.style.left = p(S.clip.a) + "%"; c.style.width = Math.max(0.3, p(S.clip.b) - p(S.clip.a)) + "%"; } else c.hidden = true;
@@ -843,7 +845,7 @@ window.addEventListener("resize", () => { if (S.cur) renderTimeline(); });
 /* ============================================================ playback + our own controls
    The <video> has no native controls. Click it to play/pause; the right-click menu is disabled so the browser's
    "Show all controls" cannot bring them back. Volume only affects this viewer - exported clips are cut from the file. */
-function togglePlay() { video.paused ? video.play().catch(() => {}) : video.pause(); }
+function togglePlay() { if (video.paused) { toAction(); video.play().catch(() => {}); } else video.pause(); }
 function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen(); else $("#stage").requestFullscreen && $("#stage").requestFullscreen().catch(() => {});
 }
@@ -902,6 +904,7 @@ $("#vol").addEventListener("wheel", e => {
 
 function seekToG(g, ensureG) {
   if (!S.cur || !S.cur.video) return;
+  previewEnd = null;                                   // (going somewhere else ends the preview of a clip)
   const [d0] = domain(); g = Math.max(d0, g);
   ensureVisible(Math.min(g, ensureG ?? g));
   video.currentTime = frameCenter(g + offset());
@@ -923,6 +926,7 @@ function jump(dir) {
   if (dir > 0) target = st.find(v => v > now + 0.5) ?? null;
   else { for (const v of st) if (v < now - 1.5) target = v; if (target == null) target = st[0]; }
   if (target == null) return;
+  previewEnd = null;
   const atEnd = vd != null && target >= vd - 0.05;
   ensureVisible(v2g(target));
   video.currentTime = atEnd ? vd : frameCenter(target);
@@ -933,6 +937,99 @@ function stepFrame(dir) {
   video.pause(); const f = fps(), k = Math.floor(video.currentTime * f + 1e-6);
   video.currentTime = Math.max(0, (k + dir + 0.5) / f);
 }
+
+/* ============================================================ "Only the action"
+   A switch: the video plays one of your kills or deaths after the other and jumps over what lies between. Which parts are played
+   follows from the marks on the timeline (so from the Show filters, too): each part belongs to a mark that can be seen.
+   What the user does wins: moved by hand to a place outside the parts, the video plays on from there, and the jumping goes on
+   at the end of the next part it reaches. So a jump is only ever made from a place that was reached by playing, and never twice. */
+const ACTION = {types: ["kill", "death"],     // what counts
+  before: 8, after: 5,                        // seconds that are played before and after each
+  gap: 5};                                    // less than this between two is played as well: not worth a jump
+// The parts to play, in game seconds and in order: [{a, b}, ...], from these markers, within the video (from, to).
+// A multikill counts from its first kill to its last.
+function actionParts(markers, [from, to]) {
+  const parts = [], end = m => m.tEnd ?? m.t;
+  for (const m of markers.filter(m => ACTION.types.includes(m.type) && end(m) > from && m.t < to).sort((x, y) => x.t - y.t)) {
+    const a = Math.max(from, m.t - ACTION.before), b = Math.min(to, end(m) + ACTION.after), last = parts.at(-1);
+    if (last && a - last.b < ACTION.gap) last.b = Math.max(last.b, b); else parts.push({a, b});
+  }
+  return parts;
+}
+// on: the switch (not saved; it stays on for the next game). parts: those of the game that is open (none: nothing to skip to).
+// free: the video was moved, and has not come to a part since. opened: where openGame put it (that is not "moved by hand")
+const action = {on: false, parts: [], free: false, opened: null};
+const skipping = () => action.on && action.parts.length > 0;
+const outside = m => action.parts.some(p => m.t <= p.b && (m.tEnd ?? m.t) >= p.a) ? "" : " out";        // (a mark's class, see style.css)
+// the parts in gold, on any strip that shows the game from..to over its whole width
+function drawParts(el, from, to) {
+  const x = g => clamp((g - from) / (to - from) * 100, 0, 100);
+  el.innerHTML = action.parts.filter(p => p.b > from && p.a < to).map(p => `<i style="left:${x(p.a)}%;width:${x(p.b) - x(p.a)}%"></i>`).join("");
+}
+// the parts, the button and the gold, whenever the game, the filters or the visible window of the timeline changed
+function syncAction() {
+  const b = $("#btnAction"), playable = !$("#btnPlay").disabled, kinds = list => ACTION.types.filter(t => list.some(m => m.type === t)).map(t => meta(t).label);
+  action.parts = playable ? actionParts(S.shown, domain()) : [];
+  const some = action.parts.length > 0;
+  const text = "Only the action" + (some ? ` · ${fmtClock(action.parts.reduce((sum, p) => sum + p.b - p.a, 0))}` : "");
+  b.title = text + (some ? ` - plays your ${kinds(S.shown).join(" and ").toLowerCase()}, and skips the rest (A)` : !S.cur ? " (A)" : !playable ? " - there is no video to play"
+    : actionParts(S.cur.markers, domain()).length ? ` - ${kinds(S.cur.markers).join(" and ")} are switched off under Show` : " - you have no kills or deaths in this video");
+  b.disabled = !some; b.setAttribute("aria-pressed", skipping());
+  $("#main").classList.toggle("action", skipping());
+  drawParts($("#tlparts"), S.v0, S.v1); drawParts($("#ovparts"), ...domain()); peek();
+  const t = b.querySelector(".t");
+  if (t.textContent !== text) { t.textContent = text; fitPlayer(); }
+}
+// the mouse is on the button, or the keyboard's focus: the gold shows what it would play
+const peek = () => { const b = $("#btnAction"); $("#main").classList.toggle("peek", !b.disabled && b.matches(":hover, :focus-visible")); };
+for (const type of ["pointerenter", "pointerleave", "focus", "blur"]) $("#btnAction").addEventListener(type, peek);
+const partAt = g => action.parts.find(p => g > p.a - 0.1 && g < p.b);     // (0.1: the picture a jump lands on can begin just before the part)
+const nextPart = g => action.parts.find(p => p.a > g);
+function goToPart(p) { video.currentTime = frameCenter(p.a + offset()); }
+// Play was pressed, or it was just switched on: outside the parts it goes to the next one (after the last one: to the first)
+function toAction() {
+  const g = currentG();
+  // (a game that is still loading: the video says that it was moved only when it has loaded)
+  const free = action.free || (video.readyState < 1 && Math.abs(video.currentTime - (action.opened ?? 0)) > 0.001);
+  if (!skipping() || g == null || previewEnd != null || (!video.ended && (free || partAt(g)))) return;
+  goToPart(!video.ended && nextPart(g) || action.parts[0]);
+}
+// while the video plays (tick): over the end of a part, on to the next one; after the last one it stops
+function followAction() {
+  if (!skipping() || video.paused || video.readyState < 1 || video.seeking || scrubTarget != null || (S.drag && S.drag.kind === "scrub") || previewEnd != null) return;
+  const g = v2g(video.currentTime);
+  if (partAt(g)) { action.free = false; return; }
+  if (action.free) return;
+  const next = nextPart(g);
+  if (next) goToPart(next); else video.pause();
+}
+// (every jump counts as "moved", also its own: that one ends in a part. Should it ever not, the video plays on instead of jumping again)
+video.addEventListener("seeking", () => {
+  if (action.opened == null || Math.abs(video.currentTime - action.opened) > 0.001) action.free = true;
+  action.opened = null;
+});
+video.addEventListener("play", toAction);                // (a keyboard's own Play key does not come through togglePlay)
+video.addEventListener("timeupdate", followAction);      // (a few times a second, also while the window is covered or minimised: tick rests then)
+// Switching it on plays, like a click on an event does
+function toggleAction() {
+  const b = $("#btnAction");
+  if (b.disabled) { if (S.cur) toast(b.title); return; }
+  action.on = !action.on; syncAction();
+  if (!action.on) return;
+  previewEnd = null; action.free = false; toAction(); video.play().catch(() => {});
+}
+$("#btnAction").onclick = toggleAction;
+
+// The Play row is too narrow for everything in it: this button gives up its words, then the volume gets shorter (style.css), and last Play
+// gives up its word. (The spacer has a width only when nothing else wants more)
+const rowLo = bar => { bar.style.width = "min-content"; const w = bar.getBoundingClientRect().width; bar.style.width = ""; return w; };
+function fitPlayer() {
+  const bar = $("#transport"); bar.classList.remove("tight", "tighter");
+  if (bar.querySelector(".grow").getBoundingClientRect().width >= 1) return;
+  bar.classList.add("tight");
+  bar.classList.toggle("tighter", rowLo(bar) > bar.getBoundingClientRect().width + 0.05);
+}
+new ResizeObserver(fitPlayer).observe($("#transport"));
 
 /* The playhead, the highlighted event and the clock follow the video: at every frame while something moves (the video
    plays or jumps, the timeline is dragged), else a few times a second. (At every frame all the time, Voidrec's window cost
@@ -954,6 +1051,7 @@ function tick() {
     }
     placePlayhead(g); updateActive(g);
     if (previewEnd != null && video.currentTime >= previewEnd) { video.pause(); previewEnd = null; }
+    followAction();
     if (!video.paused && !S.drag && zoomed()) {
       const w = S.v1 - S.v0;
       if (g > S.v1 - 0.05 * w || g < S.v0) { S.v0 = g - 0.1 * w; S.v1 = S.v0 + w; clampView(); renderTimeline(); }
@@ -1026,6 +1124,7 @@ document.addEventListener("keydown", e => {
   if (k === "Escape" && sideShown()) return showSide(false);
   if (e.target.tagName === "BUTTON" && (k === " " || k === "Enter")) return;   // let a focused button act
   if (k === " ") { e.preventDefault(); togglePlay(); }
+  else if (k === "a" || k === "A") toggleAction();
   else if (k === "f" || k === "F") toggleFullscreen();
   else if (k === "c" || k === "C") { const m = S.shown[S.activeIdx]; if (m && S.cur && S.cur.video) clipFromMarker(m); else toast("No event reached yet - press I / O to set the clip range yourself."); }
   else if (k === "m" || k === "M") toggleMute();
@@ -1767,7 +1866,7 @@ function measureEv() {
   evLo = Math.ceil(probe.getBoundingClientRect().width + gutter);
   probe.remove();
   rootEl.style.setProperty("--ev-min", evLo + "px");
-  bar.style.width = "min-content"; vidLo = Math.ceil(bar.getBoundingClientRect().width); bar.style.width = "";
+  bar.classList.add("tight", "tighter"); vidLo = Math.ceil(rowLo(bar)); rootEl.style.setProperty("--vid-lo", vidLo + "px"); fitPlayer();
   const acts = $("#gameActions"), was = acts.hidden;          // (hidden while no game is open; 12: the header's gap)
   acts.hidden = false; mainLo = Math.max(vidLo, 56 + 12 + Math.ceil(acts.getBoundingClientRect().width)); acts.hidden = was;
 }

@@ -296,6 +296,19 @@ every point is answered (fixed, or explained why not).
   Settings moved up 28 px. After a second whatever is there is shown. The header claims nothing before the games are known
   (`firstLook`); if they cannot be read (the games folder's drive is not there: 503 with the reason, `_missing_games_folder`),
   it says so and looks again every 10 s.
+- **"Only the action"** (Dec 2026, `ACTION` in app.js; key A): plays from one of my kills / deaths to the next. `actionParts` (pure: markers +
+  length of the video -> parts) works from the marks the Show filters let through, so every gold part belongs to a mark one can see;
+  `drawParts(el, from, to)` draws them on any strip. 8 s before, 5 s after, joined under 5 s: with the clip margins most
+  parts were under 10 s and it felt chopped (the owner's 76 newest games: 21 parts, 5.5 of 22 minutes). Switching it on plays, as a click on an
+  event does. **What the user does by hand wins**: every seek sets `action.free`, and nothing is skipped until the video is in a part again;
+  so a jump is never made twice either, however slow the disk. New code that moves the video needs nothing extra; only a move that is
+  not the user's (`openGame`) is named (`action.opened`). A jump takes as long as a click on the timeline, and at most one picture past
+  the end of a part is shown (measured with a 4 GB 1440p file). The gold while the button is pointed at is a class set by app.js, not a
+  `#main:has(...:hover)`: with that rule every picture of a playing video took four times as long to style (13 -> 52 ms a second).
+- The Play row in a narrow window (`fitPlayer`): "Only the action" gives up its words, then the volume gets shorter, then Play gives up
+  its word, so that the row's narrowest width (`vidLo`, 197px) is what it was before that button (a different one moves every point
+  where something steps aside). It goes by the spacer: that has a width only when nothing else in the row wants more. Something new
+  in the row must grow like the volume (`flex-grow` 1000), or have a fixed width.
 - The page's frame loop (`tick` in app.js: playhead, highlighted event, clock) runs at every frame only while the video plays,
   seeks or is dragged, else every 250 ms; `wake()` starts frames. (At every frame always, the window cost ~1.5% of a core just
   being on screen.) The History list is rebuilt only when its rows changed (rebuilt every 10 s, it ate clicks).
