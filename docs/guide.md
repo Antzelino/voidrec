@@ -90,8 +90,8 @@ Voidrec write to the games folder.
 ## The viewer
 
 **History** (left) lists your games by day, newest first. Each day says how many you won and lost. A day is the date a game
-started on, so one that began after midnight belongs to the new day. Each game shows your champion, Win/Lose, your K/D/A and your
-best multikill, then the time it started, its length, the mode and the file size. If you click *Continue* before the game has said who won, Voidrec gets that from the League client
+started on, so one that began after midnight belongs to the new day. Each game shows your champion, Win/Lose, how many clips
+you made from it (if any), your best multikill and your K/D/A, then the time it started, its length, the mode and the file size. If you click *Continue* before the game has said who won, Voidrec gets that from the League client
 a few seconds later, and the "Game saved" notification waits for it (leave the client open). If Voidrec could not ask then, it
 does so once when it next starts and the client is open. A game your match history does not list, such as Practice Tool,
 shows "?". The **Clips** tab lists your clips. The bottom-left shows how much space your games use.
@@ -124,6 +124,9 @@ game's own report).
   zoomed in on (drag it to pan). Zoomed in far enough, you can put the playhead on a single frame.
 - Click a marker to watch it, starting 3 seconds before. A thin mark is a single event; a bar with a number is a multikill, from its
   first kill to its last.
+- The small gold marks at the top are the clips you made from this game, each from where it starts to where it ends. Point at one to
+  see its picture and name, and click it to open the clip. Clips of the same moment have their marks side by side; zoom in to
+  pull apart those that are close together. While you make a clip, the marks are dim.
 
 **Player:** click the video or press Space to play and pause. Under the video are Play, Mute and the volume (point at the slider
 and use the mouse wheel for 5% steps). The volume only affects the viewer, never your clips.
@@ -138,8 +141,9 @@ skipping goes on after the next gold part. It stays on for the next game you ope
 
 **Full screen:** the button left of the keyboard one, `F`, or a double click on the video; the same again, or Esc, brings you
 back. Move the mouse, and a bar shows at the bottom: the whole game with its events, and under it the controls and the time.
-Click or drag on it to move through the game, point at an event to see what it is, click it to watch it. The bar hides after a
-moment while the video plays; the keys that jump show it briefly. All keys work there. If you set a clip with `C`, `I` or `O`,
+Click or drag on it to move through the game, point at an event to see what it is, click it to watch it. The gold marks above it are
+your clips from this game, as on the timeline: a click opens one over the full screen, and you are back there when you close it
+(Esc closes it and ends the full screen as well). The bar hides after a moment while the video plays; the keys that jump show it briefly. All keys work there. If you set a clip with `C`, `I` or `O`,
 the bar shows its range in gold; *Finish the clip* in the message takes you back to the window, where you give it a name and
 save it.
 
@@ -191,7 +195,7 @@ clip is called after your champion and the time.
 
 Clips start and end on exactly the frames you chose. You can make one while you play: the game gets the processor first, the
 clip whatever it leaves. Clips appear in the **Clips** tab, where you can play, rename and delete
-them. **Copy file** puts the clip on the clipboard (the button shows it worked): press Ctrl+V in Discord, WhatsApp Web and so on. **Show in folder** opens it
+them, and as gold marks on the timeline of the game they came from. **Copy file** puts the clip on the clipboard (the button shows it worked): press Ctrl+V in Discord, WhatsApp Web and so on. **Show in folder** opens it
 in Explorer. You can also **drag a clip** from the list straight into a chat, an email or a folder, as you would drag
 the file itself.
 

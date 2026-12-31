@@ -199,7 +199,7 @@ async function loadGames() {
   // the rows are made anew only when something in them changed: made anew every 10 s, they took away a click that was
   // being made on one of them (the row pressed was gone by the time the button came up)
   if (html !== glistHtml || !$("#glist").childElementCount) {
-    glistHtml = html; $("#glist").innerHTML = html;
+    glistHtml = html; $("#glist").innerHTML = html; countClips();
     if (typeof refitSide === "function") refitSide();
     showFound();
   }
@@ -557,7 +557,7 @@ function clearGame() {
   $("#title").textContent = "No games yet"; $("#meta").textContent = "Play a game while Voidrec is running; it shows up here when it ends."; $("#meta").title = $("#title").title = "";
   $("#gameActions").hidden = true; $("#clipPanel").hidden = true; $("#titleIcon").innerHTML = "";
   $("#lanes").innerHTML = ""; $("#ruler").innerHTML = ""; $("#mlist2").innerHTML = ""; $("#chips").innerHTML = ""; $("#mcount").textContent = "";
-  $("#ovlayer").innerHTML = ""; $("#clock").textContent = "";
+  $("#ovlayer").innerHTML = ""; $("#clock").textContent = ""; renderClips();
   $("#novideo").hidden = $("#away").hidden = true; video.style.display = "";
   if (inFull()) toggleFullscreen();       // (nothing left to show there; the window says why)
   syncControls();
@@ -764,7 +764,7 @@ const pct = g => ((g - S.v0) / (S.v1 - S.v0)) * 100;
 
 function renderTimeline() {
   if (!S.cur) return;
-  clampView(); syncAction(); renderRuler(); renderLanes(); renderBand(); renderOverview(); placePlayhead(currentG());
+  clampView(); syncAction(); renderRuler(); renderLanes(); renderClips(); renderBand(); renderOverview(); placePlayhead(currentG());
 }
 
 function renderRuler() {
@@ -850,13 +850,75 @@ function ensureVisible(g) {
   const w = S.v1 - S.v0; S.v0 = g - w / 2; S.v1 = S.v0 + w; clampView(); renderTimeline();
 }
 
+/* ------------------------------------------------ the clips that were made from this game
+   A small gold mark for each on the ruler, from where to where it was cut (a clip's record has its times in the video). None is
+   narrower than CLIP_W, and each begins at least CLIP_W and a gap after the one before it: those that are closer move apart, by
+   the same to both sides, until zooming in gives them the room. Where two lie over each other, the one that begins later is on top. */
+const CLIP_W = 12, CLIP_STEP = CLIP_W + 2;
+// those that are (still) in the video, in game seconds, in the order they begin
+function clipsHere() {
+  if (!S.cur || !S.cur.video) return [];
+  const [d0, d1] = domain();
+  return clipsCache.filter(c => c.gameId === S.cur.id).map(c => ({c, a: Math.max(d0, v2g(c.videoStart)), b: Math.min(d1, v2g(c.videoEnd))}))
+    .filter(k => k.b > k.a).sort((x, y) => x.a - y.a || y.b - x.b);
+}
+// where their marks are on a strip w pixels wide that shows the game from..to: [{c, l, r}, ...]
+function placeClips(clips, w, from, to) {
+  const x = g => (g - from) / (to - from) * w, [lo, hi] = domain().map(x), n = clips.length, step = Math.min(CLIP_STEP, (hi - lo) / n), groups = [];
+  const marks = clips.map(({c, a, b}) => { const wide = Math.max(CLIP_W, x(b) - x(a)), l = (x(a) + x(b) - wide) / 2; return {c, l, r: l + wide}; });
+  marks.forEach((k, i) => {                          // (a group: marks that move apart around the middle of where they should be)
+    let g = {sum: k.l - i * step, n: 1};
+    while (groups.length && groups.at(-1).sum / groups.at(-1).n > g.sum / g.n) { const last = groups.pop(); g = {sum: g.sum + last.sum, n: g.n + last.n}; }
+    groups.push(g);
+  });
+  groups.flatMap(g => Array(g.n).fill(g.sum / g.n)).forEach((at, i) => {
+    const k = marks[i]; k.l = Math.max(lo + i * step, Math.min(at + i * step, hi - CLIP_W - (n - 1 - i) * step)); k.r = Math.min(hi, Math.max(k.r, k.l + CLIP_W));
+  });
+  return marks;
+}
+// the marks, on any strip that shows the game from..to over its whole width (left alone when they are the same: the mouse may be at one)
+function drawClips(el, from, to) {
+  const w = el.clientWidth;
+  el.marks = placeClips(clipsHere(), w, from, to).filter(k => k.r > 0 && k.l < w);
+  const html = el.marks.map(k => `<i style="left:${k.l}px;width:${k.r - k.l}px"></i>`).join("");
+  if (html !== el.drawn) el.innerHTML = el.drawn = html;
+}
+const renderClips = () => drawClips($("#tlclips"), S.v0, S.v1);          // (in full screen: drawStrip)
+// the mark at (or right beside) this place of such a strip: {c, el}, or null
+function clipAt(el, cx) {
+  const x = cx - el.getBoundingClientRect().left; let near = 4, hit = null;
+  (el.marks || []).forEach((k, i) => { const d = Math.max(k.l - x, x - k.r, 0); if (d <= near) { near = d; hit = {c: k.c, el: el.children[i]}; } });
+  return hit;
+}
+// what the box beside the mouse says about a clip (left alone while it is about the same one: the picture would be put in anew at every move)
+function clipTip(tip, c) {
+  if (tip.clip === c && tip.querySelector(".cliptip")) return;
+  tip.clip = c;
+  tip.innerHTML = `<div class="cliptip">${c.hasThumb ? `<img alt="" src="/api/clips/${enc(c.id)}/thumb">` : ""}<div><div class="name">${esc(c.name)}</div>`
+    + `<span class="s">Clip &middot; ${fmtClock(Math.floor(c.duration))} &middot; ${fmtBytes(c.bytes)}</span><span class="s">click: open it</span></div></div>`;
+}
+// ... and how many a game has, in its row in History. Written into the rows and not made with them: a new clip must not make the whole list anew
+function countClips() {
+  const by = Map.groupBy(clipsCache, c => c.gameId);
+  for (const row of document.querySelectorAll("#glist .item.game")) {
+    const n = (by.get(row.dataset.id) || []).length, was = row.querySelector(".nclips");
+    if (n === (was ? +was.textContent : 0)) continue;
+    if (was) was.remove();
+    if (n) row.querySelector(".res").insertAdjacentHTML("afterend", `<span class="nclips" title="${n} clip${n === 1 ? "" : "s"}"><svg aria-hidden="true"><use href="#i-clip"/></svg>${n}</span>`);
+  }
+}
+
+const clipsChanged = () => { countClips(); renderClips(); drawStrip(); };
+
 /* ============================================================ timeline interaction */
 const tl = $("#tl");
 const xToG = cx => { const r = $("#lanes").getBoundingClientRect(); return S.v0 + clamp((cx - r.left) / r.width, 0, 1) * (S.v1 - S.v0); };
 
 function hitAt(cx, cy) {
   const r = $("#lanes").getBoundingClientRect();
-  if (cy < r.top - 1) return null;  // the ruler is for scrubbing, not for marker tooltips
+  // the ruler is for scrubbing, not for marker tooltips - but for the clips' marks at its bottom edge (a little above and below them counts, too)
+  const clip = cy > r.top - 13 && cy < r.top + 2 && !clipHandleAt(cx) && clipAt($("#tlclips"), cx);
+  if (clip || cy < r.top - 1) return clip || null;
   const x = cx - r.left, lane = Math.floor((cy - r.top - 4) / LANE_H);
   let best = null, bs = 1e9;
   for (const h of S.hits) {
@@ -870,7 +932,8 @@ function hitAt(cx, cy) {
 function setHot(h) {
   const el = $("#lanes");
   if (S.hot != null) { const o = el.querySelector(`[data-k="${S.hot}"]`); if (o) o.classList.remove("hot"); }
-  S.hot = h ? S.hits.indexOf(h) : null;
+  S.hot = h ? S.hits.indexOf(h) : null;              // (-1: a clip's mark)
+  for (const e of $("#tlclips").children) e.classList.toggle("hot", !!h && e === h.el);
   if (S.hot != null && S.hot >= 0) { const n = el.querySelector(`[data-k="${S.hot}"]`); if (n) n.classList.add("hot"); }
 }
 
@@ -886,7 +949,8 @@ function updateHover(e) {
   const hit = S.drag ? null : hitAt(e.clientX, e.clientY);
   setHot(hit);
   line.hidden = false; line.style.left = pct(gs) + "%";
-  tip.innerHTML = tipHtml(hit && hit.m, gs); tip.hidden = false;
+  if (hit && hit.c) clipTip(tip, hit.c); else tip.innerHTML = tipHtml(hit && hit.m, gs);
+  tip.hidden = false;
   const W = $("#tlin").clientWidth, x = pct(gs) / 100 * W, w = tip.offsetWidth;
   tip.style.left = (x + 14 + w > W ? Math.max(0, x - 14 - w) : x + 14) + "px";
   tl.style.cursor = clipHandleAt(e.clientX) ? "ew-resize" : "pointer";
@@ -930,7 +994,7 @@ tl.addEventListener("pointermove", e => {
 });
 function endDrag() {
   const d = S.drag; S.drag = null; if (!d || d.kind !== "scrub" || !S.cur) return;
-  if (d.hit && !d.moved) seekToMarker(d.hit.m);
+  if (d.hit && !d.moved) { if (d.hit.c) { hideHover(); hideStripTip(); openClip(d.hit.c); } else seekToMarker(d.hit.m); }
   else if (d.g != null && S.cur.video) { scrubTarget = null; video.currentTime = frameCenter(d.g + offset()); }
 }
 tl.addEventListener("pointerup", endDrag);
@@ -1195,7 +1259,8 @@ $("#clock").addEventListener("mouseenter", e => { e.target.title = e.target.text
    The bar and the mouse pointer go BAR_STAYS after the last thing the user did, while the video plays; hidden, nothing in it is drawn.
    The page behind keeps the size it had until it shows again (holdPage), so that nothing in it has moved then. */
 const vidcol = $("#vidcol"), fsbar = $("#fsbar"), strip = $("#strip"), stripIn = $("#stripIn"), BAR_STAYS = 2500;
-const inFull = () => document.fullscreenElement === vidcol;
+const inFull = () => vidcol.matches(":fullscreen");      // (also while a clip's own video is full screen over it)
+let fsTop = null;                // what fills the screen: this, or a clip's video
 let fsHeld = null;               // the size of the window that the page is held at: from just before the full screen until just after it
 function holdPage() {
   fsHeld = {w: innerWidth, h: innerHeight, over: false, parts: [rootEl, $("#side"), $("#main"), $("#evcol")]};
@@ -1219,8 +1284,9 @@ function toggleFullscreen() {
 }
 $("#btnFull").onclick = e => { toggleFullscreen(); e.currentTarget.blur(); };
 document.addEventListener("fullscreenchange", () => {
-  const on = inFull(), b = $("#btnFull"), t = $("#toast"), name = on ? "Leave full screen" : "Full screen";
-  if (!fsHeld) return;                                 // (a clip's own video)
+  const on = inFull(), b = $("#btnFull"), t = $("#toast"), name = on ? "Leave full screen" : "Full screen", was = fsTop;
+  fsTop = document.fullscreenElement;
+  if (!fsHeld || (on && t.parentElement === vidcol)) return;       // (a clip's own video, from the window or over this)
   b.title = `${name} (F)`; b.setAttribute("aria-label", name);
   // (what is outside of it cannot be clicked in full screen, except in a dialog: the messages come in. Shown again = on top again)
   const said = t.matches(":popover-open") && !(fsNote && fsNote.isConnected);         // (fsNote: how to go on from the full screen)
@@ -1229,7 +1295,9 @@ document.addEventListener("fullscreenchange", () => {
   S.ovdrag = null; syncControls(); clearTimeout(barTimer); vidcol.classList.remove("quiet");
   if (on) return showBar();
   hideStripTip();
-  if ($("#dlgKeys").open) $("#dlgKeys").close();     // (Esc: Edge leaves the full screen and does not close the list)
+  // Esc with a popup open (the shortcuts, a clip): Edge leaves the full screen and keeps the key, so what Esc closes in the window is
+  // closed here: the popup on top. (Not when it was a clip's own full screen that ended)
+  if (was === vidcol) [...document.querySelectorAll("dialog[open]")].at(-1)?.close();
   fsHeld.over = true; pageBack(); setTimeout(() => { if (fsHeld && fsHeld.over) letPageGo(); }, 500);
 });
 
@@ -1268,8 +1336,10 @@ function drawStrip() {
   if (S.clip) { c.style.left = ovPct(S.clip.a) + "%"; c.style.width = ovPct(S.clip.b) - ovPct(S.clip.a) + "%"; }
   const events = ovEvents();                         // (left alone when they are the same: the mouse may be at one)
   if (events !== stripHtml) { $("#stripEvents").innerHTML = stripHtml = events; hideStripTip(); }
+  drawClips($("#stripClips"), ...domain());
   placeStrip(currentG());
 }
+new ResizeObserver(drawStrip).observe(stripIn);      // (the clips' marks go by its width, which it has only in full screen)
 function placeStrip(g) {
   if (!barSeen()) return;
   const [, end] = domain(), total = fmtClock(Math.floor(end)), ph = $("#stripPlay"), time = $("#fsTime");
@@ -1277,8 +1347,9 @@ function placeStrip(g) {
   const text = !S.cur ? "" : g == null ? total : `${fmtClock(Math.floor(clamp(g, 0, end)))} / ${total}`;
   if (text !== time.textContent) { time.textContent = text; time.style.minWidth = `${2 * total.length + 3}ch`; }     // (as wide at 9:59 as at 10:00)
 }
-// the event at this place of the strip: the nearest one, and of those that lie over each other the upper one (as in hitAt)
-function stripHit(cx) {
+// what is at this place of the strip: above it a clip's mark, else the nearest event, and of those that lie over each other the upper one (as in hitAt)
+function stripHit(cx, cy) {
+  const clip = cy < stripIn.getBoundingClientRect().top + 2 && clipAt($("#stripClips"), cx); if (clip) return clip;
   let best = null, bs = 5;
   [...$("#stripEvents").children].forEach((e, i) => {
     const r = e.getBoundingClientRect(), dx = Math.max(r.left - cx, cx - r.right, 0);
@@ -1287,11 +1358,12 @@ function stripHit(cx) {
   return best;
 }
 function stripHover(e) {
-  const hit = S.drag ? null : stripHit(e.clientX), g = snapG(ovToG(e.clientX, stripIn)), tip = $("#stripTip"), line = $("#stripLine"), x = ovPct(g) / 100 * stripIn.clientWidth;
+  const hit = S.drag ? null : stripHit(e.clientX, e.clientY), g = snapG(ovToG(e.clientX, stripIn)), tip = $("#stripTip"), line = $("#stripLine"), x = ovPct(g) / 100 * stripIn.clientWidth;
   for (const o of stripIn.querySelectorAll(".hot")) if (o !== hit?.el) o.classList.remove("hot");
   if (hit) hit.el.classList.add("hot");
   line.hidden = false; line.style.left = x + "px";
-  tip.innerHTML = tipHtml(hit && hit.m, g); tip.hidden = false;
+  if (hit && hit.c) clipTip(tip, hit.c); else tip.innerHTML = tipHtml(hit && hit.m, g);
+  tip.hidden = false;
   tip.style.left = clamp(x - tip.offsetWidth / 2, 0, Math.max(0, stripIn.clientWidth - tip.offsetWidth)) + "px";
 }
 function hideStripTip() { $("#stripTip").hidden = $("#stripLine").hidden = true; for (const o of stripIn.querySelectorAll(".hot")) o.classList.remove("hot"); }
@@ -1299,7 +1371,7 @@ function hideStripTip() { $("#stripTip").hidden = $("#stripLine").hidden = true;
 strip.addEventListener("pointerdown", e => {
   if (e.button !== 0 || !S.cur) return;
   strip.setPointerCapture(e.pointerId);
-  const hit = stripHit(e.clientX), g = ovToG(e.clientX, stripIn);
+  const hit = stripHit(e.clientX, e.clientY), g = ovToG(e.clientX, stripIn);
   S.drag = {kind: "scrub", x0: e.clientX, hit, moved: !hit, g}; previewEnd = null;
   if (!hit) scrubTo(g);
   stripHover(e);
@@ -1623,7 +1695,7 @@ let clipsCache = [], openClipId = null;
 async function loadClips() {
   try { clipsCache = await api("/api/clips"); }
   catch (e) {
-    if (e.folder) { clipsCache = []; $("#clist").innerHTML = `<div class="item sub">${esc(e.message)}</div>`; refitSide(); showFound(); }
+    if (e.folder) { clipsCache = []; $("#clist").innerHTML = `<div class="item sub">${esc(e.message)}</div>`; clipsChanged(); refitSide(); showFound(); }
     return;
   }
   $("#clist").innerHTML = clipsCache.map((c, i) => `<div class="item clipitem" data-i="${i}" draggable="true">
@@ -1633,7 +1705,7 @@ async function loadClips() {
     <div class="sub">${esc((c.createdAt || "").replace("T", " ").slice(0, 16))}</div></div>
     <span class="acts">${iconBtn("copy", "copy check", "Copy file")}${iconBtn("del", "bin", "Delete", " danger")}</span></div>`).join("")
     || '<div class="item sub">No clips yet. Pick an event and press "Clip", or press I / O while watching.</div>';
-  refitSide(); showFound();
+  clipsChanged(); refitSide(); showFound();
 }
 async function deleteClip(id) {
   const clip = clipsCache.find(c => c.id === id);
@@ -2019,7 +2091,7 @@ $("#stClose").onclick = () => $("#dlgSettings").close();
 function closeOnBackdrop(dlg) {
   let downOutside = false;
   const outside = e => { const r = dlg.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
-  dlg.addEventListener("mousedown", e => { downOutside = e.target === dlg && outside(e); });
+  dlg.addEventListener("mousedown", e => { downOutside = e.target === dlg && outside(e) && e.detail < 2; });      // (not the second half of the double click that opened it)
   dlg.addEventListener("mouseup", e => { if (downOutside && e.target === dlg && outside(e)) dlg.close(); downOutside = false; });
 }
 closeOnBackdrop($("#dlgSettings")); closeOnBackdrop($("#dlgClip")); closeOnBackdrop($("#dlgAsk")); closeOnBackdrop($("#dlgKeys")); closeOnBackdrop($("#dlgLicenses"));

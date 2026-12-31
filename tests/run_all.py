@@ -89,6 +89,7 @@ SUITES = {
     "clips": Suite("browser"),                  # clip export: range, quality, frame accuracy, size target, Clips tab
     "clips2": Suite("browser"),               # delete clips from the list
     "names": Suite("browser", ("panel", "rename")),       # a clip's name: what Windows allows in a file's name, and what is said about the rest
+    "marks": Suite("browser"),                # the clips made from a game: marks on its timeline, their number in History
     "api": Suite("browser"),                  # viewer HTTP API, security guards, retention, icons, names
     "buttons": Suite("browser", ("100", "110", "125", "150", "175"), reuse=True),   # every button, measured in screen pixels
     "window": Suite("browser", ("app", "dialog"), real=True),     # Voidrec's own app window, and Windows' folder window

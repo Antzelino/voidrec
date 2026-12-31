@@ -318,9 +318,23 @@ every point is answered (fixed, or explained why not).
   first picture (in Voidrec's real window the size changes in the same frame as the full screen ends, or one frame later). C, I and O show
   the range on the strip, and a message says so with a button to the clip panel, which is in the window. **Edge takes no click for
   anything outside the full-screen element, only for a dialog** - a message was in front of the picture, but a click on it went to the
-  video - so `#toast` is moved into `#vidcol` meanwhile. Esc is Edge's own there: the page never gets the key, also while a popup is open.
+  video - so `#toast` is moved into `#vidcol` meanwhile. Esc is Edge's own there: the page never gets the key, also while a popup is open
+  (so the popup on top is closed when the full screen ends, as Esc would do in the window; `navigator.keyboard.lock` might get the key,
+  not tried).
   For tests: without a window Edge keeps its size in full screen (so does a real one with Playwright attached), and it refuses a page that
   has lost the focus (one Tab too many).
+- **The clips made from a game** (Dec 2026): gold marks at the bottom edge of the ruler, and their number in the History row. Both come from
+  `clipsCache` (the Clips list; nothing more is asked) whenever `loadClips` has run. The number is written into the rows afterwards
+  (`countClips`), not made with them: a new clip must not make the History list anew. `drawClips(el, from, to)` fills any strip,
+  `clipAt` is the mark at the mouse, `clipTip` what the box says. At least 12px wide, each beginning at least 14px after the one before it: of
+  clips of the very same moment (one *Balanced*, one *Fit under 10 MB*) each has its own mark, side by side, instead of one mark for
+  several, whose click could only open one of them. On the ruler a click just above a mark counts as on it, higher up it jumps; pressed and dragged,
+  a mark scrubs. So that gold is not taken for gold: the marks are dim while a clip is being made (between its handles one looked like a part of
+  them; at the handles the mouse has the handles), and "Only the action"'s gold playhead has a dark gap where it crosses one. In full screen
+  they are above the strip (`#stripClips`), clear of its playhead. A click there opens the clip's window over the full screen, and closing it
+  leaves everything as it was; a clip's own full screen then lies on top of the game's (`inFull` stays true, and nothing is taken down).
+  Checked 2026-12-31 in a real Edge window filling a 2560x1440 screen, with real input: click, Close, Esc. A double click opened a clip and closed it
+  again (its second half was a click beside the popup), also in the Clips list: `closeOnBackdrop` now takes no second click.
 - The Play row in a narrow window (`fitPlayer`): "Only the action" gives up its words, then the volume gets shorter, then Play gives up
   its word and the gaps go from 8 to 6px, so that the row's narrowest width (`vidLo`, 197px) is what it was before that button and the
   full-screen one (a different one moves every point where something steps aside). It goes by the spacer: that has a width only when
