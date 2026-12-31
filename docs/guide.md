@@ -139,10 +139,10 @@ the playhead; point at the button to see them before you switch it on. It plays 
 You can still go anywhere: click in a part of the timeline that is not gold, or use the keys, and the video plays on from there; the
 skipping goes on after the next gold part. It stays on for the next game you open, until you switch it off or close the window.
 
-**Speed** plays the video slower or faster, from 0.25× (a quarter of the speed) to 2×, with its sound. Drag the slider, click on
+**Speed:** the short slider at the right plays the video slower or faster, from 0.25x (a quarter of the speed) to 2x, with its sound. Drag it, click on
 it, or point at it and use the mouse wheel for small steps; the keys `<` and `>` go through 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75 and 2.
-The slider stops by itself at 1× (the small mark), normal speed. To get back there quickly, double-click the slider or click the number, which is
-gold at any other speed. The speed stays for the next game you open and is the same for a clip you watch; it is 1× again when you open
+Normal speed, 1x, is in the middle, and the slider stops there by itself. To get back there quickly, double-click the slider or click the number beside it, which is
+gold at any other speed. The speed stays for the next game you open and is the same for a clip you watch; it is 1x again when you open
 Voidrec's window anew. Your clips are always made at normal speed.
 
 **Full screen:** the button left of the keyboard one, `F`, or a double click on the video; the same again, or Esc, brings you
@@ -178,9 +178,9 @@ They also work while your keyboard is set to Greek or another alphabet: press th
 moves under the timeline by itself, so the video can use the whole width. The clip panel then takes its room from the Events
 list: it shows fewer events until you close the panel, or none in a very small window.
 
-In a narrow window, the speed is a button with just its number: click it, and the slider shows above it. *Only the action* is then a button
+In a narrow window, only the number is there for the speed: click it, and the slider shows above it. *Only the action* is then a button
 with just its symbol (two arrows), and in a very narrow window so is Play. In the narrowest the speed is not there; the keys `<` and `>`
-still change it, and the number then shows in place of the volume until the speed is 1× again.
+still change it, and the number then shows in place of the volume until the speed is 1x again.
 
 In a window too small for everything, the left column steps aside: the button with the three lines at the top left shows History,
 Clips and Settings again (so does `Ctrl` + `F`). In a very small one there is no room for the Events list either; the timeline and the keys still take you

@@ -1,4 +1,4 @@
-"""The playback speed: its slider (0.25x to 2x, drawn to 1x), the value, the wheel and the keys < and >; that the video really plays that
+"""The playback speed: its slider (0.25x to 2x, 1x in the middle and drawn to it), the value, the wheel and the keys < and >; that the video really plays that
 fast, with its sound; and that everything else in the viewer is as exact as at 1x.
 
 Parts, so that run_all can run them side by side:
@@ -20,9 +20,9 @@ def ok(c, m): res.append(bool(c)); print(("PASS " if c else "FAIL ") + m)
 GOLD = "rgb(200, 170, 110)"
 # what the row shows and what the video does; fixed: where everything in the row is
 LOOK = """(() => { const v = $('#speed .speedval'), s = $('#speed input'), c = getComputedStyle(v), r = e => { const b = e.getBoundingClientRect(); return [b.left, b.width].map(x => Math.round(x * 10) / 10).join('+'); };
-  return {says: v.textContent, rate: video.playbackRate, next: video.defaultPlaybackRate, now: speed.now, gold: c.color === '%s' && c.borderTopColor === '%s', framed: c.borderTopColor !== 'rgba(0, 0, 0, 0)',
+  return {says: v.textContent, rate: video.playbackRate, next: video.defaultPlaybackRate, now: speed.now, gold: c.color === '%s', framed: [c.borderTopColor, c.backgroundColor].some(x => x !== 'rgba(0, 0, 0, 0)'),
     aria: s.getAttribute('aria-valuetext'), at: +s.value, focus: document.activeElement.id || document.activeElement.className || document.activeElement.type || document.activeElement.tagName,
-    fixed: [...$('#transport').children, v, s].filter(e => e.getClientRects().length).map(e => (e.id || e.className || e.type) + ' ' + r(e)).join(', ')}; })()""" % (GOLD, GOLD)
+    fixed: [...$('#transport').children, v, s].filter(e => e.getClientRects().length).map(e => (e.id || e.className || e.type) + ' ' + r(e)).join(', ')}; })()""" % GOLD
 
 
 def opened(b, width=1500, height=1000):
@@ -30,24 +30,26 @@ def opened(b, width=1500, height=1000):
     load(pg); return pg
 def load(pg): pg.goto(BASE + "/"); pg.wait_for_function("document.querySelectorAll('#mlist2 .mrow').length > 5 && document.getElementById('video').readyState >= 1"); settle(pg)
 def look(pg): return pg.evaluate(LOOK)
-def is_(c, v): return c["says"] == f"{v:g}\u00d7" and c["rate"] == c["next"] == c["now"] == v and c["aria"] == c["says"] and c["gold"] == (v != 1)
+def is_(c, v): return c["says"] == f"{v:g}x" and c["rate"] == c["next"] == c["now"] == v and c["aria"] == c["says"] and c["gold"] == (v != 1)
 def put(pg, v): pg.evaluate("v => setSpeed(v)", v)
 
 
 def slider(b):
     pg = opened(b); V = pg.evaluate; box = pg.locator("#speed input").bounding_box(); y = box["y"] + box["height"] / 2
-    X = lambda place: box["x"] + 1 + 4 + 4 + (box["width"] - 2 - 8 - 8) * place / 3        # (place: 0 to 3. A 1px frame, 4px, and half of the 8px knob)
+    X = lambda place: box["x"] + 1 + 4 + 4 + (box["width"] - 2 - 8 - 8) * place        # (place: 0 to 1. A 1px frame, 4px, and half of the 8px knob)
+    at = lambda v: X(pg.evaluate("v => speedPlace(v)", v))
     away = lambda: pg.mouse.move(700, 300)
     c = look(pg); first = c["fixed"]
     ok(is_(c, 1) and not c["framed"], f"a window that was just opened plays at 1x, and nothing about it is gold ({c['says']}, {c['rate']})")
     order = pg.evaluate("[...$('#transport').children].filter(e => e.getClientRects().length).map(e => e.id || e.className)")
-    ok(order == ["btnPlay", "btnMute", "vol", "btnAction", "speed", "grow", "btnFull", "btnKeys"], f"it is between Only the action and the space before the last buttons: {order}")
+    ok(order == ["btnPlay", "btnMute", "vol", "btnAction", "grow", "speed", "btnFull", "btnKeys"], f"it is at the right end, before the full-screen button: {order}")
+    ok(box["width"] == 80 and pg.inner_text("#speed") == "1x", f"a short slider ({box['width']}px, the volume has 120), and beside it only {pg.inner_text('#speed')!r}")
     pg.screenshot(path=str(SHOTS / "speed_1x.png"), clip=pg.locator("#transport").bounding_box())
 
-    # ---------- the scale: by doubling
+    # ---------- the scale: 1x in the middle
     said = {}
-    for place, v in ((0, .25), (1, .5), (2, 1), (3, 2)): pg.mouse.click(X(place), y); said[v] = look(pg)
-    ok(all(is_(c, v) for v, c in said.items()), f"0.25, 0.5, 1 and 2 are equally far apart, from end to end: {[c['says'] for c in said.values()]}")
+    for place, v in ((0, .25), (.5, 1), (1, 2)): pg.mouse.click(X(place), y); said[v] = look(pg)
+    ok(all(is_(c, v) for v, c in said.items()), f"0.25x and 2x are its ends, and 1x is exactly in the middle: {[c['says'] for c in said.values()]}")
     ok(all(c["fixed"] == first for c in said.values()), "whatever the speed, nothing in the row moves or changes its width")
     # the small mark is where the knob is at 1x (looked for in the picture itself, above the 4px track)
     put(pg, .5); away(); settle(pg); cut = {"x": box["x"], "y": box["y"], "width": box["width"], "height": box["height"]}
@@ -56,32 +58,32 @@ def slider(b):
       const d = x.getImageData(0, Math.round(i.height / 2) - 5, i.width, 1).data, lit = f => { const n = []; for (let k = 6; k < i.width - 6; k++) if (f(d[k * 4])) n.push(k); return n.length ? [n[0], n.at(-1) + 1] : null; }; return {mark: lit(v => v > 80 && v < 180), knob: lit(v => v > 225)}; }"""
     seen = lambda: pg.evaluate(COLUMNS, base64.b64encode(pg.screenshot(clip=cut)).decode())
     slow = seen(); put(pg, 1); settle(pg); one = seen(); mid = lambda r: sum(r) / 2 if r else -99
-    ok(abs(mid(slow["mark"]) - mid(one["knob"])) <= 0.5 and mid(slow["knob"]) < mid(slow["mark"]) - 20, f"a small mark is where the knob is at 1x ({slow['mark']}, {one['knob']})")
+    ok(abs(mid(slow["mark"]) - mid(one["knob"])) <= 0.5 and abs(mid(one["knob"]) - box["width"] / 2) <= 0.5 and mid(slow["knob"]) < mid(slow["mark"]) - 15, f"the knob is in the middle at 1x, and a small mark stays there ({slow['mark']}, {one['knob']}, {box['width']}px)")
 
     # ---------- dragged slowly, a pixel at a time, from one end to the other and back: every step comes, in order, and 1x holds on to the knob
     def drag(px):
         got = []; pg.mouse.move(px[0], y); pg.mouse.down()
         for x in px: pg.mouse.move(x, y); got.append(pg.evaluate("[speed.now, video.playbackRate, $('#speed .speedval').textContent, +$('#speed input').value, speedPlace(speed.now)]"))
         pg.mouse.up(); return got
-    px = [round(X(0)) - 3 + i for i in range(round(X(3) - X(0)) + 7)]
+    px = [round(X(0)) - 3 + i for i in range(round(X(1) - X(0)) + 7)]
     there, back = drag(px), drag(px[::-1]); v = [g[0] for g in there]; wide = lambda s, list_: sum(x == s for x in list_)
-    ok(all(g[0] == g[1] and g[2] == f"{g[0]:g}\u00d7" and abs(g[3] - g[4]) < 1e-9 for g in there + back), "dragged: at every pixel the video, the value and the knob say the same")
+    ok(all(g[0] == g[1] and g[2] == f"{g[0]:g}x" and abs(g[3] - g[4]) < 1e-9 for g in there + back), "dragged: at every pixel the video, the value and the knob say the same")
     ok(v == sorted(v) and v[0] == .25 and v[-1] == 2 and [g[0] for g in back] == v[::-1], "... in order from 0.25x to 2x, and the same on the way back")
-    ok(all(abs(x * 20 - round(x * 20)) < 1e-9 for x in v) and all(round(.25 + i * .05, 2) in v for i in range(16)) and max(q - p for p, q in zip(v, v[1:])) <= .101, f"... in steps of 0.05, all of them up to 1x ({sorted(set(v))})")
-    near = {s: wide(s, v) for s in (.45, .5, .55, .95, 1, 1.05)}
-    ok(12 <= near[1] <= 17 and near[1] >= 4 * max(near[.95], near[1.05]) and max(near[.45], near[.55]) + 2 < near[.5] < near[1] - 3, f"1x takes far more pixels for itself than the steps beside it, 0.5x a few more: {near}")
+    ok(all(abs(x * 20 - round(x * 20)) < 1e-9 for x in v) and all(round(.25 + i * .05, 2) in v for i in range(36)), f"... in steps of 0.05, all of them ({sorted(set(v))})")
+    near = {s: wide(s, v) for s in (.95, 1, 1.05)}
+    ok(12 <= near[1] <= 17 and near[1] >= 4 * max(near[.95], near[1.05]), f"1x takes far more pixels for itself than the steps beside it: {near}")
     ok({.95, 1.05} <= set(v), "... and 0.95x and 1.05x can be had right beside it")
     c = look(pg); ok(c["focus"] == "BODY", f"let go, the keys belong to the player again ({c['focus']})")
 
     # ---------- back to 1x: a double click, a click on the value
-    pg.mouse.dblclick(X(.4), y); ok(is_(look(pg), 1), f"a double click on the slider: 1x ({look(pg)['says']})")
-    pg.mouse.click(X(1), y); c = look(pg); away(); settle(pg); pg.screenshot(path=str(SHOTS / "speed_half.png"), clip=pg.locator("#transport").bounding_box())
-    ok(is_(c, .5) and c["framed"], f"another speed than 1x is gold, with a frame ({c['says']})")
-    pg.hover("#speed .speedval"); tip = pg.get_attribute("#speed .speedval", "title"); pg.click("#speed .speedval"); c = look(pg); ok(is_(c, 1) and tip == "Back to 1\u00d7", f"a click on the value: 1x (it says {tip!r}, then {c['says']})")
+    pg.mouse.dblclick(X(.1), y); ok(is_(look(pg), 1), f"a double click on the slider: 1x ({look(pg)['says']})")
+    pg.mouse.click(at(.5), y); c = look(pg); away(); settle(pg); pg.screenshot(path=str(SHOTS / "speed_half.png"), clip=pg.locator("#transport").bounding_box())
+    ok(is_(c, .5) and not c["framed"], f"another speed than 1x is gold, and still plain text ({c['says']})")
+    pg.hover("#speed .speedval"); tip = pg.get_attribute("#speed .speedval", "title"); pg.click("#speed .speedval"); c = look(pg); ok(is_(c, 1) and tip == "Back to 1x", f"a click on the value: 1x (it says {tip!r}, then {c['says']})")
     ok("(< and >)" in pg.get_attribute("#speed input", "title"), "the tooltip names the keys")
 
     # ---------- the wheel: one step a notch, and at 1x it stops for a moment
-    put(pg, .85); pg.mouse.move(X(1.5), y); zoom = pg.evaluate("[S.v0, S.v1]"); seen = []
+    put(pg, .85); pg.mouse.move(X(.5), y); zoom = pg.evaluate("[S.v0, S.v1]"); seen = []
     pg.evaluate("window.__v = []; video.addEventListener('ratechange', () => __v.push(video.playbackRate))")
     for _ in range(8): pg.mouse.wheel(0, -100)
     settle(pg); c = look(pg); went = list(dict.fromkeys(V("__v"))); ok(is_(c, 1) and went == [.9, .95, 1], f"one turn of the wheel from 0.85x: it stops at 1x ({went})")
@@ -116,7 +118,7 @@ def slider(b):
     pg.keyboard.press("Shift+Tab"); pg.keyboard.press("Enter"); ok(is_(look(pg), 1), "... and Enter on the value: 1x"); pg.evaluate("document.activeElement.blur()")
 
     # ---------- one speed for the viewer: another game keeps it, a window opened anew is at 1x; nothing is saved
-    pg.mouse.click(X(1), y); pg.click("#glist .item:not(.sel) .champ"); until(pg, "S.cur.id !== S.games[0].id && video.readyState >= 1"); settle(pg)
+    pg.mouse.click(at(.5), y); pg.click("#glist .item:not(.sel) .champ"); until(pg, "S.cur.id !== S.games[0].id && video.readyState >= 1"); settle(pg)
     ok(is_(look(pg), .5), f"another game: still {look(pg)['says']}, and so is its video ({look(pg)['rate']})")
     pg.evaluate("unloadVideo(); S.cur.video = null; syncControls()"); off = pg.evaluate("[$('#speed .speedval').disabled, $('#speed input').disabled]"); pg.keyboard.press("Shift+Period"); ok(off == [True, True] and pg.evaluate("speed.now") == .5, "no video: greyed out, and the keys do nothing")
     kept = pg.evaluate("localStorage.getItem('voidrec.prefs')"); load(pg); ok(is_(look(pg), 1) and "speed" not in kept.lower(), "the window opened anew: 1x")
@@ -128,13 +130,13 @@ def slider(b):
     pg.screenshot(path=str(SHOTS / "speed_full.png")); put(pg, 2); settle(pg); pg.evaluate("clearTimeout(barTimer); vidcol.classList.add('quiet')"); pg.keyboard.press("Shift+Period"); ok(until(pg, "!vidcol.classList.contains('quiet')", timeout=3000), "... also when it is already as fast as it goes")
     pg.keyboard.press("f"); until(pg, "!inFull()"); pg.close()
 
-    # ---------- no room for the slider: the value is a button that shows it above
-    pg = opened(b, 1000, 900); r = lambda s: pg.locator(s).bounding_box(); shows = lambda: pg.locator("#speed input").is_visible(); c = look(pg)
-    ok(not shows() and c["framed"] and is_(c, 1), f"a narrow row: only the value is there, as a button ({c['says']})"); pg.hover("#speed .speedval"); tip = pg.get_attribute("#speed .speedval", "title"); ok(tip == "Playback speed (< and >)", f"... that says what it is: {tip!r}")
+    # ---------- no room for the slider: a click on the value shows it above
+    pg = opened(b, 900, 900); r = lambda s: pg.locator(s).bounding_box(); shows = lambda: pg.locator("#speed input").is_visible(); c = look(pg)
+    ok(not shows() and not c["framed"] and is_(c, 1), f"a narrow row: only the value is there ({c['says']})"); pg.hover("#speed .speedval"); tip = pg.get_attribute("#speed .speedval", "title"); ok(tip == "Playback speed (< and >)", f"... that says what it is: {tip!r}")
     before = pg.evaluate("JSON.stringify([...document.querySelectorAll('#main *')].filter(e => !e.closest('#speed') && e.getClientRects().length).map(e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; }))")
     pg.click("#speed .speedval"); settle(pg); v, s, st = r("#speed .speedval"), r("#speed .speedbar"), r("#stage"); after = pg.evaluate("JSON.stringify([...document.querySelectorAll('#main *')].filter(e => !e.closest('#speed') && e.getClientRects().length).map(e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; }))")
     ok(shows() and s["y"] + s["height"] < v["y"] and abs(s["x"] + s["width"] / 2 - v["x"] - v["width"] / 2) < 1 and s["x"] > st["x"] and before == after, "a click on it: the slider is above it, and nothing else moves")
-    i = r("#speed input"); pg.mouse.move(i["x"] + 9 + 102 * 2 / 3, i["y"] + 10); pg.mouse.down(); pg.mouse.move(i["x"] + 9 + 102 / 3, i["y"] + 10, steps=5); pg.mouse.up(); c = look(pg); away(); settle(pg); pg.screenshot(path=str(SHOTS / "speed_narrow.png"))
+    i = r("#speed input"); pg.mouse.move(i["x"] + 9 + 62 / 2, i["y"] + 10); pg.mouse.down(); pg.mouse.move(i["x"] + 9 + 62 * pg.evaluate("speedPlace(.5)"), i["y"] + 10, steps=5); pg.mouse.up(); c = look(pg); away(); settle(pg); pg.screenshot(path=str(SHOTS / "speed_narrow.png"))
     ok(is_(c, .5) and shows(), f"dragged there: {c['says']}, and it stays open")
     p = pg.evaluate("video.paused"); pg.mouse.click(st["x"] + 60, st["y"] + 60); ok(not shows() and p != pg.evaluate("video.paused"), "a click elsewhere closes it (and does what it does: here it plays)"); pg.evaluate("video.pause()")
     pg.click("#speed .speedval"); a = shows(); pg.click("#speed .speedval"); ok(a and not shows() and is_(look(pg), .5), "a second click on the value closes it, too"); pg.click("#speed .speedval"); pg.keyboard.press("Escape"); ok(not shows(), "... and Esc")
@@ -149,8 +151,8 @@ def slider(b):
     ok(a == [True, False, True] and c == [True, True, False] and is_(look(pg), .75), f"the narrowest row: the keys still change it, and then the value is there instead of the volume ({a}, {c})")
     ok(p1 == p2 and abs(vol["x"] - val["x"]) < .1 and abs(vol["width"] - val["width"]) < .1, f"... exactly in its place: nothing else moves ({vol['x']:.1f}+{vol['width']:.1f}, {val['x']:.1f}+{val['width']:.1f})"); pg.screenshot(path=str(SHOTS / "speed_narrowest.png"))
     pg.click("#speed .speedval"); i = pg.locator("#speed input").bounding_box(); ok(i["x"] > 16 and i["x"] + i["width"] < pg.evaluate("$('#vidcol').getBoundingClientRect().right"), f"its slider is all in the video's column ({i})")
-    pg.mouse.move(i["x"] + 9 + 102 / 3, i["y"] + 10); pg.mouse.down(); pg.mouse.move(i["x"] + 9 + 102 * 2 / 3, i["y"] + 10, steps=4); one = pg.evaluate("speed.now"); pg.mouse.move(i["x"] + 9 + 102, i["y"] + 10, steps=4); pg.mouse.up(); ok([one, pg.evaluate("speed.now")] == [1, 2], "dragged over 1x it stays under the mouse")
-    pg.mouse.dblclick(i["x"] + 20, i["y"] + 10); pg.mouse.click(40, 200); settle(pg); ok(pg.evaluate("speed.now") == 1 and there() == a, "at 1x again, and elsewhere: the volume is back")
+    pg.mouse.move(i["x"] + 9 + 62 / 4, i["y"] + 10); pg.mouse.down(); pg.mouse.move(i["x"] + 9 + 62 / 2, i["y"] + 10, steps=4); one = pg.evaluate("speed.now"); pg.mouse.move(i["x"] + 9 + 62, i["y"] + 10, steps=4); pg.mouse.up(); ok([one, pg.evaluate("speed.now")] == [1, 2], "dragged over 1x it stays under the mouse")
+    pg.mouse.dblclick(i["x"] + 14, i["y"] + 10); pg.mouse.click(40, 200); settle(pg); ok(pg.evaluate("speed.now") == 1 and there() == a, "at 1x again, and elsewhere: the volume is back")
     ok(not errs, f"no script errors: {errs}"); pg.close()
 
 

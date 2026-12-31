@@ -1107,29 +1107,29 @@ onVol("wheel", e => {
 
 /* ============================================================ playback speed
    One speed for every player: speedControl(box, video) puts the value and its slider into a player row. It is not saved: a window that
-   is opened starts at 1x. The slider goes by doubling, so its STOPS are equally far apart; 1x draws the thumb to it from both sides,
-   0.5x a little, and yet every step in between can be had: what a stop takes for itself (PULL) comes off the way to the next one. */
-const SPEED = {stops: [0.25, 0.5, 1, 2], pull: [0, 0.08, 0.18, 0],       // (pull: a part of the way from one stop to the next)
+   is opened starts at 1x. 1x is exactly the middle of the slider (the owner's choice), and each half of it is even: 0.25x to 1x, and 1x to 2x.
+   1x draws the thumb to it from both sides, and yet every step beside it can be had: what it takes for itself comes off the two halves. */
+const SPEED = {min: 0.25, max: 2, pull: 0.11,                          // (pull: how far from the middle it is still 1x; the slider is 1 long)
   step: 0.05, keys: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], rest: 400};  // rest: ms the mouse wheel stays at 1x
 const speed = {now: 1, players: [], rested: 0};
 const toStep = v => Math.round(Math.round(v / SPEED.step) * SPEED.step * 100) / 100;
-// where the thumb is (0 to 3: the stops) -> the speed there, and back
+// where the thumb is (0 to 1) -> the speed there, and back
 function speedAt(x) {
-  const i = clamp(Math.floor(x), 0, 2), a = SPEED.pull[i], b = SPEED.pull[i + 1];
-  return toStep(SPEED.stops[i] * 2 ** clamp((x - i - a) / (1 - a - b), 0, 1));
+  const far = clamp((Math.abs(x - 0.5) - SPEED.pull) / (0.5 - SPEED.pull), 0, 1);
+  return toStep(1 + far * ((x < 0.5 ? SPEED.min : SPEED.max) - 1));
 }
 function speedPlace(v) {
-  if (SPEED.stops.includes(v)) return SPEED.stops.indexOf(v);
-  const i = SPEED.stops.findLastIndex(s => s < v), a = SPEED.pull[i], b = SPEED.pull[i + 1];
-  return i + a + Math.log2(v / SPEED.stops[i]) * (1 - a - b);
+  if (v === 1) return 0.5;
+  const far = SPEED.pull + (v - 1) / ((v < 1 ? SPEED.min : SPEED.max) - 1) * (0.5 - SPEED.pull);
+  return v < 1 ? 0.5 - far : 0.5 + far;
 }
 function setSpeed(v) {
-  speed.now = v = clamp(Math.round(v * 100) / 100, 0.25, 2);
+  speed.now = v = clamp(Math.round(v * 100) / 100, SPEED.min, SPEED.max);
   for (const p of speed.players) {
     if (p.video.defaultPlaybackRate !== v) p.video.defaultPlaybackRate = v;       // (what the next video starts with)
     if (p.video.playbackRate !== v) p.video.playbackRate = v;
-    p.bar.value = speedPlace(v); p.bar.style.setProperty("--v", speedPlace(v) / 3); p.bar.setAttribute("aria-valuetext", v + "\u00d7");
-    p.val.firstChild.textContent = v + "\u00d7"; p.val.setAttribute("aria-label", `Speed ${v}\u00d7`); p.row.classList.toggle("paced", v !== 1);      // (gold: see style.css)
+    p.bar.value = speedPlace(v); p.bar.style.setProperty("--v", speedPlace(v)); p.bar.setAttribute("aria-valuetext", v + "x");
+    p.val.firstChild.textContent = v + "x"; p.val.setAttribute("aria-label", `Speed ${v}x`); p.row.classList.toggle("paced", v !== 1);      // (gold: see style.css)
   }
 }
 // < and >: from one of the usual speeds to the next. (Held down, they stop at 1x)
@@ -1138,7 +1138,7 @@ function speedKey(dir, held) {
   setSpeed((dir > 0 ? SPEED.keys.find(v => v > speed.now) : SPEED.keys.findLast(v => v < speed.now)) ?? speed.now); showBar();
 }
 function speedControl(box, el) {
-  box.innerHTML = `<span class="lbl">Speed</span><button class="btn sm speedval"><span class="t"></span></button><span class="speedbar"><input type="range" min="0" max="3" step="any" aria-label="Playback speed" title="Playback speed - drag, click or use the mouse wheel; double-click for 1\u00d7 (< and >)"></span>`;
+  box.innerHTML = `<button class="btn sm speedval"><span class="t"></span></button><span class="speedbar"><input type="range" min="0" max="1" step="any" aria-label="Playback speed" title="Playback speed - drag, click or use the mouse wheel; double-click for 1x (< and >)"></span>`;
   const row = box.parentNode, val = box.querySelector("button"), bar = box.querySelector("input"), folded = () => getComputedStyle(bar.parentNode).position === "absolute";     // (style.css, .snug)
   speed.players.push({row, val, bar, video: el});
   el.addEventListener("ratechange", () => { if (el.playbackRate !== speed.now) setSpeed(el.playbackRate); });
@@ -1146,7 +1146,7 @@ function speedControl(box, el) {
   bar.addEventListener("dblclick", () => setSpeed(1));
   for (const type of ["change", "pointerup", "lostpointercapture"]) bar.addEventListener(type, () => letGo(bar));    // (as the volume's)
   bar.addEventListener("keydown", e => {
-    const dir = /^(Arrow(Right|Up)|PageUp)$/.test(e.key) ? 1 : /^(Arrow(Left|Down)|PageDown)$/.test(e.key) ? -1 : 0, far = {Home: 0.25, End: 2}[e.key];
+    const dir = /^(Arrow(Right|Up)|PageUp)$/.test(e.key) ? 1 : /^(Arrow(Left|Down)|PageDown)$/.test(e.key) ? -1 : 0, far = {Home: SPEED.min, End: SPEED.max}[e.key];
     if (!dir && !far) return;
     e.preventDefault();
     if (e.key.startsWith("Page")) speedKey(dir); else setSpeed(far || toStep(speed.now + dir * SPEED.step));
@@ -1168,7 +1168,7 @@ function speedControl(box, el) {
     open(!box.classList.contains("open")); if (!e.detail) bar.focus();
   };
   for (const type of ["pointerenter", "pointerleave"]) box.addEventListener(type, using);
-  val.addEventListener("pointerenter", () => { val.title = folded() || speed.now === 1 ? "Playback speed (< and >)" : "Back to 1\u00d7"; });
+  val.addEventListener("pointerenter", () => { val.title = folded() || speed.now === 1 ? "Playback speed (< and >)" : "Back to 1x"; });
   // it closes with a click anywhere else, Esc, or Tab out of it, and when the window's size changes. (Not when what was clicked gives
   // the focus back to the popup it is in: letGo)
   document.addEventListener("pointerdown", e => { if (!box.contains(e.target)) open(false); }, true);

@@ -125,7 +125,7 @@ def bar(b):
     ok(a and V("video.paused") and m[1] == ("Unmute (M)" if m[0] else "Mute (M)"), f"Play and Mute do what they do under the video ({m})")
     ids = []         # (one Tab more would leave the page for the browser's own buttons, and Edge gives no full screen to a page without the focus)
     for _ in range(5): pg.keyboard.press("Tab"); ids.append(V("document.activeElement.id || document.activeElement.getAttribute('aria-label')"))
-    ok(ids == ["vol", "btnAction", "Speed 1\u00d7", "Playback speed", "btnFull"], f"Tab goes from one to the next: {ids}"); pg.close()
+    ok(ids == ["vol", "btnAction", "Speed 1x", "Playback speed", "btnFull"], f"Tab goes from one to the next: {ids}"); pg.close()
 
 
 def page(b):

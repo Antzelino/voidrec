@@ -43,7 +43,7 @@ LOOK = """(() => { const q=s=>document.querySelector(s), r=s=>q(s).getBoundingCl
       row: playRow(),
       rows: ev ? Math.floor(q('#mlist2').clientHeight/30) : 0, video: Math.round(r('#stage').height),
       places: ['#gameHead','#stage','#transport','#filters','#tlwrap'].map(s => [r(s).left, r(s).top, r(s).width, r(s).height].map(Math.round).join())}; })()"""
-# the Play row: what is squeezed, cut off or gave way too early. The speed's slider folds up first (its value is a button then), "Only the action"
+# the Play row: what is squeezed, cut off or gave way too early. The speed's slider folds up first, "Only the action"
 # gives up its words, then the volume gets shorter, Play gives up its word (and the gaps go from 8 to 6px), and last the speed's value is
 # not there - or, at another speed than 1x, in place of the volume. Each only when it must, and everything else is there at every width
 ROW = """window.playRow = () => { const t = document.querySelector('#transport'), w = e => e.getBoundingClientRect().width, words = id => !!document.querySelector(id + ' .t').getClientRects().length, bad = [];
@@ -51,8 +51,8 @@ ROW = """window.playRow = () => { const t = document.querySelector('#transport')
     const v = document.querySelector('#vol'), vol = w(v), spare = w(t.querySelector('.grow')), act = words('#btnAction'), play = words('#btnPlay'), value = words('.speedval'), slides = !!document.querySelector('#speed input').getClientRects().length;
     all.forEach((e, i) => { const r = e.getBoundingClientRect(), n = all[i + 1]?.getBoundingClientRect(), gap = play ? 8 : all[i + 1]?.matches('.grow') ? 0 : 6; if (n && Math.abs(n.left - r.right - gap) > 0.5) bad.push(`${e.id}: ${Math.round(n.left - r.right)}px to the next`); if (e.matches('.btn') && (e.scrollWidth > e.clientWidth + 1 || r.width < 23.9)) bad.push(`${e.id} is squeezed`); });
     if (vol ? vol < (play ? 49.9 : 46.9) : speed.now === 1 || play) bad.push('the volume is too short'); if (act && vol < 119.9) bad.push('the volume before the words'); if (!play && act) bad.push('Play before the words'); if (slides && !act) bad.push('the words before the slider');
-    if (!value && (play || speed.now !== 1)) bad.push('the speed is not there'); if (value && Math.abs(w(document.querySelector('.speedval')) - 47) > 0.1) bad.push('its value is squeezed'); if (slides && w(document.querySelector('#speed input')) < 119.9) bad.push('its slider is squeezed');
-    if (act && !slides && spare > 165 + 8) bad.push(`no slider, with ${Math.round(spare)}px to spare`); if (!act && spare > 130) bad.push(`no words, with ${Math.round(spare)}px to spare`); if (!play && value && vol > 50 + 43 + 6 * 2 + 8 + 0.5) bad.push('Play without its word, with room for it'); if (!(value && vol) && w(t) > 197 + 6 + 47 + 0.5) bad.push('something is gone, with room for it');
+    if (!value && (play || speed.now !== 1)) bad.push('the speed is not there'); if (value && Math.abs(w(document.querySelector('.speedval')) - (vol ? 36 : 47)) > 0.1) bad.push('its value is squeezed'); if (slides && w(document.querySelector('#speed input')) < 79.9) bad.push('its slider is squeezed');
+    if (act && !slides && spare > 80 + 5 + 1.5) bad.push(`no slider, with ${Math.round(spare)}px to spare`); if (!act && spare > 130) bad.push(`no words, with ${Math.round(spare)}px to spare`); if (!play && value && vol > 50 + 43 + 6 * 2 + 8 + 0.5) bad.push('Play without its word, with room for it'); if (!(value && vol) && w(t) > 197 + 6 + 36 + 0.5) bad.push('something is gone, with room for it');
     return bad; }"""
 wrong = lambda c: c["row"] or c["covered"] or c["sideways"] or [f"{s} shows" for s in c["stray"]] or (c["cut"] and "History rows are cut") or (c["bars"] and "wider than the window")
 # the size, then (two pictures later) what `js` finds; `act` is done in between
