@@ -81,6 +81,7 @@ SUITES = {
     "follow": Suite("browser"),               # live highlight of the current event
     "leftcol": Suite("browser"),              # left column minimum width, filter order, events column minimum
     "action": Suite("browser", ("looks", "plays")),   # "Only the action": which parts are played, the gold, jumping and what the user does
+    "speed": Suite("browser", ("slider", "plays")),   # the playback speed: its slider, wheel and keys; what plays is as exact as at 1x
     "layout": Suite("browser"),               # window fit, controls under the video, volume slider
     "full": Suite("browser", ("bar", "page")),        # full screen: its bar, the strip of events, and the window as it was afterwards
     "small": Suite("browser", ("fit", "switch")),     # small windows: nothing cut off or covered; what steps aside, and when

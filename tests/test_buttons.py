@@ -256,7 +256,7 @@ with sync_playwright() as p:
         # change measures what the old one did)
         print(f"({len(every)} measurements, fingerprint {__import__('hashlib').sha1(repr(every).encode()).hexdigest()[:12]})")
         # nothing may drop out unnoticed: every fixed button of the page, and the ones made on the fly, were really measured
-        need = static | {("pop-up message", "btn sm"), ("clip window, renaming", "box:dcName"), "stCleanNow"}
+        need = static | {("pop-up message", "btn sm"), ("clip window, renaming", "box:dcName"), "stCleanNow", "btn sm speedval"}
         missing = need - seen
         ok(not missing, f"at {int(scale * 100)}% zoom every button was measured, also in the Clips tab and the pop-up message: {sorted(map(str, missing))}")
         ok(count > 60 and boxes > 15 and not bad, f"at {int(scale * 100)}% zoom the text sits in the middle of all {count} measured buttons and {boxes} boxes: {len(bad)} off {sorted(set((s, n, t, bt) for s, n, t, bt, h in bad), key=str)[:6]}")

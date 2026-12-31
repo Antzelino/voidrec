@@ -335,9 +335,18 @@ every point is answered (fixed, or explained why not).
   leaves everything as it was; a clip's own full screen then lies on top of the game's (`inFull` stays true, and nothing is taken down).
   Checked 2026-12-31 in a real Edge window filling a 2560x1440 screen, with real input: click, Close, Esc. A double click opened a clip and closed it
   again (its second half was a click beside the popup), also in the Clips list: `closeOnBackdrop` now takes no second click.
-- The Play row in a narrow window (`fitPlayer`): "Only the action" gives up its words, then the volume gets shorter, then Play gives up
-  its word and the gaps go from 8 to 6px, so that the row's narrowest width (`vidLo`, 197px) is what it was before that button and the
-  full-screen one (a different one moves every point where something steps aside). It goes by the spacer: that has a width only when
+- **Playback speed** (Dec 2026; the owner's own idea instead of a list or four buttons: a slider with "a stronger attraction" at 1x). `SPEED`
+  and `speedControl(box, video)` in app.js; every player row gets one with that call, and `setSpeed` sets all of them: one speed for the viewer, not
+  saved. Always `defaultPlaybackRate` as well: a new `src` goes back to that. The scale goes by doubling, 1x at two thirds. The pull at 1x
+  (14 of 102 px, the steps beside it have 2 each; 0.5x has 9) is taken off the way to the stops beside it (`speedAt`, `speedPlace`), so 0.95x and 1.05x can still be
+  had by dragging; a plain "near 1x = 1x" would have swallowed them. The knob is not round and the filled part starts at 1x, so that it is
+  not taken for the volume. Measured in Edge: the sound is there from 0.25x to 2x, as high and loud as at 1x, also while the slider is
+  dragged; and at 2x at most one picture past the end of a part or a clip's preview is shown, as at 1x (it is 33 ms of the game then).
+- The Play row in a narrow window (`fitPlayer`, `GIVES`): the speed's slider folds up (under 675px; a click on the value shows it above the
+  row), "Only the action" gives up its words, then the volume gets shorter, then Play gives up its word and the gaps go from 8 to 6px, and
+  under 250px the speed's value goes as well - at another speed than 1x the volume goes instead, whose place and width it then has. So the
+  row's narrowest width (`vidLo`, 197px) is what it was before all these (a different one moves every point where something steps
+  aside). `test_small.py` narrows it a pixel at a time. It goes by the spacer: that has a width only when
   nothing else in the row wants more. Something new in the row must grow like the volume (`flex-grow` 1000), or have a fixed width.
 - The page's frame loop (`tick` in app.js: playhead, highlighted event, clock) runs at every frame only while the video plays,
   seeks or is dragged, else every 250 ms; `wake()` starts frames. (At every frame always, the window cost ~1.5% of a core just

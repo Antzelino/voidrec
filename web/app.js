@@ -570,6 +570,7 @@ function syncControls() {
   for (const id of ["#btnPlay", "#btnMute", "#vol"]) $(id).disabled = !playable;
   for (const id of ["#zin", "#zout", "#zfit"]) $(id).disabled = !game;
   $("#btnFull").disabled = !playable && !inFull();
+  for (const e of $("#speed").querySelectorAll("button, input")) e.disabled = !playable;
   syncAction();
 }
 
@@ -1089,6 +1090,81 @@ $("#vol").addEventListener("wheel", e => {
   setVolume(cur + (e.deltaY < 0 ? 0.05 : e.deltaY > 0 ? -0.05 : 0));
 }, {passive: false});
 
+/* ============================================================ playback speed
+   One speed for every player: speedControl(box, video) puts the value and its slider into a player row. It is not saved: a window that
+   is opened starts at 1x. The slider goes by doubling, so its STOPS are equally far apart; 1x draws the thumb to it from both sides,
+   0.5x a little, and yet every step in between can be had: what a stop takes for itself (PULL) comes off the way to the next one. */
+const SPEED = {stops: [0.25, 0.5, 1, 2], pull: [0, 0.08, 0.18, 0],       // (pull: a part of the way from one stop to the next)
+  step: 0.05, keys: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], rest: 400};  // rest: ms the mouse wheel stays at 1x
+const speed = {now: 1, players: [], rested: 0};
+const toStep = v => Math.round(Math.round(v / SPEED.step) * SPEED.step * 100) / 100;
+// where the thumb is (0 to 3: the stops) -> the speed there, and back
+function speedAt(x) {
+  const i = clamp(Math.floor(x), 0, 2), a = SPEED.pull[i], b = SPEED.pull[i + 1];
+  return toStep(SPEED.stops[i] * 2 ** clamp((x - i - a) / (1 - a - b), 0, 1));
+}
+function speedPlace(v) {
+  if (SPEED.stops.includes(v)) return SPEED.stops.indexOf(v);
+  const i = SPEED.stops.findLastIndex(s => s < v), a = SPEED.pull[i], b = SPEED.pull[i + 1];
+  return i + a + Math.log2(v / SPEED.stops[i]) * (1 - a - b);
+}
+function setSpeed(v) {
+  speed.now = v = clamp(Math.round(v * 100) / 100, 0.25, 2);
+  for (const p of speed.players) {
+    if (p.video.defaultPlaybackRate !== v) p.video.defaultPlaybackRate = v;       // (what the next video starts with)
+    if (p.video.playbackRate !== v) p.video.playbackRate = v;
+    p.bar.value = speedPlace(v); p.bar.style.setProperty("--v", speedPlace(v) / 3); p.bar.setAttribute("aria-valuetext", v + "\u00d7");
+    p.val.firstChild.textContent = v + "\u00d7"; p.val.setAttribute("aria-label", `Speed ${v}\u00d7`); p.row.classList.toggle("paced", v !== 1);      // (gold: see style.css)
+  }
+}
+// < and >: from one of the usual speeds to the next. (Held down, they stop at 1x)
+function speedKey(dir, held) {
+  if ($("#btnPlay").disabled || (held && speed.now === 1)) return;
+  setSpeed((dir > 0 ? SPEED.keys.find(v => v > speed.now) : SPEED.keys.findLast(v => v < speed.now)) ?? speed.now); showBar();
+}
+function speedControl(box, el) {
+  box.innerHTML = `<span class="lbl">Speed</span><button class="btn sm speedval"><span class="t"></span></button><span class="speedbar"><input type="range" min="0" max="3" step="any" aria-label="Playback speed" title="Playback speed - drag, click or use the mouse wheel; double-click for 1\u00d7 (< and >)"></span>`;
+  const row = box.parentNode, val = box.querySelector("button"), bar = box.querySelector("input"), folded = () => getComputedStyle(bar.parentNode).position === "absolute";     // (style.css, .snug)
+  speed.players.push({row, val, bar, video: el});
+  el.addEventListener("ratechange", () => { if (el.playbackRate !== speed.now) setSpeed(el.playbackRate); });
+  bar.addEventListener("input", () => setSpeed(speedAt(+bar.value)));
+  bar.addEventListener("dblclick", () => setSpeed(1));
+  for (const type of ["change", "pointerup", "lostpointercapture"]) bar.addEventListener(type, () => bar.blur());    // (as the volume's)
+  bar.addEventListener("keydown", e => {
+    const dir = /^(Arrow(Right|Up)|PageUp)$/.test(e.key) ? 1 : /^(Arrow(Left|Down)|PageDown)$/.test(e.key) ? -1 : 0, far = {Home: 0.25, End: 2}[e.key];
+    if (!dir && !far) return;
+    e.preventDefault();
+    if (e.key.startsWith("Page")) speedKey(dir); else setSpeed(far || toStep(speed.now + dir * SPEED.step));
+  });
+  // one notch is one step; at 1x it stops for a moment
+  box.addEventListener("wheel", e => {
+    if (e.ctrlKey || bar.disabled) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!e.deltaY || performance.now() < speed.rested) return;
+    setSpeed(toStep(speed.now - Math.sign(e.deltaY) * SPEED.step));
+    if (speed.now === 1) speed.rested = performance.now() + SPEED.rest;
+  }, {passive: false});
+  // .sets: it is being used (the narrowest row, where it is not there at 1x, keeps it as long)
+  const using = () => row.classList.toggle("sets", box.matches(".open, :hover"));
+  const open = on => { box.classList.toggle("open", on); using(); };
+  // the value: back to 1x; where there is no room for the slider it shows that
+  val.onclick = e => {
+    if (!folded()) return setSpeed(1);
+    open(!box.classList.contains("open")); if (!e.detail) bar.focus();
+  };
+  for (const type of ["pointerenter", "pointerleave"]) box.addEventListener(type, using);
+  val.addEventListener("pointerenter", () => { val.title = folded() || speed.now === 1 ? "Playback speed (< and >)" : "Back to 1\u00d7"; });
+  // it closes with a click anywhere else, Esc, or Tab out of it, and when the window's size changes
+  document.addEventListener("pointerdown", e => { if (!box.contains(e.target)) open(false); }, true);
+  box.addEventListener("focusout", e => { if (e.relatedTarget && !box.contains(e.relatedTarget)) open(false); });
+  addEventListener("resize", () => open(false));
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || !box.classList.contains("open")) return;
+    e.preventDefault(); e.stopPropagation(); if (document.activeElement === bar) val.focus(); open(false);
+  }, true);
+  setSpeed(speed.now);
+}
+speedControl($("#speed"), video);
 
 function seekToG(g, ensureG) {
   if (!S.cur || !S.cur.video) return;
@@ -1208,14 +1284,16 @@ function toggleAction() {
 }
 $("#btnAction").onclick = toggleAction;
 
-// The Play row is too narrow for everything in it: this button gives up its words, then the volume gets shorter (style.css), and last Play
-// gives up its word. (The spacer has a width only when nothing else wants more)
+// The Play row is too narrow for everything in it: the speed folds up to its value, "Only the action" gives up its words, then the volume gets
+// shorter (style.css), Play gives up its word, and last the speed is not there. (The spacer has a width only when nothing else wants more)
+const GIVES = ["snug", "tight", "tighter", "tightest"];
 const rowLo = bar => { bar.style.width = "min-content"; const w = bar.getBoundingClientRect().width; bar.style.width = ""; return w; };
 function fitPlayer() {
-  const bar = $("#transport"); bar.classList.remove("tight", "tighter");
-  if (bar.querySelector(".grow").getBoundingClientRect().width >= 1) return;
-  bar.classList.add("tight");
-  bar.classList.toggle("tighter", rowLo(bar) > bar.getBoundingClientRect().width + 0.05);
+  const bar = $("#transport"); bar.classList.remove(...GIVES);
+  for (const how of GIVES) {
+    if (how === "snug" || how === "tight" ? bar.querySelector(".grow").getBoundingClientRect().width >= 1 : rowLo(bar) <= bar.getBoundingClientRect().width + 0.05) return;
+    bar.classList.add(how);
+  }
 }
 new ResizeObserver(fitPlayer).observe($("#transport"));
 
@@ -1448,7 +1526,7 @@ document.addEventListener("keydown", e => {
   if (isText || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "?" && $("#dlgKeys").open) { e.preventDefault(); return $("#dlgKeys").close(); }
   if (e.key === "?" && !document.querySelector("dialog[open]")) { e.preventDefault(); return showKeys(); }
-  if (e.target.id === "vol" && k0(e) !== "m") return;          // on the volume slider only M is ours (arrows/Home/End move it)
+  if (e.target.type === "range" && !/^[m<>]$/i.test(e.key)) return;          // on the sliders only M, < and > are ours (arrows/Home/End move them)
   if (document.querySelector("dialog[open]") && !e.target.closest("dialog")) return;
   if (document.querySelector("dialog[open]")) return;
   const k = e.key;
@@ -1466,6 +1544,7 @@ document.addEventListener("keydown", e => {
   else if (k === "p" || k === "P") jump(-1);
   else if (k === ",") stepFrame(-1);
   else if (k === ".") stepFrame(1);
+  else if (k === "<" || k === ">") speedKey(k === ">" ? 1 : -1, e.repeat);
   else if (k === "i" || k === "I") markClip("a");
   else if (k === "o" || k === "O") markClip("b");
 });
@@ -2266,7 +2345,7 @@ function measureEv() {
   evLo = Math.ceil(probe.getBoundingClientRect().width + gutter);
   probe.remove();
   rootEl.style.setProperty("--ev-min", evLo + "px");
-  bar.classList.add("tight", "tighter"); vidLo = Math.ceil(rowLo(bar)); rootEl.style.setProperty("--vid-lo", vidLo + "px"); fitPlayer();
+  bar.classList.add(...GIVES); vidLo = Math.ceil(rowLo(bar)); rootEl.style.setProperty("--vid-lo", vidLo + "px"); fitPlayer();
   const acts = $("#gameActions"), was = acts.hidden;          // (hidden while no game is open; 12: the header's gap)
   acts.hidden = false; mainLo = Math.max(vidLo, 56 + 12 + Math.ceil(acts.getBoundingClientRect().width)); acts.hidden = was;
 }

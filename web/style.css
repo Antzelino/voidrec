@@ -429,6 +429,29 @@ dialog { will-change: transform; }
 .tighter #vol { width: 37px; }
 #transport.tighter { gap: 6px; }
 .tighter .grow { margin-left: -6px; }
+/* Playback speed (app.js, speedControl): the value, and a slider like the volume's, but its filled part starts at 1x, at two thirds, where a
+   small mark is. Where there is no room for the slider (.snug), the value is a button that shows it above; in the narrowest row
+   (.tightest) both are gone, unless the speed is not 1x: then the value is there in place of the volume, and as wide */
+.speed { display: flex; align-items: center; gap: 4px; flex: none; position: relative; }
+.speed .btn { width: 47px; padding: 0; font-variant-numeric: tabular-nums; }
+.paced > .speed .btn { border-color: var(--accent); color: var(--accent); }
+:not(.snug, .paced) > .speed .btn { background: none; border-color: transparent; cursor: default; }     /* (nothing to go back from) */
+.speedbar { display: flex; }
+.speed input { -webkit-appearance: none; appearance: none; box-sizing: content-box; width: 110px; height: 18px; margin: 0; padding: 0 4px; border-radius: 9px; cursor: pointer; --th: 8px;
+  --track: linear-gradient(to right, #3a3a42 calc(var(--th) / 2 + min(var(--v), 2 / 3) * (100% - var(--th))), var(--accent) 0 calc(var(--th) / 2 + max(var(--v), 2 / 3) * (100% - var(--th))), #3a3a42 0);
+  background: linear-gradient(#77777f, #77777f) calc(4px + var(--th) / 2 + 2 / 3 * (110px - var(--th)) - 1px) 50% / 2px 14px no-repeat; transition: background-color .12s; }
+.speed input:hover:not(:disabled), .kbd .speed input:focus-visible { background-color: rgba(255,255,255,.08); }
+.speed input:disabled { opacity: .5; cursor: default; }
+.speed input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--track); }
+.speed input::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
+.speed input::-moz-range-thumb { width: 8px; height: 14px; border-radius: 3px; background: #eee; border: 0; }
+.speed input::-webkit-slider-thumb { -webkit-appearance: none; width: 8px; height: 14px; border-radius: 3px; background: #eee; border: 0; margin-top: -5px; }
+.speed input:hover:not(:disabled)::-webkit-slider-thumb { transform: scale(1.1); }
+.snug .speed .lbl { display: none; }
+.snug .speedbar { display: none; position: absolute; }
+.snug > .speed.open .speedbar { display: flex; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 7; padding: 7px 8px; background: #0c0c0d; border: 1px solid #55555e; }
+.tightest:not(.paced, .sets) > .speed, .tightest:is(.paced, .sets) #vol { display: none; }
+.tightest :is(#btnPlay, #btnMute) { order: -2; } .tightest > .speed { order: -1; }       /* (exactly where the volume was: nothing else moves) */
 /* Full screen (app.js): the video's column fills the screen. Over the bottom of the picture lies a bar, on a dark fade: the whole game's
    events on a strip, and under it the player's controls - the very same row that is under the video else (#fsbar is no box then) */
 #fsbar { display: contents; }
