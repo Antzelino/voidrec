@@ -224,6 +224,12 @@ every point is answered (fixed, or explained why not).
   "Show in folder" is `explorer /select,"<path>"` with the path always in quotes (unquoted, a comma ends it: This PC opened).
   Not `SHOpenFolderAndSelectItems`: the owner uses File Pilot for folders, and it then opens File Pilot without selecting the
   file and gives up after 20 s (E_ABORT).
+  **A clip's name is its file's name, exactly as typed** (the owner's choice, Dec 2026; until then only letters, digits and . _ -):
+  `check_name` takes whatever Windows allows - also a full stop at the end, since ".mp4" follows - and refuses the rest with a reason
+  (`BadName`); it never changes a name. Typed or pasted, the nine characters Windows refuses do not get into the field (`NOT_IN_NAMES` in
+  app.js), as in Explorer, and `#nameTip` says so at the field, also what the server refuses: it lies over the page, so nothing
+  moves. The whole path is at most 259 characters in Windows' count (an emoji is two; `storage.name_room`), also on a PC set up for longer
+  ones, as this one is: Explorer cannot open those. So any `[ ] % & ' ,` can be in a clip's path: no `glob` with it.
 - `voidrec/filedrag.py` - dragging a clip out of the window as a real file drag (the page cancels its own `dragstart` and
   posts `/api/clips/<id>/drag`; `SHDoDragDrop` on a thread whose input is joined to the window's, while the button is held).
   Copy only, never move. Tests only log it; the real thing needs the real mouse (checked by hand).
@@ -479,7 +485,8 @@ while `VOIDREC_TEST_DESKTOP_LOG` is set (run_all sets it for each test viewer).
 
 Things the automated tests can NOT prove (check by hand): filming the real League window (the `capture` suite films a test
 window; League's own window could behave differently, e.g. exclusive fullscreen), League's real sound (process loopback of the real game; the test uses a stand-in process), loudness, AMD/Intel encoders (only NVENC
-is on this PC), the real League process/API, Copy file and Show in folder (Windows clipboard / Explorer), real champion icons from Riot, audio loudness, the
+is on this PC), the real League process/API, Show in folder (Explorer; Copy file is
+tried for real on a clipboard of its own, `tests/own_clipboard.py`), real champion icons from Riot, audio loudness, the
 tray icon/menu/notifications (a click on a notification, where it pops up or later in the panel: `py tests/check_notification.py`,
 by hand, plays the user with the real mouse in every situation), the real Start-menu entry and start-up entry, how the app window looks on the taskbar.
 

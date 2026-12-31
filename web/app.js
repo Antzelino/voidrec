@@ -15,8 +15,8 @@ async function api(path, opts = {}) {
   if (o.body && typeof o.body !== "string") { o.body = JSON.stringify(o.body); o.headers["Content-Type"] = "application/json"; }
   const r = await fetch(path, o);
   let data = null; try { data = await r.json(); } catch {}
-  // (folder: this failed because the games or the clips folder cannot be opened, see showAway)
-  if (!r.ok) throw Object.assign(new Error((data && data.error) || `${path} -> ${r.status}`), {folder: (data && data.folder) || null});
+  // (folder: this failed because the games or the clips folder cannot be opened, see showAway; field: what was typed there is refused)
+  if (!r.ok) throw Object.assign(new Error((data && data.error) || `${path} -> ${r.status}`), {folder: (data && data.folder) || null, field: data && data.field});
   return data;
 }
 
@@ -1332,10 +1332,12 @@ async function createClip() {
   const typed = $("#cpName").value;
   const sel = $("#cpQuality").value;
   const quality = sel === "custom" ? "size:" + (parseFloat($("#cpCustom").value) || 10) : sel;
-  $("#cpStatus").hidden = false; $("#cpFill").style.width = "0%"; $("#cpMsg").textContent = "Starting...";
-  S.lastJob = {state: "queued"}; renderClipPanel(true);
+  S.lastJob = {state: "queued"}; renderClipPanel(true); hideNameTip();
+  // (not at once: for a name that is refused, the panel would jump. Only a drive that has to wake up takes longer than this)
+  const starting = () => { $("#cpStatus").hidden = false; $("#cpFill").style.width = "0%"; $("#cpMsg").textContent = "Starting..."; }, slow = setTimeout(starting, 300);
   try {
     const {jobId} = await api("/api/clips", {method: "POST", body: {gameId: S.cur.id, start: toV(mine.a), end: toV(mine.b), name: $("#cpName").value, quality}});
+    clearTimeout(slow); starting();
     for (;;) {
       await sleep(400);
       const j = await api(`/api/jobs/${jobId}`); S.lastJob = j;
@@ -1355,7 +1357,11 @@ async function createClip() {
       }
       if (j.state === "error") { $("#cpMsg").textContent = "Failed: " + j.error; toast(j.error, true); S.lastJob = null; break; }
     }
-  } catch (e) { $("#cpMsg").textContent = "Failed: " + e.message; toast(e.message, true); S.lastJob = null; }
+  } catch (e) {
+    clearTimeout(slow); S.lastJob = null; $("#cpStatus").hidden = e.field === "name";
+    if (e.field === "name") nameRefused($("#cpName"), e.message);
+    else { $("#cpMsg").textContent = "Failed: " + e.message; toast(e.message, true); }
+  }
   renderClipPanel(true);
 }
 async function copyClip(id, btn) {
@@ -1370,6 +1376,65 @@ async function copyClip(id, btn) {
     btn.copiedTimer = setTimeout(() => btn.classList.remove("back"), 500);
   }, 1600);
 }
+
+/* ============================================================ typing a clip's name
+   It is the name of the clip's file, so it can be whatever Windows allows in one. What Windows does not allow is not taken, as
+   when a file is renamed in Explorer, and a small message at the field says so: it lies over the page (nothing moves for it) and
+   goes away by itself, or with the next key that is taken. */
+const NOT_IN_NAMES = /[\\/:*?"<>|\x00-\x1f]/g;       // (NOT_ALLOWED in clips.py, which has the last word)
+const nameTip = $("#nameTip"), nameTipMoves = new ResizeObserver(() => placeNameTip());
+let nameTipAt = null, nameTipTimer = null;
+function placeNameTip() {        // under the field, or above it where the window ends
+  if (!nameTipAt) return;
+  const f = nameTipAt.getBoundingClientRect(), t = nameTip.getBoundingClientRect();
+  if (!f.width) return hideNameTip();                 // (the panel or the dialog was closed)
+  nameTip.style.left = clamp(f.left, 8, Math.max(8, rootEl.clientWidth - t.width - 8)) + "px";
+  nameTip.style.top = (f.bottom + 4 + t.height <= rootEl.clientHeight - 4 ? f.bottom + 4 : f.top - 4 - t.height) + "px";
+}
+function hideNameTip() {
+  clearTimeout(nameTipTimer); nameTipMoves.disconnect(); nameTipAt = null;
+  if (nameTip.matches(":popover-open")) nameTip.hidePopover();
+}
+function showNameTip(box, message, stay = false) {
+  hideNameTip();
+  (box.closest("dialog") || document.body).append(nameTip);        // (what is outside an open dialog is not read out loud)
+  nameTip.innerHTML = message; nameTip.showPopover();
+  nameTipAt = box; placeNameTip(); nameTipMoves.observe(box);
+  if (!stay) nameTipTimer = setTimeout(hideNameTip, 5000);
+}
+// Voidrec does not take the whole name: back to the field, with the reason at it until something is typed
+function nameRefused(box, why) {
+  if (!box.offsetWidth) return toast(why, true);      // (the panel or the dialog was closed meanwhile)
+  box.focus(); showNameTip(box, esc(why), true);
+}
+function sayNotTaken(box, chars, pasted) {
+  const all = [...new Set(chars)], seen = all.filter(c => c >= " ").map(c => `<b>${esc(c)}</b>`).join(" ");
+  const what = [seen, all.some(c => c < " ") && "invisible characters"].filter(Boolean).join(" or ");
+  showNameTip(box, `Windows doesn't allow ${what} in a file name` + (pasted ? `, so ${all.length > 1 ? "they were" : "it was"} left out.` : "."));
+}
+for (const box of [$("#cpName"), $("#dcName")]) {
+  // typed or pasted: stopped before it is in the field, so the cursor, what is selected and Ctrl+Z stay as they are
+  box.addEventListener("beforeinput", e => {
+    if (e.data == null || !e.cancelable) return;
+    const text = e.data.replace(/[\t\r\n]+/g, " "), bad = text.match(NOT_IN_NAMES);      // (the browser does that with new lines itself)
+    if (text === e.data && !bad) return;
+    e.preventDefault();
+    const rest = text.replace(NOT_IN_NAMES, "");
+    if (rest) document.execCommand("insertText", false, rest);
+    if (bad) sayNotTaken(box, bad, text.length > 1);
+  });
+  // an input method (Korean, Japanese...) cannot be stopped while it puts its text together: looked at when that is done
+  const check = () => {
+    const bad = box.value.match(NOT_IN_NAMES);
+    if (!bad) return hideNameTip();
+    for (let i; (i = box.value.search(NOT_IN_NAMES)) >= 0;) box.setRangeText("", i, i + 1, "preserve");
+    sayNotTaken(box, bad, true);
+  };
+  box.addEventListener("input", e => { if (!e.isComposing) check(); });
+  box.addEventListener("compositionend", check);
+  box.addEventListener("blur", hideNameTip);
+}
+window.addEventListener("resize", placeNameTip);
 
 /* ============================================================ sidebar: tabs, clips */
 function showTab(name) {
@@ -1473,7 +1538,7 @@ for (const type of ["lostpointercapture", "fullscreenchange"]) clipVideo.addEven
 // renaming a clip, in the dialog: the title turns into a text field
 function endRename() {
   const typing = $("#dcForm").contains(document.activeElement);
-  $("#dcForm").hidden = true; $("#dcTitle").hidden = false; $("#dcRename").hidden = false; $("#dcMsg").textContent = "";
+  $("#dcForm").hidden = true; $("#dcTitle").hidden = false; $("#dcRename").hidden = false; hideNameTip();
   if (typing) (html.classList.contains("kbd") ? $("#dcRename") : $("#dlgClip")).focus();   // (it would be lost with the field)
 }
 $("#dcRename").onclick = () => {
@@ -1487,16 +1552,17 @@ $("#dcForm").onsubmit = async e => {
   const id = openClipId, name = $("#dcName").value.trim(), v = $("#dcVideo");
   if (!name || name === $("#dcTitle").textContent) return endRename();
   const at = v.currentTime, playing = !v.paused;
+  hideNameTip(); v.style.height = v.getBoundingClientRect().height + "px";    // (the window keeps its size while there is no video)
   v.pause(); v.removeAttribute("src"); v.load();   // Windows cannot rename a file that is being played
   await sleep(250);
   try {
     const c = await api(`/api/clips/${enc(id)}/rename`, {method: "POST", body: {name}});
     if (openClipId === id) { $("#dcTitle").textContent = c.name; endRename(); }
     await loadClips();
-  } catch (err) { $("#dcMsg").textContent = err.message; }
+  } catch (err) { openClipId === id ? nameRefused($("#dcName"), err.message) : toast(err.message, true); }
   if (openClipId === id && $("#dlgClip").open) {   // back to where you were
     v.src = `/api/clips/${enc(id)}/video`;
-    v.addEventListener("loadedmetadata", () => { v.currentTime = at; if (playing) v.play().catch(() => {}); }, {once: true});
+    v.addEventListener("loadedmetadata", () => { v.style.height = ""; v.currentTime = at; if (playing) v.play().catch(() => {}); }, {once: true});
   }
 };
 // drag a clip into a chat, a folder, anywhere that takes a file. A page can only drag a download (which only folders
@@ -1507,7 +1573,7 @@ $("#clist").addEventListener("dragstart", e => {
   if (c) api(`/api/clips/${enc(c.id)}/drag`, {method: "POST"}).catch(err => toast(err.message, true));
 });
 $("#dcClose").onclick = () => $("#dlgClip").close();
-$("#dlgClip").addEventListener("close", () => { const v = $("#dcVideo"); v.pause(); v.removeAttribute("src"); v.load(); });
+$("#dlgClip").addEventListener("close", () => { const v = $("#dcVideo"); v.pause(); v.removeAttribute("src"); v.load(); v.style.height = ""; });
 $("#dcFolder").onclick = () => openClipId && api(`/api/clips/${enc(openClipId)}/reveal`, {method: "POST"}).catch(e => toast(e.message, true));
 $("#dcCopy").onclick = () => copyClip(openClipId, $("#dcCopy"));
 $("#dcDelete").onclick = () => openClipId && deleteClip(openClipId);

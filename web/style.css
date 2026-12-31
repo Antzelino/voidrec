@@ -300,11 +300,10 @@ dialog { will-change: transform; }
 #dlgAsk { width: min(420px, 94vw); }
 #askText { padding: 14px; }
 #dlgClip video { width: 100%; max-height: 62vh; background: #000; display: block; }
-#dlgClip .dlg-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#dlgClip .dlg-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }   /* (pre: also two spaces in a row, as the file has them) */
 #dcForm { display: flex; flex: 8; gap: 8px; align-items: center; }
 #dcForm[hidden] { display: none; }
 #dcName { flex: 1; min-width: 0; }
-#dcMsg:not(:empty) { color: #ee8a85; padding: 0 14px 8px; }
 #dcMeta { padding: 8px 14px; }
 .st-grid, .inst-grid { padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 140px); overflow: auto; }   /* (140: title bar, Save bar, a margin) */
 .st-grid input.wide { width: 100%; }
@@ -335,6 +334,11 @@ dialog { will-change: transform; }
 
 #toast { position: fixed; inset: auto 16px 16px auto; margin: 0; color: var(--text); background: #0c0c0d; border: 1px solid #55555e; padding: 8px 14px; z-index: 50; max-width: min(420px, 100vw - 32px); }
 #toast.bad { border-color: var(--danger); }
+#toast, #askText { overflow-wrap: anywhere; }   /* (a clip's name can be long and without a space) */
+/* at the field of a clip's name: what Windows does not allow in it (app.js placeNameTip) */
+#nameTip { position: fixed; inset: auto; margin: 0; width: max-content; max-width: min(420px, 100vw - 16px); color: var(--text); background: #0c0c0d;
+           border: 1px solid var(--accent); padding: 4px 8px; font-size: 12px; line-height: 1.35; font-weight: 400; overflow-wrap: anywhere; pointer-events: none; }
+#nameTip b { font-family: var(--mono); font-weight: 600; }
 
 /* ---------- v2.1 additions ---------- */
 /* champion / entity icons: a square tile whose size depends on where it is shown */
@@ -519,7 +523,7 @@ body.dragging.dy, body.dragging.dy * { cursor: row-resize !important; }
 .panel.measure { position: fixed; left: 0; top: 0; visibility: hidden; width: max-content; height: auto; flex: none; }
 .panel.measure .list { overflow: visible; flex: none; }
 .panel.measure .clipitem .champ { max-width: 10ch; }
-.clipitem .champ { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clipitem .champ { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .clipitem .sub { white-space: nowrap; }
 .clipitem > div { min-width: 0; }
 /* (also the rows that a search has hidden: the column must not change its width while you type) */

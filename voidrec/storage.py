@@ -61,6 +61,19 @@ def plain_name(s) -> bool:
     return bool(s) and s not in (".", "..") and s == Path(s).name
 
 
+def utf16_len(s) -> int:
+    """The length of a name or path in Windows' own count: an emoji is two."""
+    return len(str(s).encode("utf-16-le", "surrogatepass")) // 2
+
+
+def name_room(folder) -> int:
+    """How long the name of a file in this folder can be, with its extension: the whole path at most 259 characters. A PC can be
+    set up for longer ones, but Explorer and many programs that are given a clip still cannot open them. (A folder that leaves
+    no room for a name at all is in use on such a PC: then the limit is a file name's own.)"""
+    room = 259 - utf16_len(folder) - 1
+    return min(room, 255) if room >= 40 else 255
+
+
 def same_folder(a, b) -> bool:
     return bool(a) and bool(b) and os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
 

@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .ffmpegutil import find_ffmpeg, probe, run_ffmpeg
-from .storage import CLIPS_DB, MOVING, VideoFolder, find_game, library_path, open_folder, plain_name
+from .storage import CLIPS_DB, MOVING, VideoFolder, find_game, library_path, name_room, open_folder, plain_name, utf16_len
 from .util import log, read_json, test_desktop, write_json_atomic
 from .winsys import recycle
 
@@ -33,15 +33,43 @@ class ClipError(Exception):
     pass
 
 
+class BadName(ClipError):
+    """The clip cannot have the name that was typed: the message says why (the page shows it at the field)."""
+
+
 def clips_dir(cfg) -> Path:
     return open_folder(cfg["clips_dir"])
 
 
-def safe_name(s: str) -> str:
-    """Letters/digits of any language, spaces and . _ - only (safe as a Windows file name)."""
-    s = re.sub(r"[^\w .\-]", "", s or "", flags=re.UNICODE)
-    s = re.sub(r"\s+", " ", s).strip(" .")
-    return s[:80]
+# A clip's name is its file's name, so it can be whatever Windows allows in one: any language, emoji, ' & % # [ ] and so on.
+# These it does not (the page does not take them in the first place: NOT_IN_NAMES in app.js)
+NOT_ALLOWED = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+# ... nor the names it keeps for devices, whatever follows after a full stop: "con.mp4" is the console, not a file
+DEVICE = re.compile(r"(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[1-9\u00b9\u00b2\u00b3]) *(\.|$)", re.IGNORECASE)
+
+
+def check_name(name, folder) -> str:
+    """The name as it was typed, only without spaces around it ("" = none was typed). Raises BadName if a clip in this
+    folder cannot be called that; nothing is ever left out or replaced. (A full stop at the end is fine: the file's name
+    goes on with ".mp4".)"""
+    s = str(name or "").strip()
+    bad = list(dict.fromkeys(NOT_ALLOWED.findall(s)))
+    if bad:
+        seen = " ".join(c for c in bad if c >= " ")
+        what = seen + (" or " if seen else "") + "invisible characters" if min(bad) < " " else seen
+        raise BadName(f"Windows doesn't allow {what} in a file name.")
+    if DEVICE.match(s):
+        raise BadName(f'Windows doesn\'t allow a file called "{s}".')
+    if s and not s.strip(". "):
+        raise BadName("A name needs more than full stops.")
+    try:
+        s.encode("utf-8")
+    except UnicodeEncodeError:            # (half an emoji)
+        raise BadName("One of the characters in that name is broken. Type the name again.")
+    over = utf16_len(s) + len(".mp4") - name_room(folder)
+    if over > 0:
+        raise BadName(f"That name is {over} character{'' if over == 1 else 's'} too long for a file in your clips folder.")
+    return s
 
 
 # A clip is <clips folder>/<name>.mp4. Its record (<data>/library/clips/<id>.json) and thumbnail (.jpg) are in Voidrec's
@@ -207,11 +235,12 @@ def _encode(src, out, ss, dur, quality, info, progress):
             run_ffmpeg([*common_in, *enc, "-pass", "2", *tail], total_seconds=dur,
                        on_progress=lambda p: progress(0.4 + 0.6 * p))
         finally:
-            for p in out.parent.glob(out.name + ".pass*"):
-                try:
-                    p.unlink()
-                except OSError:
-                    pass
+            for p in out.parent.iterdir():       # (not glob: it takes [ ] in a name for a pattern)
+                if p.name.startswith(log_base.name):
+                    try:
+                        p.unlink()
+                    except OSError:
+                        pass
         size = out.stat().st_size
         if size <= target or attempt == 1:
             return size > target  # True = still over the target
@@ -240,13 +269,15 @@ def _run_job(job, cfg, src, game, start, end, name, quality, fps):
             players = game.get("players") or []
             champ = players[me]["champion"] if me is not None and me < len(players) else ""
             stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-            base = safe_name(name) or safe_name(f"{champ} {stamp}") or stamp
+            base = name or f"{NOT_ALLOWED.sub('', champ)} {stamp}".strip()
             stem, n = base, 2
             while (d / f"{stem}.mp4").exists():
+                while utf16_len(f"{base} ({n}).mp4") > name_room(d):       # (a very long name gives up its end for the number)
+                    base = base[:-1]
                 stem = f"{base} ({n})"
                 n += 1
             mp4, cid = d / f"{stem}.mp4", uuid.uuid4().hex[:12]
-            part = d / f"{stem}.part"
+            part = d / f"{cid}.part"      # (not the name: ffmpeg's helper files make it up to 23 characters longer)
             try:
                 over = _encode(src, part, ss, dur, quality, info, lambda p: job.__setitem__("progress", round(p, 3)))
                 os.replace(part, mp4)
@@ -279,6 +310,7 @@ def start_clip(cfg, game_id, start, end, name, quality) -> str:
         raise ClipError("Your videos are being moved to the new folder - make the clip when that is done.")
     if not find_ffmpeg():
         raise ClipError("ffmpeg was not found - restart Voidrec (Quit in its tray menu, then start it again): it installs a copy automatically.")
+    name = check_name(name, cfg["clips_dir"])
     lib = library_path(cfg)
     game = find_game(lib, game_id)
     if not game:
@@ -344,13 +376,13 @@ def rename_clip(cfg, cid: str, name: str) -> dict:
     if not files:
         raise ClipError("clip not found")
     mp4 = files[0]
-    stem = safe_name(name)
+    stem = check_name(name, mp4.parent)
     if not stem:
-        raise ClipError("Type a name with letters or numbers.")
+        raise BadName("Type a name.")
     new = mp4.with_name(f"{stem}.mp4")
     if new.name != mp4.name:
         if new.exists() and not os.path.samefile(new, mp4):     # (changing only upper/lower case is fine)
-            raise ClipError(f'There is already a file called "{new.name}".')
+            raise BadName(f'There is already a file called "{new.name}".')
         for attempt in range(6):
             try:
                 os.rename(mp4, new)

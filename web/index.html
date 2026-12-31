@@ -147,7 +147,7 @@
       <button id="cpClose" class="btn sm" title="Close this panel without making a clip"><span class="t">Close</span></button>
     </div>
     <div class="cp-row">
-      <label>Name <input autocomplete="off" id="cpName" placeholder="optional" size="22"></label>
+      <label>Name <input autocomplete="off" spellcheck="false" id="cpName" placeholder="optional" size="22"></label>
       <label>Quality
         <select id="cpQuality">
           <option value="balanced">Balanced</option>
@@ -173,12 +173,11 @@
 
 <dialog id="dlgClip">
   <div class="dlg-head"><b id="dcTitle"></b><button class="btn sm" id="dcRename" title="Give this clip, and its file, a new name"><span class="t">Rename</span></button>
-    <form id="dcForm" autocomplete="off" hidden><input id="dcName" autocomplete="off" spellcheck="false" maxlength="80" aria-label="New name">
+    <form id="dcForm" autocomplete="off" hidden><input id="dcName" autocomplete="off" spellcheck="false" aria-label="New name">
       <button class="btn sm primary" type="submit"><span class="t">Save</span></button><button class="btn sm" type="button" id="dcCancel"><span class="t">Cancel</span></button></form>
     <span class="grow"></span><button class="btn sm" id="dcClose"><span class="t">Close</span></button></div>
   <video id="dcVideo" controls disablepictureinpicture></video>
   <div class="sub" id="dcMeta"></div>
-  <div class="sub" id="dcMsg" role="alert"></div>
   <div class="dlg-foot">
     <button class="btn" id="dcFolder"><span class="t">Show in folder</span></button>
     <button class="btn icbtn" id="dcCopy"><span class="swap"><span><span class="t">Copy file</span></span><span><span class="t">Copied</span></span></span></button>
@@ -311,6 +310,7 @@
 
 <!-- a "popover": drawn above everything, also above an open dialog and the dark layer behind it -->
 <div id="toast" popover="manual"></div>
+<div id="nameTip" popover="manual" role="alert"></div>
 <script src="/static/app.js"></script>
 </body>
 </html>

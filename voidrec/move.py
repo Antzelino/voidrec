@@ -22,7 +22,8 @@ from pathlib import Path
 
 from . import status
 from .config import DATA, load_config, resolve, update_config
-from .storage import CLIPS_DB, GAMES_DB, MOVING, _cache, game_record_path, iter_games, same_folder, save_game
+from .storage import (CLIPS_DB, GAMES_DB, MOVING, _cache, game_record_path, iter_games, name_room, same_folder, save_game,
+                      utf16_len)
 from .util import log, read_json, write_json_atomic
 
 RESERVE = 1_000_000_000          # room left over on the new drive afterwards (about one game)
@@ -128,6 +129,10 @@ def _place(item: dict, taken: set) -> None:
                 item["how"] = "there"          # already in the new folder: only the original goes
                 break
         name, n = f"{stem} ({n}){ext}", n + 1
+    over = utf16_len(name) - name_room(folder)
+    if over > 0:
+        raise MoveError(f'the name of "{src.stem}" is {over} character{"" if over == 1 else "s"} too long for that folder - '
+                        "give it a shorter name first")
     taken.add(name.lower())
     item["dst"] = str(dst)
 
@@ -228,8 +233,14 @@ def _retry(action, what: str):
             time.sleep(0.4)
 
 
+def _part(dst: Path) -> Path:
+    """What the copy is called until it is complete. A long name gives up its end for it, so that the path still fits."""
+    long = utf16_len(dst.name + PART) > name_room(dst.parent)
+    return dst.with_name((dst.name[:-len(PART)] if long else dst.name) + PART)
+
+
 def _copy(src: Path, dst: Path) -> None:
-    part = dst.with_name(dst.name + PART)
+    part = _part(dst)
     with open(src, "rb") as fi, open(part, "wb") as fo:
         while True:
             if not _idle():           # a game started: let it have the drive
@@ -256,7 +267,7 @@ def _undo(items: list) -> None:
             if it.get("how") == "rename" and dst.is_file() and not src.exists():
                 _retry(lambda: os.rename(dst, src), f"move {dst.name} back")
             elif it.get("how") == "copy":      # (the new folder had no file of that name: a copy there is ours)
-                dst.with_name(dst.name + PART).unlink(missing_ok=True)
+                _part(dst).unlink(missing_ok=True)
                 if dst.is_file() and src.is_file():
                     dst.unlink()
         except Exception as e:

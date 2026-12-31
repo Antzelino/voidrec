@@ -578,10 +578,49 @@ ok((icons.CACHE / "champion" / "Lux.png").is_file() and (icons.CACHE / "game" / 
 
 # ---------------------------------------------------------------- "Show in folder" with a comma in the path
 # (Explorer takes a comma as the end of the path: "X:\Videos, games\a.mp4" opened This PC, nothing selected. In quotes,
-# measured on this PC, the folder opens with the file selected - also with spaces, commas, ; = ' % ( ) in the names.)
+# measured on this PC, the folder opens with the file selected - also with spaces, commas, ; = ' % ( ) in the names,
+# and [ ] { } & # ~ ` @ "%TEMP%", other languages, emoji, a full stop at the end, and a path of 259 characters.)
 from voidrec import clips as clips_mod      # noqa: E402
 ok(clips_mod.reveal_command(r"X:\Videos, games\clips\Penta, finally.mp4") == r'explorer /select,"X:\Videos, games\clips\Penta, finally.mp4"',
    "Show in folder: Explorer gets the whole path in quotes, commas and all")
+
+# ---------------------------------------------------------------- a clip's name: everything Windows allows in a file's name, and
+# nothing else (the letters-and-digits rule it had until Dec 2026 made "KaiSa ChoGath 2v5" of "Kai'Sa & Cho'Gath (2v5)")
+NASTY = "100% [real] & Kai'Sa's (2v5) #1, very; long! = {ok} ~ `x` @ \u00e9 \ud55c\uad6d \U0001f600"
+NAMES = PROJ / "names, 100% [x] & y"
+NAMES.mkdir()
+
+
+def refused(name, folder=NAMES):
+    try:
+        clips_mod.check_name(name, folder)
+    except clips_mod.BadName as e:
+        return str(e)
+
+
+for name in (NASTY, "-y", "%03d", "%TEMP%", "Wait for it...", ".hidden", "a  b", "Con air", "com0", "Console", "\uff1f\uff1a", "\u200bx\x7f"):
+    f = NAMES / f"{clips_mod.check_name(name, NAMES)}.mp4"
+    f.write_bytes(b"x")
+    ok(f.stem == name and f.name in os.listdir(NAMES), f"clip name: {ascii(name)} is kept as it is, and Windows makes that file")
+ok(clips_mod.check_name("  Penta \n", NAMES) == "Penta" and clips_mod.check_name(None, NAMES) == clips_mod.check_name("  ", NAMES) == "", "clip name: spaces around it are dropped")
+wrong = {c: refused(f"a{c}b") for c in '\\/:*?"<>|'}
+ok(all(m == f"Windows doesn't allow {c} in a file name." for c, m in wrong.items()), f"clip name: each character Windows refuses is refused, and named: {wrong}")
+ok(refused("a/b?c/d") == "Windows doesn't allow / ? in a file name." and refused("a\tb") == "Windows doesn't allow invisible characters in a file name."
+   and refused("a:\0") == "Windows doesn't allow : or invisible characters in a file name.", "clip name: several at once, and invisible ones")
+devices = ["con", "CON", "Nul", "prn", "aux", "com1", "LPT9", "com\u00b9", "conin$", "con.nice", "nul .x"]
+ok(all("doesn't allow a file called" in (refused(n) or "") for n in devices), f"clip name: not the names Windows keeps for devices: {[n for n in devices if not refused(n)]}")
+ok(refused("...") and refused("a\ud83d"), f"clip name: nor only full stops, nor half an emoji: {refused('...')} / {refused(chr(97) + chr(0xd83d))}")
+room = 259 - len(str(NAMES)) - 1 - len(".mp4")
+ok(not refused("x" * room) and not refused("\U0001f600" * (room // 2)) and "is 1 character too long" in refused("x" * (room + 1)) and "is 2 characters too long" in refused("x" * room + "\U0001f600"),
+   f"clip name: as long as the whole path can be, an emoji counts for two: {refused('x' * (room + 1))}")
+ok(not refused("x" * 200, "X:\\" + "d" * 280) and refused("x" * 252, "X:\\" + "d" * 280) and refused("x" * 252, "X:\\"), "clip name: never longer than a file's name can be")
+longest = NAMES / ("x" * room + ".mp4")
+longest.write_bytes(b"x")
+# Copy file with such names, for real, on a clipboard of its own (the owner's is left alone)
+files = [str(f.resolve()) for f in NAMES.iterdir()]
+r = subprocess.run([sys.executable, str(Path(__file__).with_name("own_clipboard.py")), *files], capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL)
+got = json.loads(r.stdout) if r.returncode == 0 else r.stderr[-500:]
+ok(got == [[f] for f in files] and str(longest) in files, f"Copy file: another program gets exactly that file, whatever its name ({len(files)} names)" + ("" if got == [[f] for f in files] else f": {got}"))
 
 # ---------------------------------------------------------------- the viewer hears of the recorder's changes at once
 # (it asked every 3 s: a game that was just saved took up to 3 s to show up)

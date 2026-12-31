@@ -36,8 +36,8 @@ def game(lib: Path, gid: str, with_video=True) -> None:
                "video": {"file": v.name, "size": v.stat().st_size, "offset": 1.0} if v else None})
 
 
-def clip(folder: Path, cid: str, name: str) -> None:
-    v = video(folder, f"{name}.mp4", 40_000)
+def clip(folder: Path, cid: str, name: str, size=40_000) -> None:
+    v = video(folder, f"{name}.mp4", size)
     CLIPS_DB.mkdir(parents=True, exist_ok=True)
     (CLIPS_DB / f"{cid}.json").write_text(json.dumps({"id": cid, "name": name, "file": v.name, "bytes": v.stat().st_size,
                                                        "createdAt": f"2026-12-0{len(cid)}T10:00:00"}), encoding="utf-8")
@@ -208,6 +208,32 @@ half.write_bytes(src.read_bytes())
 move.JOURNAL.write_text(json.dumps({"phase": "delete", "updates": {}, "items": [{"src": str(src), "dst": str(half), "how": "copy"}]}))
 move.recover()
 ok(not src.exists() and half.is_file(), "after the switch, the originals left over are deleted (their copies are complete)")
+
+# ---------------------------------------------------------------- clips with difficult and with long names
+F = PROJ / "clips, 100% [x] & y"
+LONG = "x" * (259 - len(str(F)) - 1 - len(".mp4"))        # (as long as the whole path can be)
+NASTY = "100% [real] & Kai'Sa's (2v5) #1, very; long! = {ok} ~ `x` @ é 한국 😀"
+config.update_config({"clips_dir": str(F)})
+clip(F, "nasty", NASTY, 40_001)          # (sizes of their own: a clip that is not under its name is looked for by its size)
+clip(F, "long", LONG, 40_002)
+G = PROJ / "other drive" / "ggggggg"
+assert len(str(G)) == len(str(F))         # (so that the long name just fits there too)
+halves = []
+real_part = move._part
+move._part = lambda dst: halves.append(real_part(dst)) or halves[-1]
+move._device = lambda p: 2 if "other drive" in str(p) else 1
+move.start(cfg(), None, str(G))
+st = finish()
+ok(st["state"] == "done" and sorted(f.stem for f in G.glob("*.mp4")) == sorted([NASTY, LONG]) and not list(G.glob("*" + move.PART)),
+   f"copied to another drive under the same names: {st['state']} {st.get('error')}")
+ok(len(halves) == 2 and max(len(str(h)) for h in halves) <= 259 and all(h.name.endswith(move.PART) for h in halves),
+   f"... and no half copy had a path too long for Windows: {sorted(len(str(h)) for h in halves)}")
+deep = G / ("d" * 20)
+move.start(cfg(), None, str(deep))
+st = finish()
+ok(st["state"] == "error" and "21 characters too long for that folder" in st["error"] and "Nothing was moved" in st["error"]
+   and cfg()["clips_dir"] == str(G) and len(list(G.glob("*.mp4"))) == 2, f"a folder where a name does not fit any more: it says so, and nothing moves: {str(st.get('error'))[-120:]}")
+move._device, move._part = real_device, real_part
 
 # ---------------------------------------------------------------- a game whose folder was changed while it was recorded
 from voidrec import session                # noqa: E402

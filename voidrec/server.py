@@ -36,9 +36,9 @@ def cfg():
     return load_config()
 
 
-def err(msg, code=400):
+def err(msg, code=400, **more):
     log(f"Viewer: {request.method} {request.path} was refused ({code}): {msg}")
-    return jsonify({"error": msg}), code
+    return jsonify({"error": msg, **more}), code
 
 
 # ---------------------------------------------------------------- safety
@@ -303,6 +303,8 @@ def api_make_clip():
     try:
         jid = clipmod.start_clip(cfg(), b.get("gameId"), b.get("start"), b.get("end"), b.get("name", ""),
                                  b.get("quality", "balanced"))
+    except clipmod.BadName as e:
+        return err(str(e), field="name")
     except clipmod.ClipError as e:
         return err(str(e))
     return jsonify({"jobId": jid})

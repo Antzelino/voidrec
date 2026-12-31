@@ -31,7 +31,7 @@ info = probe(src)
 
 
 def clip(quality, length=LENGTH):
-    out = PROJ / "out" / "clip.part"
+    out = PROJ / "out" / "100% [no cheats] %d -y é.part"     # (a name that is also a pattern: the helper files were left behind)
     over = clips._encode(src, out, START, length, quality, info, lambda p: None)
     size, i = out.stat().st_size / 1e6, probe(out)
     out.unlink()
