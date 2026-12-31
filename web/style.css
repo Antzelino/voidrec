@@ -361,6 +361,28 @@ dialog { will-change: transform; }
 .item.game .r2 { display: flex; gap: 8px; align-items: center; margin-top: 1px; }
 .item.game .badge { white-space: nowrap; flex: none; }
 .item.game .r2 .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* History by day: the day's heading stays at the top while its games are scrolled. The fade there begins under it, and the
+   next day's heading, which pushes it out, lies over the fade */
+#p-games { --day-h: 29px; }
+.dayhead { position: sticky; top: 0; z-index: 5; height: var(--day-h); line-height: 28px; display: flex; gap: 8px; align-items: baseline; padding: 0 12px; white-space: nowrap;
+  background: var(--panel); border-bottom: 1px solid var(--line); }
+.dayhead b { font-weight: 600; }
+.wl { margin-left: auto; padding-left: 12px; color: var(--muted); font-size: 12px; }
+.dayhead .res, #findSaid .res { font-size: 12px; }
+#p-games.fades::before { top: var(--day-h); }
+#p-games.fades::after { z-index: 6; }
+#glist .item { scroll-margin-top: var(--day-h); }   /* (scrolled into view: not under the heading) */
+
+/* the search box over History and Clips, with its x inside */
+#find > div:first-child { position: relative; display: flex; }
+#findText { width: 100%; padding-right: 24px; }
+#findText:disabled::placeholder { color: #5c5c63; }
+#findX { position: absolute; right: 1px; top: 1px; width: 22px; height: 22px; padding: 0; display: grid; place-items: center; background: none; border: 0; border-radius: 3px; color: var(--muted); cursor: pointer; }
+#findX:hover { color: var(--text); }
+#findX svg { width: 10px; height: 10px; }
+#findSaid { overflow-wrap: anywhere; }
+.item.none { overflow-wrap: anywhere; border-bottom: 0; }
+
 #titleIcon { display: flex; align-items: center; }
 #titleIcon:empty { display: none; }
 #gameHead { align-items: center; }
@@ -500,4 +522,7 @@ body.dragging.dy, body.dragging.dy * { cursor: row-resize !important; }
 .clipitem .champ { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .clipitem .sub { white-space: nowrap; }
 .clipitem > div { min-width: 0; }
+/* (also the rows that a search has hidden: the column must not change its width while you type) */
+.panel.measure .day[hidden] { display: block !important; }
+.panel.measure .item[hidden] { display: flex !important; }
 .panel.measure .item.sub { width: 0; padding: 0; overflow: hidden; border: 0; }

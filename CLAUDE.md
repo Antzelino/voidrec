@@ -312,6 +312,18 @@ every point is answered (fixed, or explained why not).
 - The page's frame loop (`tick` in app.js: playhead, highlighted event, clock) runs at every frame only while the video plays,
   seeks or is dragged, else every 250 ms; `wake()` starts frames. (At every frame always, the window cost ~1.5% of a core just
   being on screen.) The History list is rebuilt only when its rows changed (rebuilt every 10 s, it ate clicks).
+- **History by day, and the search box** (Dec 2026, the owner's choices). A day is the calendar date a game started on, midnight to
+  midnight in local time - not "the evening before" for a game after midnight, which was offered. What is zero is left out of "2 won · 4
+  lost", so a day of only games without a result says nothing. The rows have no date of their own. The day's heading stays at the top
+  (`--day-h`), the list's fade begins under it.
+  The box (`#find`) is one for both tabs, and a filter: no ranking, the list keeps its order. `search()` in app.js is all of the
+  matching, pure (`searchable()` = what a game or clip can be found by); `test_history.py` has a table of what each word must find,
+  and all champions' names. A word fits what *starts* with it, never the middle; only my own champion counts. Where a word can mean
+  several things the likeliest wins (champion of just that name > start of a champion's > a whole other word > the start of one): "ma"
+  would otherwise show every game, because of Mayhem. The one slip that is allowed (4+ letters, only when nothing fits) is kept
+  strict: looser, and a name written right, of a champion never played, brought up another one (Lee Sin for "sion").
+  Rows that do not fit are `hidden`, not taken away: nothing is made anew while typing, and the column's smallest width, measured
+  with them (`.panel.measure`), does not change. A game that was just saved and would be hidden clears the search.
 - The window behaves like an app: `app.js` blocks the browser's right-click menu, shortcuts (except copy/paste/select/undo, zoom,
   F5), dragging (except clips) and drops; `winsys.prepare_window_profile` turns off Edge's selection pop-up in the window's profile.
 - The viewer has no native video controls (own Play/Mute/volume). Volume never affects exports.

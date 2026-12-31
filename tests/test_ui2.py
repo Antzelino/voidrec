@@ -114,7 +114,7 @@ with sync_playwright() as p:
        "a small keyboard button sits in the player controls")
     pg.click("#btnKeys"); pg.wait_for_selector("#dlgKeys[open]")
     keys = pg.inner_text("#dlgKeys").lower()     # (the headings are written in capitals)
-    ok(all(w.lower() in keys for w in ("Shortcuts", "Timeline", "Clips and playback", "Shift", "Wheel", "Space", "Clip the highlighted event", "Full screen", "Next / previous event")), "it lists what the mouse and the keys do, in two groups")
+    ok(all(w.lower() in keys for w in ("Shortcuts", "Timeline", "Clips and playback", "Shift", "Wheel", "Space", "Clip the highlighted event", "Full screen", "Next / previous event", "Search games and clips")), "it lists what the mouse and the keys do, in two groups")
     ok(pg.evaluate("(() => { const [a, b] = document.querySelectorAll('#dlgKeys .keys > section'); return Math.abs(a.getBoundingClientRect().top - b.getBoundingClientRect().top) < 1 && b.getBoundingClientRect().left > a.getBoundingClientRect().right; })()"), "...side by side")
     pg.screenshot(path=str(SHOTS / "ui2_shortcuts.png"))
     ring = lambda: pg.evaluate("[...document.querySelectorAll('#dlgKeys, #dlgKeys *')].filter(e => getComputedStyle(e).outlineStyle !== 'none').map(e => e.id || e.tagName)")

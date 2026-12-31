@@ -89,11 +89,24 @@ Voidrec write to the games folder.
 
 ## The viewer
 
-**History** (left) lists your games, newest first: your champion, Win/Lose, your K/D/A and your best multikill, then the mode,
-date, length and file size. If you click *Continue* before the game has said who won, Voidrec gets that from the League client
+**History** (left) lists your games by day, newest first. Each day says how many you won and lost. A day is the date a game
+started on, so one that began after midnight belongs to the new day. Each game shows your champion, Win/Lose, your K/D/A and your
+best multikill, then the time it started, its length, the mode and the file size. If you click *Continue* before the game has said who won, Voidrec gets that from the League client
 a few seconds later, and the "Game saved" notification waits for it (leave the client open). If Voidrec could not ask then, it
 does so once when it next starts and the client is open. A game your match history does not list, such as Practice Tool,
 shows "?". The **Clips** tab lists your clips. The bottom-left shows how much space your games use.
+
+**Search** (the box above the list, or `Ctrl` + `F`) shows only the games that fit what you type, and how many of them you won and
+lost. You can type:
+- your champion: `kaisa`, `cho gath`, `heimer`, or initials such as `mf` (a small typing mistake is fine)
+- `win` or `lose`
+- your best multikill: `penta`, `quadra`, `triple`, `double`
+- the mode: `mayhem`
+- a day: `today`, `yesterday`, `monday`, `december`, `2026-12-29` or `12-29`
+
+With several words, a game must fit all of them: `shaco win` shows the Shaco games you won. On the **Clips** tab the box looks
+through the clips' names, champions and days. To see everything again, click the x in the box or press Esc. If a new game is saved
+that your search would hide, the search is cleared, so you always see it.
 
 **Events** lists what happened, beside the video: your kills, deaths, assists and multikills. Each row reads the same way: who
 did it, an arrow, then who it was done to ("You killed Ahri", "Zed killed you", "Kai'Sa: Triple Kill"). A multikill is one event
@@ -136,6 +149,7 @@ skipping goes on after the next gold part. It stays on for the next game you ope
 | `C` | Clip the highlighted event |
 | `M` | Mute |
 | `F` | Fullscreen |
+| `Ctrl` + `F` | Search your games and clips |
 | `?` | Show all keys |
 
 **Layout:** drag the bar beside the History list, or the handle between the video and Events, to change their widths
@@ -146,7 +160,7 @@ list: it shows fewer events until you close the panel, or none in a very small w
 In a narrow window, *Only the action* is a button with just its symbol (two arrows); in a very narrow one, so is Play.
 
 In a window too small for everything, the left column steps aside: the button with the three lines at the top left shows History,
-Clips and Settings again. In a very small one there is no room for the Events list either; the timeline and the keys still take you
+Clips and Settings again (so does `Ctrl` + `F`). In a very small one there is no room for the Events list either; the timeline and the keys still take you
 to every event. With more room, both are back as they were.
 
 **Settings > Viewer** sets how far before an event playback starts (default 3000 ms), and how much a clip includes before and

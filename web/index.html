@@ -12,6 +12,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-minus" viewBox="0 0 12 12"><path d="M1 5h10v2H1z"/></symbol>
   <symbol id="i-chevron" viewBox="0 0 12 12"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
   <symbol id="i-plus" viewBox="0 0 12 12"><path d="M5 1h2v4h4v2H7v4H5V7H1V5h4z"/></symbol>
   <symbol id="i-play" viewBox="0 0 16 16"><path d="M2.5 1.5v13L13.5 8z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 16 16"><path d="M2.8 1.8h4v12.4h-4zM9.2 1.8h4v12.4h-4z"/></symbol>
@@ -31,6 +32,12 @@
     <button data-tab="games" class="on"><span class="t">History</span></button>
     <button data-tab="clips"><span class="t">Clips</span></button>
   </nav>
+
+  <!-- for both lists (app.js: search) -->
+  <div id="find" class="filters">
+    <div><input autocomplete="off" id="findText" maxlength="80" title="Search (Ctrl+F)" aria-label="Search" disabled><button id="findX" title="Clear the search (Esc)" aria-label="Clear the search" hidden><svg aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div id="findSaid" class="sub" role="status" hidden></div>
+  </div>
 
   <section id="p-games" class="panel fades"><div id="glist" class="list"></div></section>
 
@@ -295,6 +302,7 @@
         <dt><kbd>A</kbd></dt><dd>Only the action, on / off</dd>
         <dt><kbd>M</kbd></dt><dd>Sound off / on</dd>
         <dt><kbd>F</kbd></dt><dd>Full screen</dd>
+        <dt><kbd>Ctrl</kbd> + <kbd>F</kbd></dt><dd>Search games and clips</dd>
         <dt><kbd>?</kbd></dt><dd>This list</dd>
       </dl>
     </section>

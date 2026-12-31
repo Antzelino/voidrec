@@ -84,6 +84,7 @@ SUITES = {
     "layout": Suite("browser"),               # window fit, controls under the video, volume slider
     "small": Suite("browser", ("fit", "switch")),     # small windows: nothing cut off or covered; what steps aside, and when
     "away": Suite("browser"),                 # the games drive is not connected: what the window and Settings say, and do
+    "history": Suite("browser"),              # History by day, and the search box over History and Clips
     "clips": Suite("browser"),                  # clip export: range, quality, frame accuracy, size target, Clips tab
     "clips2": Suite("browser"),               # delete clips from the list
     "api": Suite("browser"),                  # viewer HTTP API, security guards, retention, icons, names

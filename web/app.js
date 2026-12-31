@@ -182,11 +182,11 @@ async function loadGames() {
   catch (e) { if (e.folder) showAway(e); throw e; }
   // games whose Win / Lose arrived just now, after they were listed as "?": it fades in
   const came = S.games.filter(g => g.result && before.some(o => o.id === g.id && !o.result && o.status !== "recording")).map(g => g.id);
-  const html = S.games.map(g => {
+  const rows = S.games.map(g => {
     const cls = g.result === "Win" ? "win" : g.result === "Lose" ? "lose" : "";
     const status = g.status === "recording" ? "Recording..." : g.status === "interrupted" ? "Interrupted" : (g.result || "?");
     const badge = g.bestTier >= 2 ? `<span class="badge">${esc(g.bestLabel)}${g.pentas > 1 ? " x" + g.pentas : ""}</span>` : "";
-    const second = [g.mode, (g.startedAt || "").replace("T", " ").slice(0, 16), g.duration ? fmtClock(g.duration) : "", g.hasVideo ? fmtBytes(g.sizeBytes) : "no video"]
+    const second = [(g.startedAt || "").slice(11, 16), g.duration ? fmtClock(g.duration) : "", g.mode, g.hasVideo ? fmtBytes(g.sizeBytes) : "no video"]
       .filter(Boolean).map(esc).join(" &middot; ");
     return `<div class="item game" data-id="${esc(g.id)}">
       ${icon(g.champion || "", "champion", 44)}
@@ -194,12 +194,14 @@ async function loadGames() {
         <div class="r1"><span class="champ">${esc(g.champion || "Unknown")}</span><span class="res ${cls}">${esc(status)}</span>${badge}<span class="kda">${esc(g.kda || "")}</span></div>
         <div class="r2"><span class="sub">${second}</span><span class="acts">${iconBtn("del", "bin", "Delete", " danger")}</span></div>
       </div></div>`;
-  }).join("") || '<div class="item sub">No games recorded yet.</div>';
+  });
+  const html = inDays(S.games, rows) || '<div class="item sub">No games recorded yet.</div>';
   // the rows are made anew only when something in them changed: made anew every 10 s, they took away a click that was
   // being made on one of them (the row pressed was gone by the time the button came up)
   if (html !== glistHtml || !$("#glist").childElementCount) {
     glistHtml = html; $("#glist").innerHTML = html;
     if (typeof refitSide === "function") refitSide();
+    showFound();
   }
   const id = S.cur && S.cur.id;
   document.querySelectorAll("#glist .item").forEach(e => e.classList.toggle("sel", e.dataset.id === id));
@@ -213,6 +215,122 @@ function fadeIn(el) {
   el.classList.add("came");
   setTimeout(() => el.classList.remove("came"), 500);
 }
+
+/* ------------------------------------------------ History by day
+   A day is the date a game started on, midnight to midnight on this PC's clock (startedAt is local time). "Today" becomes
+   "Yesterday" by itself: the list is looked at every 10 s, and at once when the window is on screen again. */
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const dayOf = x => (x.startedAt || x.createdAt || "").slice(0, 10);
+function dayName(day) {
+  const now = new Date(), back = n => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - n); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, "0")).join("-"); };
+  return !day ? "No date" : day === back(0) ? "Today" : day === back(1) ? "Yesterday" : WEEKDAYS[new Date(day + "T12:00").getDay()];
+}
+// "2 won · 4 lost": what is zero is left out, and a game without a result is neither
+function wonLost(games) {
+  return [["Win", "won"], ["Lose", "lost"]].map(([r, word]) => [games.filter(g => g.result === r).length, r.toLowerCase(), word])
+    .filter(([n]) => n).map(([n, cls, word]) => `<span class="res ${cls}">${n} ${word}</span>`).join(" · ");
+}
+const inDays = (games, rows) => [...Map.groupBy(games.keys(), i => dayOf(games[i]))].map(([day, at]) =>
+  `<section class="day"><div class="dayhead"><b>${dayName(day)}</b><span class="sub">${esc(day)}</span><span class="wl">${wonLost(at.map(i => games[i]))}</span></div>${at.map(i => rows[i]).join("")}</section>`).join("");
+document.addEventListener("visibilitychange", () => { if (!document.hidden) look(); });
+
+/* ------------------------------------------------ the search box over History and Clips
+   A filter, not a search engine: the list keeps its order, and shows what fits every word that is typed. A word fits when
+   something starts with it: the champion (each word of the name, all of it written together, its initials), a word of a clip's
+   name, the result, the mode, the best multikill, the day. Capitals, accents and punctuation do not matter. */
+const bare = s => String(s || "").normalize("NFD").replace(/\p{M}/gu, "");
+// the words of a text: "Kai'Sa's 12.29" -> kaisas, 12-29 (a date stays one word)
+const wordsOf = s => (bare(s).toLowerCase().replace(/['’‘`´]/g, "").match(/\d+(?:[-./]\d*)+|[\p{L}\p{N}]+/gu) || []).map(w => /^\d/.test(w) ? w.replace(/[./]/g, "-") : w);
+// ... taken apart wherever they can be: "Cho'Gath" -> cho, gath; "LeBlanc" -> le, blanc
+const partsOf = s => bare(s).replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+// a champion's: all of the name together, its parts, its initials (j4 is how players write Jarvan IV)
+function namesOf(champion) {
+  const p = partsOf(champion);
+  return p.length > 1 ? [p.join(""), ...p, p.map(w => w === "iv" ? "4" : w[0]).join("")] : p;
+}
+// everything a game or a clip can be found by (name: a clip's)
+function searchable(x) {
+  const day = dayOf(x), [, m, d] = day.split("-"), kill = x.bestTier >= 2 ? wordsOf(x.bestLabel) : [];
+  return {champion: namesOf(x.champion), name: x.name == null ? null : [...wordsOf(x.name), ...partsOf(x.name)], more: [
+    ...({Win: ["wins", "won"], Lose: ["loses", "lost", "losses"]}[x.result] || []), ...wordsOf(x.mode),
+    ...[...kill, kill.join("")].map(w => w + "s"),        // (pentas, kills, pentakills: each also without its s)
+    ...(day ? [dayName(day), WEEKDAYS[new Date(day + "T12:00").getDay()], MONTHS[m - 1], day, `${m}-${d}`, `${+m}-${+d}`, d, `${+d}`].map(w => String(w).toLowerCase()) : [])]};
+}
+// Is it this name but for one slip: a letter too many, one missing, a wrong one, or two swapped? Never the first letter (unless
+// swapped), nor a name of three; and up to five letters must be all of the name, more may be its start. Any looser, and a name
+// written right, of a champion you have no games of, brings up another one: Kassadin for "kaisa", Lee Sin for "sion"
+function slipped(w, name) {
+  let i = 0; while (w[i] && w[i] === name[i]) i++;
+  const a = w.slice(i), b = name.slice(i), same = (x, y) => w.length > 5 ? y.startsWith(x) : x === y;
+  return name.length > 3 && ((a[0] === b[1] && a[1] === b[0] && same(a.slice(2), b.slice(2)))
+    || (i > 0 && (same(a.slice(1), b) || same(a, b.slice(1)) || same(a.slice(1), b.slice(1)))));
+}
+// What fits: some of the list (searchable() of each), or null when there is no word in the text.
+// Where a word can mean several things, a game is taken by the likeliest: a champion of just that name ("vi": not Viktor too),
+// one whose name starts with it ("ma": not every game because of Mayhem), just that word ("may" is a month, "12" a day), the
+// start of one. (Not a clip: its name can have any word in it, so whatever fits is shown.) Only a word of four letters or more
+// that fits nothing at all may have a slip in it.
+function search(text, list) {
+  const words = wordsOf(text); if (!words.length) return null;
+  const starts = (keys, w) => keys.some(k => k.startsWith(w));
+  const rank = (x, w) => x.name ? +[x.name, x.champion, x.more].some(keys => starts(keys, w))
+    : x.champion[0] === w ? 1 : starts(x.champion, w) ? 2 : x.more.includes(w) ? 3 : starts(x.more, w) ? 4 : 0;
+  const ranks = words.map(w => {
+    const r = new Map(list.map(x => [x, rank(x, w)]));
+    if (w.length > 3 && ![...r.values()].some(Boolean)) for (const x of list) r.set(x, x.champion.some(n => slipped(w, n)) ? 5 : 0);
+    return r;
+  });
+  let hits = list.filter(x => ranks.every(r => r.get(x)));
+  for (const r of ranks) { const best = Math.min(...hits.map(x => r.get(x))); hits = hits.filter(x => r.get(x) === best); }
+  return hits;
+}
+
+const findBox = $("#findText"), kept = new WeakMap();     // (kept: searchable() of each, until the list is loaded again)
+function found(all) {
+  const by = new Map(all.map(x => { if (!kept.has(x)) kept.set(x, searchable(x)); return [kept.get(x), x]; }));
+  const hits = search(findBox.value, [...by.keys()]);
+  return hits ? hits.map(h => by.get(h)) : all;
+}
+// The rows that do not fit are hidden, not taken away: the column is as wide as its widest row needs (updateSideMin), also of those
+function showFound() {
+  const clips = $("#tabs .on").dataset.tab === "clips", all = clips ? clipsCache : S.games, el = $(clips ? "#clist" : "#glist");
+  const hits = found(all), on = hits !== all, shown = new Set(hits), byId = new Map(all.map(x => [x.id, x])), text = findBox.value;
+  const itemOf = row => clips ? all[+row.dataset.i] : byId.get(row.dataset.id);
+  el.querySelectorAll(".item.none").forEach(e => e.remove());
+  for (const row of el.querySelectorAll(".item[data-id], .item[data-i]")) row.hidden = !shown.has(itemOf(row));
+  for (const day of el.querySelectorAll(".day")) {
+    const games = [...day.querySelectorAll(".item:not([hidden])")].map(itemOf);
+    day.hidden = !games.length; day.querySelector(".wl").innerHTML = wonLost(games);
+  }
+  if (on && all.length && !hits.length) el.insertAdjacentHTML("beforeend", `<div class="item sub none">No ${clips ? "clips" : "games"} found for "${esc(text.trim())}". Try ${clips ? "a word of the name, a champion" : 'a champion, "win", "penta"'} or "yesterday".</div>`);
+  const said = $("#findSaid"), sum = clips ? "" : wonLost(hits);
+  said.hidden = !on || !all.length;
+  said.innerHTML = said.hidden ? "" : `${hits.length} of ${all.length} ${clips ? "clip" : "game"}${all.length === 1 ? "" : "s"}${sum ? " · " + sum : ""}`;
+  findBox.placeholder = clips ? "Search: name, champion, today" : "Search: champion, win, penta, today";
+  findBox.disabled = !all.length && !text; $("#findX").hidden = !text;       // (nothing to search: greyed out)
+  updateFades(el);
+}
+// typed: the best place to look is the top; the box is empty again: the list is back, with the game that is open in view
+function typed() {
+  showFound();
+  for (const l of [$("#glist"), $("#clist")]) l.scrollTop = 0;
+  if (!findBox.value) $("#glist .item.sel")?.scrollIntoView({block: "nearest"});
+}
+function clearFind() { findBox.value = ""; typed(); }
+findBox.addEventListener("input", typed);
+findBox.addEventListener("keydown", e => {
+  if (e.isComposing) return;                                // (Enter and Esc belong to the pop-up in which e.g. Korean is typed)
+  if (e.key === "Enter") findBox.blur();                    // done typing: the keys belong to the player again
+  else if (e.key === "Escape") { if (findBox.value) clearFind(); else { findBox.blur(); if (sideShown()) showSide(false); } }
+});
+$("#findX").onmousedown = e => e.preventDefault();          // (the focus stays where it is: in the box, or with the player's keys)
+$("#findX").onclick = e => { if (document.activeElement === e.currentTarget) findBox.focus(); clearFind(); };
+document.addEventListener("keydown", e => {
+  if (k0(e) !== "f" || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || findBox.disabled || document.querySelector("dialog[open]") || document.fullscreenElement) return;
+  if (noSide() && !sideShown()) showSide(true);
+  findBox.focus(); findBox.select();
+});
 
 function setMeter(el, frac) {
   if (frac == null) { el.hidden = true; return; }
@@ -244,7 +362,7 @@ function showAway(e) {
   if (!first && $("#meta").textContent === e.message) return;       // (it says so already)
   if (S.cur) { openBefore = S.cur.id; unloadVideo(); }
   clearGame(); listed = false;
-  S.games = []; glistHtml = null; $("#glist").innerHTML = "";
+  S.games = []; glistHtml = null; $("#glist").innerHTML = ""; showFound();
   $("#storageText").textContent = ""; $("#storage").title = ""; setMeter($("#storageMeter"), null);
   $("#title").textContent = "Your games cannot be shown"; $("#meta").textContent = e.message;
   const drive = e.folder.problem === "drive";
@@ -368,6 +486,7 @@ async function useStatus(s) {
         if (S.games.some(g => g.id === id)) {
           if ($("#dlgClip").open) $("#dlgClip").close();
           showTab("games"); if (sideShown()) showSide(false);
+          if (!found(S.games).some(g => g.id === id)) clearFind();        // (a search must not hide a game that was just saved)
           if (S.cur?.id !== id) await openGame(id);
           done = S.cur?.id === id;
           if (done) [...document.querySelectorAll("#glist .item")].find(e => e.dataset.id === id)?.scrollIntoView({block: "nearest"});
@@ -430,7 +549,7 @@ async function deleteGame(id) {
   catch (e) { toast(e.message, true); if (wasCurrent) await openGame(id); return; }
   toast(g.hasVideo ? "Game moved to the Recycle Bin" : "Game deleted");
   await refreshLists();
-  if (wasCurrent) { S.games.length ? await openGame(S.games[0].id) : clearGame(); }
+  if (wasCurrent) { S.games.length ? await openGame((found(S.games)[0] || S.games[0]).id) : clearGame(); }
 }
 
 function clearGame() {
@@ -1256,7 +1375,7 @@ async function copyClip(id, btn) {
 function showTab(name) {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   for (const t of ["games", "clips"]) $("#p-" + t).hidden = t !== name;
-  if (name === "clips") loadClips();
+  showFound(); if (name === "clips") loadClips();
 }
 $("#tabs").onclick = e => { const b = e.target.closest("button[data-tab]"); if (b) showTab(b.dataset.tab); };
 // In a window with no room for this column (fitSide), the header's first button shows it over the main area, until a game is
@@ -1296,7 +1415,7 @@ let clipsCache = [], openClipId = null;
 async function loadClips() {
   try { clipsCache = await api("/api/clips"); }
   catch (e) {
-    if (e.folder) { clipsCache = []; $("#clist").innerHTML = `<div class="item sub">${esc(e.message)}</div>`; refitSide(); }
+    if (e.folder) { clipsCache = []; $("#clist").innerHTML = `<div class="item sub">${esc(e.message)}</div>`; refitSide(); showFound(); }
     return;
   }
   $("#clist").innerHTML = clipsCache.map((c, i) => `<div class="item clipitem" data-i="${i}" draggable="true">
@@ -1306,7 +1425,7 @@ async function loadClips() {
     <div class="sub">${esc((c.createdAt || "").replace("T", " ").slice(0, 16))}</div></div>
     <span class="acts">${iconBtn("copy", "copy check", "Copy file")}${iconBtn("del", "bin", "Delete", " danger")}</span></div>`).join("")
     || '<div class="item sub">No clips yet. Pick an event and press "Clip", or press I / O while watching.</div>';
-  refitSide();
+  refitSide(); showFound();
 }
 async function deleteClip(id) {
   const clip = clipsCache.find(c => c.id === id);
