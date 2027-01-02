@@ -670,7 +670,7 @@ def fake_get(url, **kw):
     return Answer(PNG)
 
 
-icons._get = fake_get
+real_get, icons._get = icons._get, fake_get
 BASE_URL = "http://riot.invalid"
 ok(icons.champion_icon("Ahri", BASE_URL) is not None and icons.game_picture("turret-blue", BASE_URL) is not None,
    "icons: Ahri's and the blue turret's are downloaded and kept")
@@ -692,6 +692,44 @@ for t in [*slow, others]:
     t.join(20)
 ok((icons.CACHE / "champion" / "Lux.png").is_file() and (icons.CACHE / "game" / "turret-red.png").is_file(),
    "icons: and the slow ones arrive too")
+
+# Riot's server does not answer: one picture waits for that, not every one (the ten champions of a game waited one after another, 8 s
+# each, and the page's other requests behind them)
+import requests      # noqa: E402
+asked, answers = [], [False]
+
+
+def server(url, timeout=None):
+    asked.append(url)
+    if not answers[0]:
+        time.sleep(0.1)
+        raise requests.ConnectTimeout("no answer")
+    answer = fake_get(url)
+    answer.raise_for_status = lambda: None
+    return answer
+
+
+icons._get, icons.requests = real_get, types.SimpleNamespace(get=server, RequestException=requests.RequestException)
+(icons.CACHE / "champions.json").unlink()
+TEN = ["Garen", "Yasuo", "Sona", "Teemo", "Ziggs", "Brand", "Vayne", "Jinx", "Ashe", "Ornn"]
+out, got = io.StringIO(), []
+with contextlib.redirect_stdout(out):
+    threads = [threading.Thread(target=lambda c=c: got.append(icons.champion_icon(c, BASE_URL))) for c in TEN]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(20)
+    got.append(icons.champion_icon("Ahri", BASE_URL))
+ok(got == [None] * 11 and len(asked) == 1 and out.getvalue().count("riot.invalid does not answer") == 1, f"icons: the server does not answer: asked {len(asked)} time for eleven champions, and the log says so")
+answers[0] = True; icons._silent[BASE_URL.split("/")[2]] -= icons.SILENT_SECONDS
+later = [icons.champion_icon(c, BASE_URL) for c in ("Ornn", "Ahri")]
+ok(all(later) and len(asked) > 1, f"icons: a minute later it is asked again, and the pictures come: {[p and p.name for p in later]}")
+# a name that is not in Riot's list: the list is fetched again in case it is a new champion, but not for every such name
+asked.clear()
+fresh = [icons.champion_icon(n, BASE_URL) for n in ("Nobody", "Somebody")], len(asked)
+index = read_json(icons.CACHE / "champions.json"); index["fetched"] -= icons.FAIL_RETRY_SECONDS + 1; write_json_atomic(icons.CACHE / "champions.json", index)
+older = [icons.champion_icon(n, BASE_URL) for n in ("Anybody", "Everybody", "Whoever")], [u.rsplit("/", 1)[1] for u in asked]
+ok(fresh == ([None, None], 0) and older == ([None] * 3, ["versions.json", "champion.json"]), f"icons: five unknown names, and the list is fetched once: {older[1]}")
 
 # ---------------------------------------------------------------- "Show in folder" with a comma in the path
 # (Explorer takes a comma as the end of the path: "X:\Videos, games\a.mp4" opened This PC, nothing selected. In quotes,

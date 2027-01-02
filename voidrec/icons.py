@@ -26,6 +26,10 @@ _LOCKS_LOCK = threading.Lock()
 _INDEX_LOCK = threading.Lock()   # (Riot's champion list is fetched by one request at a time)
 _failed: dict = {}            # name -> time of the last failed attempt (do not hammer the network)
 FAIL_RETRY_SECONDS = 600
+# A server that does not answer is left alone for a while, whatever is wanted from it: the pictures of a game's ten champions
+# waited for it one after another, 8 s each, and the page's other requests behind them.
+_silent: dict = {}            # server -> when it last did not answer
+SILENT_SECONDS = 60
 INDEX_MAX_AGE = 7 * 24 * 3600
 
 
@@ -33,8 +37,20 @@ def _norm(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", (s or "").lower())
 
 
+class Silent(Exception):
+    """The server did not answer a moment ago, so it was not asked."""
+
+
 def _get(url: str, **kw):
-    r = requests.get(url, timeout=8, **kw)
+    server = url.split("/")[2]
+    if time.time() - _silent.get(server, 0) < SILENT_SECONDS:
+        raise Silent(server)
+    try:
+        r = requests.get(url, timeout=8, **kw)
+    except requests.RequestException as e:
+        _silent[server] = time.time()
+        log(f"{server} does not answer ({short_error(e)}): no pictures from there for {SILENT_SECONDS} s.")
+        raise
     r.raise_for_status()
     return r
 
@@ -78,13 +94,14 @@ def champion_icon(name: str, base: str):
             return None
         try:
             idx = _load_index()
-            stale = time.time() - idx.get("fetched", 0) > INDEX_MAX_AGE
+            age = time.time() - idx.get("fetched", 0)
             cid = idx.get("byname", {}).get(key)
             if cid:
                 cached = CACHE / "champion" / f"{cid}.png"
                 if cached.is_file():
                     return cached
-            if not idx or stale or not cid:   # unknown champion or old list -> look again (a new champion?)
+            # an old list, or a champion that is not in it (a new one? Not for every such name: the list is the same for all)
+            if age > INDEX_MAX_AGE or not cid and age > FAIL_RETRY_SECONDS:
                 with _INDEX_LOCK:
                     newer = _load_index()
                     # (unless another request fetched it while this one waited)
@@ -102,6 +119,8 @@ def champion_icon(name: str, base: str):
                     tmp.write_bytes(png)
                     tmp.replace(out)
             return out
+        except Silent:
+            return None
         except Exception:
             _failed[key] = time.time()
             return None
@@ -130,6 +149,8 @@ def game_picture(name: str, base: str):
             tmp.write_bytes(png)
             tmp.replace(out)
             return out
+        except Silent:
+            return None
         except Exception as e:
             _failed[key] = time.time()
             log(f"Could not download the game's picture {name} (a drawn symbol is shown; trying again in "

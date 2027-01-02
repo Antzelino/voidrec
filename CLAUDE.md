@@ -247,7 +247,8 @@ every point is answered (fixed, or explained why not).
 - `voidrec/icons.py` - champion icons from Riot Data Dragon, and turret/minion/monster pictures from Community Dragon (fan-run
   copy of the game's files; Data Dragon has none), cached in `cache/` by the server (the browser never contacts Riot).
   A picture on disk is served without waiting; a download waits only for one of the same picture (one slow download used to
-  hold up every icon, also those on disk).
+  hold up every icon, also those on disk). A server that does not answer is left alone for a minute (`_get`): one time-out of 8 s,
+  not one for each champion.
   Nothing of Riot's is kept in the repo. `py tests/check_cdragon.py` (by hand, needs the internet) checks the paths still exist.
 - `voidrec/config.py` - defaults + migration (`CONFIG_VERSION`). `config.json` (in the data folder) is the user's file: never commit or overwrite it.
   It holds only what differs from `DEFAULTS` (plus `library_dir`), so changed defaults reach everyone; an empty `clips_dir`
