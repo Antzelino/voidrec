@@ -66,6 +66,8 @@ def bar(b):
     ok(at["time"] and at["text"] == "0:10 / 0:16" and at["rows"] == 1, f"... with the time after the volume; the controls are the page's only ones: {at['text']}")
     looks = V("""(() => { const at = s => [...document.querySelectorAll(s + ' i')].map(i => i.style.cssText); return [at('#stripEvents'), at('#ovlayer'), S.shown.length]; })()""")
     ok(looks[0] == looks[1] and len(looks[0]) == looks[2] == 11, f"the strip has the events that the Show filters show ({looks[2]}), in the places and colours of the strip under the timeline")
+    see = V("[getComputedStyle(stripIn).backgroundColor, ...['#strip', '#stripIn', '#stripEvents', '#stripEvents i', '#stripClips', '#stripPlay'].map(s => getComputedStyle($(s)).opacity)]")
+    ok(see == ["rgba(18, 18, 20, 0.56)"] + ["1"] * 6, f"the strip's ground lets the game through, its events, clip marks and playhead are solid: {see}")
     ph = V("(() => { const p = $('#stripPlay').getBoundingClientRect(), s = stripIn.getBoundingClientRect(), [a, b] = domain(); return (p.left + p.width / 2 - s.left) / s.width - (currentG() - a) / (b - a); })()")
     ok(abs(ph) < 0.002, f"the playhead is where the video is ({ph:.4f} off)"); pg.mouse.move(960, 500); settle(pg); pg.screenshot(path=str(SHOTS / "full.png"))
 
