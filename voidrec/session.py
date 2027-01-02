@@ -4,8 +4,10 @@ Result: <games folder>/<timestamp>_<champion>.mp4, and its events in Voidrec's d
 """
 from __future__ import annotations
 
+import os
 import shutil
 import statistics
+import subprocess
 import time
 import traceback
 from datetime import datetime
@@ -18,7 +20,7 @@ from .config import load_config
 from .ffmpegutil import probe
 from .names import game_mode_name
 from .storage import game_record_path, same_folder, save_game
-from .util import log, norm, short_error
+from .util import log, norm, short_error, when_free
 
 
 def _safe(s) -> str:
@@ -167,16 +169,16 @@ class Session:
             t0 = time.monotonic()
             try:
                 stats = self.lc.game_stats()
-                t1 = time.monotonic()
-                evs = self.lc.events()
-                if failing:
-                    log(f"The game API answers again after {time.monotonic() - failing[1]:.0f} s.")
-                    failing = None
-                last_ok = time.monotonic()
+                t1 = last_ok = time.monotonic()
                 misses = 0
                 self.game_time = float(stats.get("gameTime", self.game_time))
                 if self.capture is not None and ended_at is None:
                     self.samples.append((t0 + t1) / 2 - self.game_time)
+                # (if only this fails, for the whole game: a video without events is better than none)
+                evs = self.lc.events()
+                if failing:
+                    log(f"The game API answers again after {time.monotonic() - failing[1]:.0f} s.")
+                    failing = None
                 for e in evs:
                     eid = e.get("EventID")
                     if eid in self.seen:
@@ -251,52 +253,13 @@ class Session:
         # best effort: usually the game is closed by now (the scoreboard was taken at GameEnd), so do not wait the 2 s
         # Windows takes to say so; a game that is still up takes the call at once
         self._snapshot(connect=0.3)
-        video = None
         cap = self.capture
         log(f"Finishing the game: game time {self.game_time:.0f} s, {len(self.events)} events, result {self.result}, "
             f"{len(self.samples)} clock samples.")
         if cap is not None:
-            out = cap.stop()      # ends the recording and joins picture and sound (a few seconds)
-            if out and self.samples:
-                try:
-                    dest = self._store_video(out)
-                    cap.discard()     # removes what is left in its working folder
-                    # video time = game time + offset: the clock time of game second 0, counted from the video's start
-                    offset = statistics.median(self.samples) - cap.rec_start + float(cfg.get("sync_adjust_seconds", 0))
-                    info = probe(dest)
-                    log(f"Video: {dest} ({dest.stat().st_size / 1e6:.0f} MB, {info}), offset {offset:.2f} s.")
-                    if cap.audio_problem:
-                        status.warn(f"The last game was recorded without sound: {cap.audio_problem}")
-                    video = {"file": dest.name, "offset": round(offset, 3),
-                             "fps": round(info["fps"], 3) if info.get("fps") else None,
-                             "duration": round(info["duration"], 3) if info.get("duration") else None,
-                             "width": info.get("width"), "height": info.get("height"),
-                             "size": dest.stat().st_size}
-                except Exception as e:
-                    log(f"WARNING: could not store the video ({e}); it is still at {out}\n" + traceback.format_exc().rstrip())
-            else:
-                if out:
-                    log("WARNING: there is a video but the game API never gave a game time to line it up with.")
-                why = cap.problem or "the recording could not be found."
-                log(f"WARNING: no video - {why}")
-                raw = self.library / "unfinished" / self.id
-                try:
-                    raw.mkdir(parents=True, exist_ok=True)
-                    kept = cap.keep(raw)     # whatever was recorded stays
-                except OSError as e:         # (its drive was unplugged: what is on it is found when it is back, watcher.keep_unfinished)
-                    kept = []
-                    log(f"The games folder cannot be opened any more ({short_error(e)}).")
-                if kept:
-                    log(f"The raw recording is in {raw} ({', '.join(kept)}).")
-                    why += " The raw recording is in the games folder, under 'unfinished'."
-                else:
-                    try:
-                        raw.rmdir()
-                        raw.parent.rmdir()
-                    except OSError:
-                        pass
-                status.warn(f"No video for the last game: {why}")
-        self.game["video"] = video
+            self.game["video"], why = self._save_video(cap)
+            if why:
+                self._keep_recording(cap, why)
         count_scores(self.players, self.events)
         self.game["markers"] = run_all({**self.game, "players": self.players, "me": self.me,
                                         "events": self.events}, cfg)
@@ -309,6 +272,60 @@ class Session:
         else:
             self._notify(self.result)
 
+    def _save_video(self, cap):
+        """End the recording and put its video into the games folder. Returns (the game's "video", None) or (None, why there is none)."""
+        try:
+            out = cap.stop()      # ends the recording and joins picture and sound (a few seconds)
+        except Exception:         # (a bug. What was recorded and the game's events are kept all the same)
+            log("WARNING: ending the recording failed:\n" + traceback.format_exc().rstrip())
+            return None, "the video could not be finished."
+        if not out:
+            return None, cap.problem or "the recording could not be found."
+        if not self.samples or cap.rec_start is None:
+            return None, "League sent no data about it."       # (so nothing says where in the video the game begins)
+        # video time = game time + offset: the clock time of game second 0, counted from the video's start
+        offset = statistics.median(self.samples) - cap.rec_start + float(self.cfg.get("sync_adjust_seconds", 0))
+        try:
+            size = out.stat().st_size
+            dest = self._store_video(out)
+        except Exception as e:
+            log(f"WARNING: could not store the video, it is still at {out}:\n" + traceback.format_exc().rstrip())
+            return None, f"it could not be put into the games folder ({getattr(e, 'strerror', None) or short_error(e)})."
+        # from here on the game has its video, whatever goes wrong
+        cap.discard()             # removes what is left in its working folder
+        try:
+            info = probe(dest)
+        except (OSError, subprocess.SubprocessError) as e:      # (the disk is very slow. The viewer looks again when the game is opened)
+            log(f"Could not note down the length and picture size of the video ({short_error(e)}).")
+            info = {}
+        log(f"Video: {dest} ({size / 1e6:.0f} MB, {info}), offset {offset:.2f} s.")
+        if cap.audio_problem:
+            status.warn(f"The last game was recorded without sound: {cap.audio_problem}")
+        return {"file": dest.name, "offset": round(offset, 3), "fps": round(info["fps"], 3) if info.get("fps") else None,
+                "duration": round(info["duration"], 3) if info.get("duration") else None,
+                "width": info.get("width"), "height": info.get("height"), "size": size}, None
+
+    def _keep_recording(self, cap, why: str) -> None:
+        """The game has no video to show: whatever was recorded stays, and the user is told where."""
+        log(f"WARNING: no video - {why}")
+        folder = self.library / "unfinished" / self.id
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            kept = cap.keep(folder)
+        except OSError as e:         # (its drive was unplugged: what is on it is found when it is back, watcher.keep_unfinished)
+            kept = []
+            log(f"The games folder cannot be opened any more ({short_error(e)}).")
+        if kept:
+            log(f"What was recorded is in {folder} ({', '.join(kept)}).")
+            why += " What was recorded is in the games folder, under 'unfinished'."
+        else:
+            try:
+                folder.rmdir()
+                folder.parent.rmdir()
+            except OSError:
+                pass
+        status.warn(f"No video for the last game: {why}")
+
     @staticmethod
     def _games_folder():
         try:
@@ -317,14 +334,21 @@ class Session:
             return None
 
     def _store_video(self, src: Path) -> Path:
-        now = self._games_folder()
-        if now and not same_folder(now, self.library):   # changed in Settings while the game was on (voidrec/move.py)
+        library, now = self.library, self._games_folder()
+        if now and not same_folder(now, library):   # changed in Settings while the game was on (voidrec/move.py)
             log(f"The games folder was changed during the game: saving it in {now}.")
-            self.library = Path(now)
-            self.library.mkdir(parents=True, exist_ok=True)
-            self.game["folder"] = str(self.library)
-        dest = self.library / f"{self.id}.mp4"
-        shutil.move(str(src), str(dest))
+            library = Path(now)
+            self.game["folder"] = str(library)
+            library.mkdir(parents=True, exist_ok=True)
+        dest = library / f"{self.id}.mp4"
+        try:
+            when_free(lambda: os.replace(src, dest))
+        except OSError:          # to another drive, or something keeps it open: a copy (the original goes with the recording's folder)
+            try:
+                shutil.copy2(src, dest)
+            except OSError:
+                dest.unlink(missing_ok=True)
+                raise
         return dest
 
     def _report(self) -> None:

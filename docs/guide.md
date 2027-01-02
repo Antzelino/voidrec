@@ -313,9 +313,9 @@ your video files and clips are never touched.
   logs, a description of your PC (Windows, graphics card, screens, folders, changed settings) and a list of your recent games.
   It has no videos and no player names, and your Windows user name is replaced by `~`. Send it soon: old log lines are
   eventually dropped. Mention your version (tray menu, or the corner of Settings).
-- If a recording failed, the viewer says why. If Voidrec or the PC died mid-game, or the games drive was unplugged, the unfinished
-  recording is moved to `unfinished` in your games folder at the next start, or when the drive is back (`video.mkv` plays in VLC;
-  the sound is separate in `audio.mka`).
+- If a recording failed, the viewer says why, and what was recorded is kept in `unfinished` in your games folder. If Voidrec or
+  the PC died mid-game, or the games drive was unplugged, it is moved there at the next start, or when the drive is back
+  (`video.mkv` plays in VLC; the sound is separate in `audio.mka`).
 - If the markers are always a little early or late in the video, adjust `sync_adjust_seconds` in `config.json`.
 
 ## Limits

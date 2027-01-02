@@ -100,7 +100,7 @@ SUITES = {
     "mend": Suite("plain"),                   # tiny holes in the game's sound are smoothed over, real silences left alone
     "loading": Suite("plain"),                # recording starts on the loading screen, against a mock League, in real time
     "session": Suite("plain"),                # recorder against a fake game (also: recording stops when the game closes)
-    "save": Suite("plain"),                   # saving never hangs or loses a recording; a stopped picture is started again
+    "save": Suite("plain", ("pipe", "kept", "game")),  # saving never hangs or loses a recording; a stopped picture is started again
     "edge": Suite("plain"),                   # recorder edge cases: replays, game-mode filter, game never starts
     "diag": Suite("plain"),                   # the log says what happened, and the zip somebody can send
     "export": Suite("plain"),                   # clip export: no quality or size limit makes a clip much bigger than the recording

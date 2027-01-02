@@ -78,7 +78,8 @@ every point is answered (fixed, or explained why not).
   30 s in (`LIVE_JOIN_AFTER`) a third ffmpeg starts reading both growing files through two Windows pipes that Voidrec fills
   (overlapped `_winapi` pipes; the pipe wait must be started by the thread that waits, Windows cancels a thread's I/O when it
   ends) and writes `joining.mp4`; on stop the pipes close and it is ready in ~0.2 s (~0.5% of a core, no GPU). The raw files
-  stay the safety net: if the picture was restarted, the sound started/stopped, the joiner failed, or `rec_start` moved by more
+  stay the safety net: if the picture was restarted, the sound started/stopped, the joiner failed, its file stays locked (an antivirus:
+  `util.when_free` waits 2 s), or `rec_start` moved by more
   than `LIVE_SHIFT_TOLERANCE` (15 ms; early in the game the join simply starts over), it is joined at the end as before (a copy,
   ~5 s per GB on the owner's X: = SMR hard disk), in one pass: room for the index is kept at the front (`-moov_size`;
   `+faststart`, the fallback, writes the file twice). `rec_start` ignores ffmpeg's last progress report (after `q` the
@@ -127,7 +128,9 @@ every point is answered (fixed, or explained why not).
   `stdin` (`DEVNULL`/`PIPE`): under the launcher Voidrec's stdin is a pipe it is reading, and an ffmpeg that inherits it
   freezes (games stuck at "Saving..."). If the video ffmpeg ends while the game is on, a new part (`video.1.mkv`) is started
   and the parts are joined with the concat demuxer. Recordings are never deleted on failure (game folder, or
-  `<library>/unfinished/<id>/`). `rec_start` (monotonic time of video second 0) comes from
+  `<library>/unfinished/<id>/`; also a finished video that the game cannot use, `Capture.keep`), and once the video is in the games
+  folder the game has it, whatever fails after that (`Session._save_video`; `test_save.py game`). The game's time alone is contact with
+  the game: if only its list of events cannot be read, the whole game is recorded, without events. `rec_start` (monotonic time of video second 0) comes from
   ffmpeg's `-progress` reports. Files live in `<library>/.recording/<stamp>/` meanwhile. ffmpeg runs at normal priority (it uses ~4% of one core at 1440p50 with NVENC, and below normal it can be late when the game
   kept the processor busy; libx264 stays below normal) and
   inside a Windows job object, so it dies with Voidrec. Facts learnt the hard way: `scale_d3d11` fails on this PC (so scaling is

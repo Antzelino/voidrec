@@ -82,8 +82,8 @@ def norm(name) -> str:
     return (name or "").split("#")[0].strip().casefold()
 
 
-def _when_free(action):
-    """Read or replace a file, trying again for a moment if Windows says no: it does while the file is open or being
+def when_free(action):
+    """Read, rename or replace a file, trying again for a moment if Windows says no: it does while the file is open or being
     replaced elsewhere (another request of the viewer, the recorder, an antivirus looking at it)."""
     pause, until = 0.002, time.monotonic() + 2.0
     while True:
@@ -97,7 +97,7 @@ def _when_free(action):
 
 
 def read_text(path) -> str:
-    return _when_free(lambda: Path(path).read_text(encoding="utf-8"))
+    return when_free(lambda: Path(path).read_text(encoding="utf-8"))
 
 
 def write_text_atomic(path, text: str) -> None:
@@ -107,7 +107,7 @@ def write_text_atomic(path, text: str) -> None:
     tmp = path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
     tmp.write_text(text, encoding="utf-8")
     try:
-        _when_free(lambda: os.replace(tmp, path))
+        when_free(lambda: os.replace(tmp, path))
     finally:
         tmp.unlink(missing_ok=True)
 

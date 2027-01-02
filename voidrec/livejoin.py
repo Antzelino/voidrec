@@ -16,7 +16,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-from .util import log
+from .util import log, short_error
 
 try:
     import _winapi
@@ -164,7 +164,10 @@ class LiveJoin:
         for f in self._feeders:
             if f.is_alive():
                 f.join(5)
-        self.file.unlink(missing_ok=True)
+        try:
+            self.file.unlink(missing_ok=True)
+        except OSError as e:          # (it is open somewhere: it goes with the folder, or at the next start, watcher.keep_unfinished)
+            log(f"Joining during the game: {self.file.name} could not be removed yet ({short_error(e)}).")
 
     def _close_pipes(self) -> None:
         for f in self._feeders:

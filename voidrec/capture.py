@@ -30,7 +30,7 @@ from . import quality
 from .diag import free_gb
 from .ffmpegutil import find_ffmpeg
 from .soundfix import Mender
-from .util import log, scrub
+from .util import log, scrub, short_error, when_free
 
 WINDOWS = sys.platform.startswith("win")
 GAME_EXE = "league of legends.exe"
@@ -500,8 +500,7 @@ class Capture:
                 self.problem = self.problem or self._folder_gone() or "the game window could not be recorded."
                 return None
             a_ok = self._audio_ok and self.audio_file.exists() and self.audio_file.stat().st_size > 0
-            if live is not None and self._live_usable(live, a_ok) and live.finish():
-                os.replace(live.file, self.final_file)
+            if live is not None and self._live_usable(live, a_ok) and live.finish() and self._take_over(live.file):
                 self.joined, self.live_shift = "live", live.shift
                 log(f"Saving: the video was joined during the game; ready {time.monotonic() - t:.1f} s after the recording "
                     f"ended.")
@@ -535,21 +534,20 @@ class Capture:
         self._drop_live()
 
     def keep(self, folder) -> list:
-        """The video could not be finished: move the raw picture and sound into `folder` and return their names. Nothing is
-        kept if there is no picture at all."""
+        """The library gets no video of this game: move what there is into `folder` - the finished video, else the raw picture and
+        sound - and return the names. Nothing is kept if there is no picture at all."""
         self._end()
         self._drop_live()
         kept = []
-        parts = self._video_parts()
-        if parts:
-            for f in [*(p[0] for p in parts), self.audio_file]:
-                if f.exists() and f.stat().st_size > 0:
-                    try:
-                        shutil.move(str(f), str(Path(folder) / f.name))
-                    except OSError as e:
-                        log(f"WARNING: could not move {f} ({e}); it stays there.")
-                        return kept
-                    kept.append(f.name)
+        parts = [p[0] for p in self._video_parts()]
+        for f in [self.final_file] if self.joined else [*parts, self.audio_file] if parts else []:
+            if f.exists() and f.stat().st_size > 0:
+                try:
+                    shutil.move(str(f), str(Path(folder) / f.name))
+                except OSError as e:
+                    log(f"WARNING: could not move {f} ({e}); it stays there.")
+                    return kept
+                kept.append(f.name)
         shutil.rmtree(self.dir, ignore_errors=True)
         return kept
 
@@ -629,6 +627,16 @@ class Capture:
         if live is not None:
             live.close()
 
+    def _take_over(self, joined: Path) -> bool:
+        """What was joined during the game becomes the video. (An antivirus may be looking at the file, and Windows then does not
+        let it be renamed: it gets a moment, and after that everything is joined once more, from the raw files.)"""
+        try:
+            when_free(lambda: os.replace(joined, self.final_file))
+            return True
+        except OSError as e:
+            log(f"Saving: not using what was joined during the game: it cannot be renamed ({short_error(e)}).")
+            return False
+
     def _live_usable(self, live, with_audio: bool) -> bool:
         """Is what was joined during the game the same as joining now would make?"""
         why = None
@@ -699,15 +707,21 @@ class Capture:
         for how in (["-moov_size", str(int(packets * MOOV_PER_PACKET) + MOOV_BASE)], ["-movflags", "+faststart"]):
             # stdin: never Voidrec's own. Under the launcher that is a pipe Voidrec is reading from, and an ffmpeg that has
             # it freezes for good. The time limit is far above what even a very long game needs.
-            r = subprocess.run([*cmd, *how, str(self.final_file)], stdin=subprocess.DEVNULL, capture_output=True,
-                               text=True, errors="replace", creationflags=_NOWIN, timeout=900)
-            if r.stderr and r.stderr.strip():
-                log(f"ffmpeg (joining, exit code {r.returncode}):\n" + r.stderr.strip()[-3000:])
-            if r.returncode == 0 and self.final_file.exists():
+            p = _spawn([*cmd, *how, str(self.final_file)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.PIPE, text=True, errors="replace")
+            try:
+                said = p.communicate(timeout=900)[1].strip()
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.communicate()
+                raise
+            if said:
+                log(f"ffmpeg (joining, exit code {p.returncode}):\n" + said[-3000:])
+            if p.returncode == 0 and self.final_file.exists():
                 return
             if how[0] == "-moov_size":
                 log("Saving: joining with the index at the front failed; trying the slower way.")
-        raise CaptureError((r.stderr or "ffmpeg failed").strip().splitlines()[-1])
+        raise CaptureError((said or "ffmpeg failed").splitlines()[-1])
 
     # ---- video
 
