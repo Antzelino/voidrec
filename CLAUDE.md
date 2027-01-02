@@ -173,9 +173,10 @@ every point is answered (fixed, or explained why not).
   `clips.adopt_old_clips` move the pre-Dec-2026 layout (`<id>/game.json` + `video.mp4`; clip `.json`/`.jpg` beside the video).
 - `voidrec/move.py` - a new games/clips folder in Settings **moves Voidrec's own videos there** (never other files). Same drive:
   rename; another drive: copy all (`*.voidrec-move` until complete), then switch config.json, then delete the originals; a
-  failure (or a crash: journal `cache/moving.json`, `recover()` at start) undoes it before the switch. Checks room first
+  failure (or a crash: journal `cache/moving.json`, `recover()` at start) undoes it before the switch; once the journal says "delete",
+  `recover()` finishes it instead: config.json, the records, then the originals. Checks room first
   (+1 GB), waits while a game is recorded or a clip made, rescans afterwards; deleting/renaming/new clips are refused while
-  `storage.MOVING` is set. A game that ends after the switch is saved in the new folder (`Session._store_video`).
+  `storage.MOVING` is set, and the automatic clean-up waits (`prune`). A game that ends after the switch is saved in the new folder (`Session._store_video`).
 - `voidrec/version.py` - the version is `0.<number of commits>` (`+` = uncommitted changes), from git when run from source,
   from `version.json` that `build.py` puts into the exe. Shown in the Settings corner, the tray menu, `/api/status`, the log's first line.
 - Low disk space: `Watcher.check_space` notifies (tray) when the games drive has < 20 GB free, and again when the next game may not

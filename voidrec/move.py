@@ -218,9 +218,9 @@ def _wait_idle() -> None:
     _set(state="moving")
 
 
-def _journal(phase: str, items: list, upd: dict) -> None:
+def _journal(phase: str, items: list, upd: dict, old_lib=None) -> None:
     JOURNAL.parent.mkdir(parents=True, exist_ok=True)
-    write_json_atomic(JOURNAL, {"phase": phase, "items": items, "updates": upd})
+    write_json_atomic(JOURNAL, {"phase": phase, "items": items, "updates": upd, "from": old_lib})
 
 
 def _retry(action, what: str):
@@ -316,7 +316,7 @@ def _run(upd: dict) -> None:
             if any((it["kind"], it["id"]) not in known for it in _game_items(cfg, lib) + _clip_items(cfg, clips)):
                 continue
             old_lib = cfg["library_dir"]
-            _journal("delete", items, upd)
+            _journal("delete", items, upd, old_lib)      # (from here on a move that is cut short is finished, not undone: recover)
             update_config(upd)
             switched = True
             log(f"Switched to the new folders: {lib} / {clips}.")
@@ -405,7 +405,12 @@ def recover() -> None:
         j = read_json(JOURNAL)
         items = j.get("items") or []
         if j.get("phase") == "delete":
-            log("A move of the videos was cut short after switching to the new folder: deleting the originals left over.")
+            # every video is in the new folder. Whether config.json and the records already say so is not known: done again, it does no harm
+            log("A move of the videos was cut short while switching to the new folder: finishing it.")
+            upd = j.get("updates") or {}
+            lib, _ = targets(load_config(), upd.get("library_dir"), upd.get("clips_dir"))
+            update_config(upd)
+            _after(items, j.get("from"), lib)
             for it in items:
                 src, dst = Path(it["src"]), Path(it.get("dst") or "")
                 if it.get("how") in ("copy", "there") and src.is_file() and dst.is_file() and _same_file(src, dst):

@@ -225,8 +225,8 @@ inside the games folder. Next to each folder is how much room its drive has left
 
 **Changing a folder moves your videos there** when you press Save (only Voidrec's own videos, never other files). The settings
 say beforehand what will move and whether it fits. To another drive, the videos are copied first, and the originals are
-deleted only once every one is there. If anything fails, or Voidrec is closed meanwhile, the move is undone. A move never runs
-during a game.
+deleted only once every one is there. If anything fails, or Voidrec is closed meanwhile, the move is undone (or finished at the
+next start, if every video was there already). A move never runs during a game.
 
 **If the drive of the old folder is missing**, nothing can be moved: new games go to the folder you choose, and the old ones stay on
 that drive. When you have it back, choose the first folder again: the old games are there, and the new ones are moved to them.
@@ -241,7 +241,8 @@ The newest game is never deleted, and clips are never cleaned up (nor counted to
 
 **Deleting by hand** (a game or a clip) moves the video to the **Recycle Bin**. Restore it there and it is back in Voidrec with
 its events. Network drives and USB sticks have no Recycle Bin: there a video is deleted for good, and Voidrec says so before.
-Automatic clean-up deletes for good, since it is there to free space. Deleting a game never deletes its clips.
+Automatic clean-up deletes for good, since it is there to free space; it waits while your videos are being moved to another
+folder. Deleting a game never deletes its clips.
 
 ## Files Voidrec keeps
 

@@ -47,6 +47,7 @@ def finish(limit=30):
     t = time.time()
     while MOVING.is_set() and time.time() - t < limit:
         time.sleep(0.05)
+    assert not MOVING.is_set(), f"this move does not end: {move.status_now()}"
     return move.status_now()
 
 
@@ -166,10 +167,7 @@ r1 = web.delete("/api/games/2026-12-04_10-00-00_Garen", headers=H)
 r2 = web.post("/api/settings", headers=H, json={"library_dir": str(PROJ / "third")})
 r3 = web.post("/api/clips", headers=H, json={"gameId": "2026-12-04_10-00-00_Garen", "start": 0, "end": 1})
 r4 = web.get("/api/settings", headers=H).get_json()
-from voidrec import storage        # noqa: E402
-storage.MOVING.set(); r10 = web.get("/api/clips/c1", headers=H); storage.MOVING.clear(); r11 = web.get("/api/clips/c1", headers=H); r12 = web.get("/api/clips/nothing", headers=H)
-ok(r10.status_code == 409 and "being moved" in r10.get_json()["error"] and r11.status_code == 200 and r11.get_json()["name"] == "Ahri penta" and r12.status_code == 404 and "not in the clips folder" in r12.get_json()["error"],
-   f"no clip is opened while the videos are moved (Windows cannot move a file that is open): {r10.status_code} {r11.status_code} {r12.status_code}")
+r10 = web.get("/api/clips/c1", headers=H)
 ok(r1.status_code == 409 and r2.status_code == 409 and r3.status_code == 400 and "being moved" in r3.get_json()["error"],
    f"no deleting, no other folder and no new clip while the videos are moved: {r1.status_code} {r2.status_code} {r3.get_json()}")
 ok(r4["move"]["state"] == "waiting" and r4["library_dir"] == str(B), "Settings show the move waiting; the folder is the old one until it is done")
@@ -177,6 +175,9 @@ r5 = web.post("/api/settings", headers=H, json={"seek_lead_seconds": 2})
 ok(r5.status_code == 200 and cfg()["seek_lead_seconds"] == 2, "other settings can still be saved meanwhile")
 status.set_state("waiting")
 finish()
+r11, r12 = web.get("/api/clips/c1", headers=H), web.get("/api/clips/nothing", headers=H)
+ok(r10.status_code == 409 and "being moved" in r10.get_json()["error"] and r11.status_code == 200 and r11.get_json()["name"] == "Ahri penta" and r12.status_code == 404 and "not in the clips folder" in r12.get_json()["error"],
+   f"no clip is opened while the videos are moved (Windows cannot move a file that is open): {r10.status_code} {r11.status_code} {r12.status_code}")
 r6 = web.post("/api/folders", json={"library_dir": str(PROJ / "nothing here"), "clips_dir": ""}, headers=H).get_json()
 ok(r6["plan"]["games"] == 3 and r6["drives"]["games"]["free"] > 0, f"the page can ask what a folder would get, and its free space: {r6['plan']['games']}")
 r7 = web.post("/api/settings", headers=H, json={"library_dir": str(PROJ / "empty"), "clips_dir": str(E)})
@@ -209,7 +210,7 @@ move.recover()
 ok(src.is_file() and not half.exists() and not list(half.parent.glob("*" + move.PART)) and renamed_src.is_file() and not renamed_dst.exists()
    and not move.JOURNAL.exists(), "a move cut short before the switch is undone: copies removed, renamed videos back")
 half.write_bytes(src.read_bytes())
-move.JOURNAL.write_text(json.dumps({"phase": "delete", "updates": {}, "items": [{"src": str(src), "dst": str(half), "how": "copy"}]}))
+move.JOURNAL.write_text(json.dumps({"phase": "delete", "updates": {}, "items": [{"kind": "game", "id": src.stem, "src": str(src), "dst": str(half), "how": "copy"}]}))
 move.recover()
 ok(not src.exists() and half.is_file(), "after the switch, the originals left over are deleted (their copies are complete)")
 
@@ -248,6 +249,83 @@ raw = video(PROJ / "rec", "video.mp4")
 dest = s._store_video(raw)
 ok(dest == B / "2026-12-05_10-00-00_Ashe.mp4" and dest.is_file() and s.game["folder"] == str(B),
    "a game is saved in the folder that is chosen when it ends")
+
+# ---------------------------------------------------------------- a game is played while the videos are on their way to another drive, and the limit for
+# the clean-up is reached: it waits. (It deleted a video that the move had on its list: the move failed, and hours of copying were undone.)
+from voidrec.storage import prune          # noqa: E402
+
+
+def library(name, *gids):
+    """A games folder of its own with these games, in use."""
+    for f in [*GAMES_DB.glob("*.json"), *CLIPS_DB.glob("*.json")]:
+        f.unlink()
+    lib = PROJ / name
+    config.update_config({"library_dir": str(lib), "clips_dir": "", "max_games": 0})
+    for gid in gids:
+        game(lib, gid, with_video="Lux" not in gid)
+    return lib
+
+
+DEC = [f"2026-12-{day}_10-00-00_Ahri" for day in range(10, 14)]
+L, M, NEW = library("limited", *DEC), PROJ / "other drive" / "limited", "2026-12-20_10-00-00_Yasuo"
+config.update_config({"max_games": len(DEC)})
+move._device = lambda p: 2 if "other drive" in str(p) else 1
+copied = []
+
+
+def copy_then_play(src, dst):
+    real_copy(src, dst)
+    copied.append(src)
+    if len(copied) == 1:
+        status.set_state("recording")       # the game starts
+
+
+move._copy = copy_then_play
+move.start(cfg(), str(M), None)
+t = time.time()
+while move.status_now()["state"] != "waiting" or not copied:
+    assert time.time() - t < 20, move.status_now()
+    time.sleep(0.02)
+game(L, NEW)
+status.set_state("saving")
+gone = prune(cfg(), protect={NEW})          # (what the recorder does when the game is saved)
+status.set_state("waiting")
+st = finish()
+found = gone, st["state"], games_in(M), [f.name for f in L.glob("*.mp4")]
+ok(found == ([], "done", DEC + [NEW], []), f"the limit is reached by a game played during a move: nothing is deleted, and the move gets done: {found} {st.get('error')}")
+ok([g["id"] for g in prune(cfg(), protect={NEW})] == DEC[:1] and games_in(M) == DEC[1:] + [NEW], "... the next clean-up makes up for it")
+move._copy = real_copy
+
+# ---------------------------------------------------------------- the power goes exactly while Voidrec switches to the new folder: the next start finishes it.
+# (config.json still named the old folder, and its videos were deleted: every game was gone from the list, although all were in the new one)
+import threading          # noqa: E402
+
+
+class PowerCut(BaseException):
+    pass
+
+
+def power_cut(*_):
+    raise PowerCut
+
+
+threading.excepthook = lambda a: None
+for step in ("update_config", "_after"):       # before the settings are changed, and before the games' data is
+    P, Q = library(f"cut {step}", *DEC[:2], ALL[2]), PROJ / "other drive" / f"cut {step}"
+    clip(P / "clips", "cut", "Penta")
+    video(Q, f"{DEC[0]}.mp4", 999)             # (taken: this one gets another name there)
+    real = getattr(move, step)
+    setattr(move, step, power_cut)
+    move.start(cfg(), str(Q), "")
+    finish()
+    setattr(move, step, real)
+    left = move.JOURNAL.exists() and len(list(P.glob("*.mp4"))) == 2
+    move.recover()
+    names = {gid: (g["_video"] or Path("none")).name for gid, g in iter_games(Q)}
+    ok(left and cfg()["library_dir"] == str(Q) and names == {DEC[0]: f"{DEC[0]} (2).mp4", DEC[1]: f"{DEC[1]}.mp4", ALL[2]: "none"}
+       and (Q / "clips" / "Penta.mp4").is_file() and not list(P.rglob("*.mp4")) and not move.JOURNAL.exists(),
+       f"cut short before {step}: everything is in the new folder, which is the one in use, and nothing is left in the old one: {names}")
+move._device = real_device
 
 print(f"{res.count(True)} passed, {res.count(False)} failed")
 sys.exit(0 if all(res) else 1)

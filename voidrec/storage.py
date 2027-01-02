@@ -421,7 +421,11 @@ def plan_prune(cfg, protect=()) -> list:
 def prune(cfg, protect=()) -> list:
     done = []
     lib = library_path(cfg)
-    for v in plan_prune(cfg, protect):
+    todo = plan_prune(cfg, protect)
+    if todo and MOVING.is_set():      # (the move has every video on its list: without one of them it would fail, and undo everything)
+        log(f"No clean-up while the videos are being moved to another folder: {len(todo)} old game(s) stay until after the next game.")
+        return done
+    for v in todo:
         try:
             delete_game(lib, v["id"])
             done.append(v)
