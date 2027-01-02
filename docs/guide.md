@@ -240,7 +240,8 @@ that drive. When you have it back, choose the first folder again: the old games 
 The newest game is never deleted, and clips are never cleaned up (nor counted toward the limit).
 
 **Deleting by hand** (a game or a clip) moves the video to the **Recycle Bin**. Restore it there and it is back in Voidrec with
-its events. Automatic clean-up deletes for good, since it is there to free space. Deleting a game never deletes its clips.
+its events. Network drives and USB sticks have no Recycle Bin: there a video is deleted for good, and Voidrec says so before.
+Automatic clean-up deletes for good, since it is there to free space. Deleting a game never deletes its clips.
 
 ## Files Voidrec keeps
 

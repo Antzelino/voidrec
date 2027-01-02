@@ -5,7 +5,7 @@ they never touch your own browser or its profile.)
 
 Parts, so that run_all can run them side by side:
     py test_window.py app        # the window itself
-    py test_window.py dialog     # Windows' folder window behind "Browse..." """
+    py test_window.py dialog     # Windows' folder window behind "Browse...", and its question when a video cannot go to the Recycle Bin"""
 import ctypes
 import gc
 import json
@@ -316,6 +316,64 @@ if "dialog" in PARTS:
     ok(found and path == str(PROJ / "games"), f"the folder window opens at the current folder, and 'Select folder' returns it: {path!r}")
     found, path = desk.run(folder_window, 2)
     ok(found and path is None, f"Cancel chooses nothing: {path!r}")
+
+    # Deleting a video where there is no Recycle Bin. This PC's own drive, reached as a network drive, is such a place. (With "no questions"
+    # Windows did not ask that one either, and the video was gone without a word.)
+    share = Path(r"\\localhost") / str(PROJ.drive).replace(":", "$") / PROJ.relative_to(PROJ.anchor)
+    real_env = os.environ.pop("VOIDREC_TEST_DESKTOP_LOG")          # (the real thing, only with files of this test, and only there)
+    try:
+        ok(winsys.has_bin(PROJ) and not winsys.has_bin(share) and not winsys.has_bin(r"\\nobody\here\games"), "the PC's own drive has a Recycle Bin, a network drive has none")
+
+
+        def delete(button, name):
+            """Delete a file there and press this button of Windows' question (None: close it). Returns (questions asked, what came of it, is it still there)."""
+            f, asked, out = PROJ / name, [], {}
+            f.write_bytes(b"x" * 1000)
+
+            def work():
+                try:
+                    desk.run(winsys.recycle, share / name); out["r"] = "deleted"
+                except OSError as e:
+                    out["r"] = type(e).__name__
+            t = threading.Thread(target=work, daemon=True)
+            t.start()
+            end = time.time() + 20
+            while t.is_alive() and time.time() < end:
+                hwnd = desk.run(lambda: user32.FindWindowW("#32770", "Delete File"))
+                if hwnd and hwnd not in asked:
+                    asked.append(hwnd)
+                    desk.run(press, hwnd, button)
+                time.sleep(0.05)
+            return len(asked), out.get("r"), f.exists()
+
+        def press(hwnd, button):
+            if button is None:
+                return user32.PostMessageW(wintypes.HWND(hwnd), 0x0010, 0, 0)          # WM_CLOSE
+            hit = []
+
+            def each(child, _):
+                text = ctypes.create_unicode_buffer(100)
+                user32.GetWindowTextW(wintypes.HWND(child), text, 100)
+                if text.value == button:
+                    hit.append(child)
+                return True
+            user32.EnumChildWindows(wintypes.HWND(hwnd), proto(each), 0)
+            user32.PostMessageW(wintypes.HWND(hit[0]), 0x00F5, 0, 0)          # BM_CLICK
+
+        if share.is_dir():
+            no, closed, yes = delete("&No", "no.mp4"), delete(None, "closed.mp4"), delete("&Yes", "yes.mp4")
+            ok(no == closed == (1, "Declined", True), f"a video that cannot go to the Recycle Bin: Windows asks, once; No (or closing it) keeps it: {no} {closed}")
+            ok(yes == (1, "deleted", False), f"... and Yes deletes it: {yes}")
+        else:
+            print("SKIPPED: this PC's drives cannot be reached as a network drive (Windows' question where there is no Recycle Bin)")
+        with open(PROJ / "open.mp4", "wb"):
+            try:
+                desk.run(winsys.recycle, PROJ / "open.mp4"); said = "deleted"
+            except OSError as e:
+                said = type(e).__name__
+        ok(said == "OSError", f"a video that is open is an error, not a No: {said}")
+    finally:
+        os.environ["VOIDREC_TEST_DESKTOP_LOG"] = real_env
 
 desk.close()
 fails = res.count(False)

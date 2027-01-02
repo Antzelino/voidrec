@@ -171,7 +171,7 @@ with sync_playwright() as p:
     ok(icon == ["#i-bin", "", "Delete", 24, 24], f"a row's Delete is a small bin icon, with its name as the tooltip: {icon}")
     pg.screenshot(path=str(SHOTS / "ui2_row_icons.png"), clip=pg.locator("#glist .item.game >> nth=1").bounding_box())
     pg.click("#glist .item.game >> nth=1 >> [data-act=del]"); pg.wait_for_selector("#dlgAsk[open]")
-    ok("Recycle Bin" in pg.inner_text("#askText"), "it says the game goes to the Recycle Bin: " + pg.inner_text("#askText"))
+    ok("and its video will be moved to the Recycle Bin." in pg.inner_text("#askText"), "it says the game goes to the Recycle Bin: " + pg.inner_text("#askText"))
     pg.screenshot(path=str(SHOTS / "ui2_ask.png"))
     pg.keyboard.press("Escape"); settle(pg)
     ok(not pg.is_visible("#dlgAsk") and (PROJ / "games" / f"{gid}.mp4").exists(), "Delete asks first, in the app's own box; Esc keeps the game")
@@ -180,9 +180,22 @@ with sync_playwright() as p:
     ok(len(pg.query_selector_all("#glist .item[data-id]")) == 2 and not (PROJ / "games" / f"{gid}.mp4").exists(), "Delete (with confirmation) removes the game")
     ok((DESKTOP_LOG.with_suffix(".bin") / f"{gid}.mp4").exists(), "its video is in the Recycle Bin")
     ok("game" in pg.inner_text("#storageText") and "free" in pg.inner_text("#storageText") and pg.is_hidden("#storageMeter"), f"storage line without a limit: {pg.inner_text('#storageText')!r}")
-    cur = pg.evaluate("document.querySelector('#glist .item.sel')?.dataset.id")
-    pg.click("#btnDelete"); pg.click("#askOk"); until(pg, "document.querySelectorAll('#glist .item[data-id]').length === 1"); settle(pg)
-    ok(cur is None or not (PROJ / "games" / f"{cur}.mp4").exists(), f"deleting the currently open game works: {cur}")
+    cur = pg.evaluate("document.querySelector('#glist .item.sel')?.dataset.id"); said = lambda: pg.inner_text("#toast span") if pg.evaluate("$('#toast').matches(':popover-open')") else None
+    # Windows asks once more (the file is too big for the bin, say) and the answer is No: nothing is said, and the game plays on where it was
+    pg.evaluate("$('#toast').hidePopover()"); pg.route("**/api/games/*", lambda r: r.fulfill(json={"deleted": None}) if r.request.method == "DELETE" else r.continue_())
+    with pg.expect_response(lambda r: r.request.method == "DELETE"): pg.click("#btnDelete"); pg.click("#askOk")
+    until(pg, "video.getAttribute('src') && video.readyState >= 1"); settle(pg); pg.unroute("**/api/games/*")
+    ok(said() is None and pg.evaluate("S.cur.id") == cur and len(pg.query_selector_all("#glist .item[data-id]")) == 2, f"Windows asks once more, and the answer is No: the game stays, without a word: {said()!r}")
+    # a drive without a Recycle Bin (a network drive, a USB stick): it is said before that the game will be gone. (Windows deletes it there without
+    # a word, and Voidrec said that it was in the bin)
+    NO_BIN = DESKTOP_LOG.with_suffix(".nobin"); NO_BIN.write_text("")
+    try:
+        pg.evaluate("loadStorage()"); settle(pg); pg.click("#btnDelete"); pg.wait_for_selector("#dlgAsk[open]"); text = pg.inner_text("#askText"); pg.screenshot(path=str(SHOTS / "ui2_ask_nobin.png"))
+        pg.click("#askOk"); until(pg, "document.querySelectorAll('#glist .item[data-id]').length === 1"); settle(pg)
+    finally: NO_BIN.unlink()
+    ok("and its video will be deleted for good: there is no Recycle Bin on its drive. Clips you made from it are kept." in text and said() == "Game deleted", f"no Recycle Bin: {text!r} -> {said()!r}")
+    ok(cur and not (PROJ / "games" / f"{cur}.mp4").exists() and not (DESKTOP_LOG.with_suffix(".bin") / f"{cur}.mp4").exists(), f"deleting the currently open game works: {cur}")
+    pg.evaluate("loadStorage()"); settle(pg)
 
     # ---------- another website that is open in the browser: Voidrec does nothing for it, whatever it asks for (it only never saw the answers)
     other = b.new_page(); other.goto(BASE.replace("127.0.0.1", "localhost") + "/licenses"); got = []

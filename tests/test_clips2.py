@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import BASE, SHOTS, ffmpeg
+from common import BASE, DESKTOP_LOG, PROJ, SHOTS, ffmpeg
 FFMPEG = ffmpeg()
 import requests, time
 from playwright.sync_api import sync_playwright
@@ -62,9 +62,21 @@ with sync_playwright() as p:
     ok(pg.is_visible("#clist .clipitem .acts [data-act=del]"), "clip rows show Delete on hover")
     row.click(position={"x":150,"y":20}); pg.wait_for_selector("#dlgClip[open]")
     ok(pg.query_selector("#dcDownload") is None and pg.query_selector("#dcDrag") is None and "Download" not in pg.inner_text("#dlgClip"), "no Download / Drag file in the clip window")
+    # Windows asks once more, and the answer is No: the clip plays on in its window, and nothing is said
+    said = lambda: pg.inner_text("#toast span") if pg.evaluate("$('#toast').matches(':popover-open')") else None
+    pg.evaluate("$('#toast').hidePopover()"); pg.route("**/api/clips/*", lambda r: r.fulfill(json={"deleted": None}) if r.request.method == "DELETE" else r.continue_())
+    with pg.expect_response(lambda r: r.request.method == "DELETE"): pg.click("#dcDelete"); pg.click("#askOk")
+    until(pg, "dcVideo.getAttribute('src') && dcVideo.readyState >= 1"); settle(pg); pg.unroute("**/api/clips/*")
+    ok(shown() and said() is None and pg.evaluate("!dcVideo.error"), f"Windows asks once more, and the answer is No: the clip stays open: {said()!r}")
     pg.click("#dcClose"); row.hover()
-    pg.click("#clist .clipitem .acts [data-act=del]"); pg.click("#askOk"); until(pg, "!document.querySelector('#clist .clipitem')"); settle(pg)
+    # a drive without a Recycle Bin: said before, and the clip is gone for good, its data and picture too
+    NO_BIN = DESKTOP_LOG.with_suffix(".nobin"); NO_BIN.write_text("")
+    try:
+        pg.evaluate("loadStorage()"); settle(pg); pg.click("#clist .clipitem .acts [data-act=del]"); pg.wait_for_selector("#dlgAsk[open]"); text = pg.inner_text("#askText")
+        pg.click("#askOk"); until(pg, "!document.querySelector('#clist .clipitem')"); settle(pg)
+    finally: NO_BIN.unlink()
     ok(pg.locator("#clist .clipitem").count()==0 and requests.get(B+"/api/clips").json()==[], "Delete on the row removes the clip and its file")
+    ok(text == '"My own name" will be deleted for good: there is no Recycle Bin on its drive.' and said() == "Clip deleted" and not [f for d in ("games/clips", "library/clips") for f in (PROJ / d).iterdir()], f"... for good where there is no Recycle Bin: {text!r} -> {said()!r}")
     b.close()
 print(sum(res),"passed",res.count(False),"failed")
 

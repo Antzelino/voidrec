@@ -232,12 +232,17 @@ def api_delete_game(gid):
         return err("this game is still being recorded", 409)
     if MOVING.is_set():
         return err(MOVING_NOW, 409)
+    lib = library_path(cfg())
+    to_bin = winsys.has_bin(lib)
     try:
-        freed = delete_game(library_path(cfg()), gid, to_bin=True)
+        freed = delete_game(lib, gid, to_bin=to_bin)
+    except winsys.Declined as e:
+        log(f"Viewer: {e}.")
+        return jsonify({"deleted": None})
     except OSError as e:
         return err(str(e), 409)
-    log(f"Deleted game {gid} (by hand, to the Recycle Bin).")
-    return jsonify({"deleted": gid, "freedBytes": freed})
+    log(f"Deleted game {gid} (by hand, {'to the Recycle Bin' if to_bin else 'for good: there is no Recycle Bin on that drive'}).")
+    return jsonify({"deleted": gid, "freedBytes": freed, "bin": to_bin})
 
 
 @app.get("/api/games/<gid>/video")
@@ -362,11 +367,16 @@ def api_clip_delete(cid):
     _clip_or_404(cid)
     if MOVING.is_set():
         return err(MOVING_NOW, 409)
+    c = cfg()
+    to_bin = winsys.has_bin(c["clips_dir"])
     try:
-        clipmod.delete_clip(cfg(), cid)
+        clipmod.delete_clip(c, cid, to_bin)
+    except winsys.Declined as e:
+        log(f"Viewer: {e}.")
+        return jsonify({"deleted": None})
     except OSError as e:
         return err(str(e), 409)
-    return jsonify({"deleted": cid})
+    return jsonify({"deleted": cid, "bin": to_bin})
 
 
 @app.post("/api/clips/<cid>/rename")

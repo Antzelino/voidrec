@@ -282,6 +282,13 @@ with open(lib / old2 / "video.mp4", "rb"):
     ok(old2 in ids and (lib / old2 / "video.mp4").exists(), "an old game whose video is in use is listed where it is")
 ids = [x["id"] for x in requests.get(B + "/api/games").json()]
 ok(old2 in ids and video(old2).exists() and not (lib / old2).exists(), "...and moved the next time")
+# --- a drive without a Recycle Bin (a network drive, a USB stick): what is deleted there is gone, and the page knows that before it asks
+NO_BIN = DESKTOP_LOG.with_suffix(".nobin"); NO_BIN.write_text("")
+try: s, r = requests.get(B + "/api/storage").json()["bin"], requests.delete(f"{B}/api/games/{old2}", headers=H).json()
+finally: NO_BIN.unlink()
+ok(s == {"games": False, "clips": False} and r["deleted"] == old2 and r["bin"] is False and not video(old2).exists() and not record(old2).exists() and not (BIN / f"{old2}.mp4").exists(),
+   f"no Recycle Bin: the page is told, and the game is deleted for good, data and all: {s} {r}")
+ok(requests.get(B + "/api/storage").json()["bin"] == {"games": True, "clips": True}, "... other drives have one")
 print("API TESTS OK")
 
 ok(requests.get(B + "/api/moments").status_code == 404, "moments endpoint removed")

@@ -16,7 +16,7 @@ from pathlib import Path
 from .ffmpegutil import find_ffmpeg, probe, run_ffmpeg
 from .storage import CLIPS_DB, MOVING, VideoFolder, find_game, library_path, name_room, open_folder, plain_name, utf16_len
 from .util import log, read_json, short_error, test_desktop, write_json_atomic
-from .winsys import recycle
+from .winsys import Declined, recycle
 
 JOBS: dict = {}
 _LOCK = threading.Lock()
@@ -442,23 +442,31 @@ def rename_clip(cfg, cid: str, name: str) -> dict:
     return meta
 
 
-def delete_clip(cfg, cid: str) -> bool:
-    """The video goes to the Recycle Bin. Raises OSError if it cannot be moved there (e.g. it is open somewhere)."""
+def delete_clip(cfg, cid: str, to_bin: bool = True) -> bool:
+    """The video goes to the Recycle Bin, and its record stays: restoring the file brings the clip back. to_bin=False (a drive without
+    one): both are gone. Raises OSError if that does not work (e.g. it is open somewhere), Declined if Windows asked once more and the
+    answer was No."""
     files = clip_files(cfg, cid)
     if not files:
         return False
-    mp4 = files[0]
-    meta = read_json(_record(cid))
+    mp4, record, thumb = files
+    meta = read_json(record)
     meta.update(id=cid, file=mp4.name, bytes=mp4.stat().st_size, deleted=True)
     for attempt in range(5):
         try:
-            recycle(mp4)
+            recycle(mp4) if to_bin else mp4.unlink(missing_ok=True)
             break
+        except Declined:                  # (not asked again)
+            raise
         except OSError:
             if attempt == 4:
                 raise
             time.sleep(0.3)
-    _save(meta)
+    if to_bin:
+        _save(meta)
+    else:
+        record.unlink(missing_ok=True)
+        thumb.unlink(missing_ok=True)
     return True
 
 

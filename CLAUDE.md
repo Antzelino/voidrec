@@ -162,7 +162,11 @@ every point is answered (fixed, or explained why not).
 - `voidrec/storage.py` - library listing/summaries, retention (one rule: keep everything / latest N games / at most N GB; oldest
   first; the newest game and clips are never deleted), delete, usage.
   Deleting **by hand** moves the video to the Recycle Bin (`winsys.recycle`) and keeps the record, marked `deleted`, so a
-  restored file brings it back; automatic clean-up deletes for good. **The user's folders hold only videos**
+  restored file brings it back; automatic clean-up deletes for good. Network drives and USB sticks have no bin (`winsys.has_bin`): the
+  page says before that the video will be gone (`S.bin`), and it is deleted with its record. **Never give `SHFileOperation` "no
+  questions" (0x10)**: where there is no bin Windows then deletes for good without a word, also with "ask if it cannot go there"
+  (0x4000); every version until Jan 2027 did, and said "moved to the Recycle Bin". Without it Windows asks; No = 1223 and "aborted"
+  (`Declined`), a locked or protected file is another error (tried with `\\localhost\C$`, as `test_window.py` does). **The user's folders hold only videos**
   (`<games>/<id>.mp4`, `<clips>/<name>.mp4`); records and thumbnails are in `config.DATA/library/{games,clips}`. A record is
   shown only while its video is in the current folder (found by name, else by size = renamed). `adopt_old_games` /
   `clips.adopt_old_clips` move the pre-Dec-2026 layout (`<id>/game.json` + `video.mp4`; clip `.json`/`.jpg` beside the video).

@@ -17,7 +17,7 @@ from pathlib import Path
 from .config import DATA
 from .names import game_mode_name
 from .util import log, read_json, write_json_atomic
-from .winsys import recycle
+from .winsys import Declined, has_bin, recycle
 
 GAMES_DB = DATA / "library" / "games"
 CLIPS_DB = DATA / "library" / "clips"
@@ -287,7 +287,8 @@ def delete_game(lib: Path, gid: str, to_bin: bool = False) -> int:
     """Delete a game; returns the size of its video. Retries because Windows locks files that are playing.
 
     to_bin (deleting by hand): the video goes to the Recycle Bin and the game's data stays, marked as deleted, so that
-    restoring the file brings the game back. Otherwise (automatic clean-up, which is there to free space) both are gone."""
+    restoring the file brings the game back. Otherwise (automatic clean-up, which is there to free space; a drive without a
+    Recycle Bin) both are gone. Raises Declined if Windows asked once more, and the answer was No."""
     game = find_game(lib, gid)
     if not game:
         raise FileNotFoundError(gid)
@@ -313,6 +314,8 @@ def delete_game(lib: Path, gid: str, to_bin: bool = False) -> int:
                     shutil.rmtree(video.parent, ignore_errors=True)
             _cache.pop(str(record), None)
             return size
+        except Declined:                  # (not asked again)
+            raise
         except OSError as e:
             last = e
             time.sleep(0.4)
@@ -353,6 +356,7 @@ def usage(cfg, away=False) -> dict:
     clips_bytes = folder_size(clips) if clips.is_dir() else 0
     per_hour, next_game = game_sizes()
     return {"library": str(lib), "games": len(games), "usedBytes": used, "clipsDir": str(clips),
+            "bin": {"games": has_bin(lib), "clips": has_bin(clips)},
             "clipsBytes": clips_bytes, "freeBytes": free, "totalBytes": total,
             "maxGames": cfg.get("max_games", 0), "maxGb": cfg.get("max_total_gb", 0),
             "bytesPerHour": per_hour, "nextGameBytes": next_game, "away": away}

@@ -149,6 +149,7 @@ const S = {
   len: null,             // how long the current game's video is, in seconds (null: there is none, or nobody knows yet)
   clip: null,            // {a, b} in game seconds
   drag: null, ovdrag: null, lastJob: null,
+  bin: {games: true, clips: true},       // does what is deleted there go to the Recycle Bin? (not every drive has one)
 };
 const video = $("#video"), clipVideo = $("#dcVideo");      // (the clip window's: its volume is always the game video's)
 let scrubTarget = null, previewEnd = null, lastClock = "";
@@ -347,6 +348,7 @@ function setMeter(el, frac) {
 
 async function loadStorage() {
   const u = await api("/api/storage"), n = u.games, parts = [], fracs = [];
+  S.bin = u.bin;
   if (u.maxGames) { parts.push(`${n} of ${u.maxGames} games`); fracs.push(n / u.maxGames); }
   else parts.push(`${n} game${n === 1 ? "" : "s"}`);
   if (u.maxGb) { parts.push(`${fmtBytes(u.usedBytes)} of ${u.maxGb} GB`); fracs.push(u.usedBytes / (u.maxGb * 1e9)); }
@@ -550,15 +552,18 @@ function ask(title, text) {
   return new Promise(done => dlg.addEventListener("close", () => done(dlg.returnValue === "ok"), {once: true}));
 }
 
+// What happens to a deleted video. There is no Recycle Bin on network drives and USB sticks: that has to be said before
+const binned = what => S.bin[what] ? "moved to the Recycle Bin" : "deleted for good: there is no Recycle Bin on its drive";
+
 async function deleteGame(id) {
   const g = S.games.find(x => x.id === id); if (!g) return;
-  const what = g.hasVideo ? `(${fmtBytes(g.sizeBytes)}) and its video will be moved to the Recycle Bin` : "will be deleted";
+  const what = g.hasVideo ? `(${fmtBytes(g.sizeBytes)}) and its video will be ${binned("games")}` : "will be deleted";
   if (!await ask("Delete game?", `This ${g.champion || ""} game ${what}. Clips you made from it are kept.`)) return;
   const wasCurrent = S.cur && S.cur.id === id;
   if (wasCurrent) { unloadVideo(); await sleep(300); }  // Windows will not delete a file that is still open
-  try { await api(`/api/games/${enc(id)}`, {method: "DELETE"}); }
-  catch (e) { toast(e.message, true); if (wasCurrent) await openGame(id); return; }
-  toast(g.hasVideo ? "Game moved to the Recycle Bin" : "Game deleted");
+  const r = await api(`/api/games/${enc(id)}`, {method: "DELETE"}).catch(e => { toast(e.message, true); return {}; });
+  if (!r.deleted) { if (wasCurrent) await openGame(id); return; }      // (it did not work, or Windows asked once more and the answer was No)
+  toast(g.hasVideo && r.bin ? "Game moved to the Recycle Bin" : "Game deleted");
   await refreshLists();
   if (wasCurrent) { S.games.length ? await openGame((found(S.games)[0] || S.games[0]).id) : clearGame(); }
 }
@@ -1868,12 +1873,13 @@ function clipFailed(e, id) {
 }
 async function deleteClip(id) {
   const clip = clipsCache.find(c => c.id === id);
-  if (!await ask("Delete clip?", `${clip ? `"${clip.name}"` : "This clip"} will be moved to the Recycle Bin.`)) return;
+  if (!await ask("Delete clip?", `${clip ? `"${clip.name}"` : "This clip"} will be ${binned("clips")}.`)) return;
   const goOn = dlgClip.open && dc.id === id ? await letClipGo() : null;
-  try { await api(`/api/clips/${enc(id)}`, {method: "DELETE"}); }
+  let r; try { r = await api(`/api/clips/${enc(id)}`, {method: "DELETE"}); }
   catch (e) { goOn?.(); return clipFailed(e, id); }
+  if (!r.deleted) return goOn?.();        // (Windows asked once more, and the answer was No)
   if (dlgClip.open) dlgClip.close();
-  toast("Clip moved to the Recycle Bin"); loadClips();
+  toast(r.bin ? "Clip moved to the Recycle Bin" : "Clip deleted"); loadClips();
 }
 $("#clist").onclick = e => {
   const it = e.target.closest(".item[data-i]"); if (!it) return;

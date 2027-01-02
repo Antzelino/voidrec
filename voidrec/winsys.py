@@ -116,9 +116,27 @@ def open_file(path) -> None:
 
 # ------------------------------------------------------------------ Recycle Bin
 
+class Declined(OSError):
+    """Windows asked whether to delete the file for good, and the answer was No."""
+
+
+def has_bin(folder) -> bool:
+    """Does what is deleted in this folder go to the Recycle Bin? Windows has one only on the PC's own drives (USB hard disks
+    too), not on network drives and USB sticks: what is deleted there is gone, so Voidrec has to say that before."""
+    log_file = os.environ.get("VOIDREC_TEST_DESKTOP_LOG")
+    if log_file:                           # tests: this file says that there is none
+        return not Path(log_file).with_suffix(".nobin").exists()
+    if not WINDOWS:
+        return False
+    import ctypes
+    root = os.path.splitdrive(os.path.abspath(folder))[0] + "\\"          # X:\ or \\server\share\
+    return not root.startswith("\\\\") and ctypes.WinDLL("kernel32").GetDriveTypeW(ctypes.c_wchar_p(root)) not in (2, 4)     # removable, network
+
+
 def recycle(path) -> None:
     """Move a file or folder to the Recycle Bin, as Explorer's Delete does. Raises OSError if it is still there after
-    (e.g. it is open somewhere). A drive without a Recycle Bin: Windows asks before it deletes for good."""
+    (e.g. it is open somewhere). If it cannot go there (the bin is switched off for that drive, the file is too big for it),
+    Windows asks whether to delete it for good: Declined if the answer was No."""
     path = Path(path).resolve()
     log_file = os.environ.get("VOIDREC_TEST_DESKTOP_LOG")
     if test_desktop("recycle", path):      # tests: a folder of their own stands in for the Recycle Bin
@@ -137,16 +155,34 @@ def recycle(path) -> None:
                     ("lpszProgressTitle", wintypes.LPCWSTR)]
 
     names = ctypes.create_unicode_buffer(str(path) + "\0")     # a list of names: ends with an empty one
-    # delete (3): into the bin (0x40), no questions or windows (0x10 0x400 0x4), but ask if it cannot go there (0x4000)
-    op = OPERATION(None, 3, ctypes.cast(names, ctypes.c_void_p), None, 0x40 | 0x10 | 0x400 | 0x4 | 0x4000)
+    # delete (3): into the bin (0x40), no window about errors or progress (0x400 0x4), ask if it cannot go there (0x4000).
+    # Never with "no questions" (0x10): then Windows does not ask that either, and the file is gone without a word (tried on a
+    # network path in Jan 2027; it was like that until then). Moving a file to the bin it does not ask about anyway, unless the user
+    # has set the bin to "Display delete confirmation dialog".
+    op = OPERATION(_viewer_in_front(), 3, ctypes.cast(names, ctypes.c_void_p), None, 0x40 | 0x400 | 0x4 | 0x4000)
     ole32 = ctypes.WinDLL("ole32")
     ole32.CoInitializeEx(None, 2)
     try:
         failed = ctypes.WinDLL("shell32").SHFileOperationW(ctypes.byref(op))
     finally:
         ole32.CoUninitialize()
-    if failed or op.fAnyOperationsAborted or path.exists():
+    if op.fAnyOperationsAborted:          # (the question was answered No, or closed. A file that is open or protected is no such case)
+        raise Declined(f"{path.name} was not deleted: the answer to Windows' question was No")
+    if failed or path.exists():
         raise OSError(f"could not move {path.name} to the Recycle Bin (is it still open somewhere?)")
+
+
+def _viewer_in_front():
+    """Voidrec's window (or the browser tab showing it) if it is the one in front, else None: a window of Windows' own that belongs
+    to it opens on top of it."""
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.WinDLL("user32")
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    hwnd, text = user32.GetForegroundWindow(), ctypes.create_unicode_buffer(256)
+    user32.GetWindowTextW(hwnd, text, 256)
+    return hwnd if text.value.startswith(PAGE_TITLE) else None
 
 
 # ------------------------------------------------------------------ choosing a folder
@@ -179,12 +215,10 @@ def _folder_dialog(start: str, title: str):
     import ctypes
     from ctypes import POINTER, byref, c_void_p, wintypes
     from .procaudio import GUID, _call, _check, _guid, _release
-    ole32, shell32, user32 = ctypes.WinDLL("ole32"), ctypes.WinDLL("shell32"), ctypes.WinDLL("user32")
+    ole32, shell32 = ctypes.WinDLL("ole32"), ctypes.WinDLL("shell32")
     ole32.CoCreateInstance.argtypes = [POINTER(GUID), c_void_p, wintypes.DWORD, POINTER(GUID), POINTER(c_void_p)]
     ole32.CoTaskMemFree.argtypes = [c_void_p]
     shell32.SHCreateItemFromParsingName.argtypes = [wintypes.LPCWSTR, c_void_p, POINTER(GUID), POINTER(c_void_p)]
-    user32.GetForegroundWindow.restype = wintypes.HWND
-    user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
     item_id = _guid("43826d1e-e718-42ee-bc55-a1e261c37bfe")        # IShellItem
     ole32.CoInitializeEx(None, 2)      # apartment-threaded
     dialog, first, chosen = c_void_p(), c_void_p(), c_void_p()
@@ -201,13 +235,7 @@ def _folder_dialog(start: str, title: str):
             here = here.parent if here.parent != here else None
         if here and shell32.SHCreateItemFromParsingName(str(here), None, byref(item_id), byref(first)) >= 0:
             _call(dialog, 12, (c_void_p, first))
-        # belongs to Voidrec's window (or the browser tab showing it), so it opens on top of it
-        owner = user32.GetForegroundWindow()
-        text = ctypes.create_unicode_buffer(256)
-        user32.GetWindowTextW(owner, text, 256)
-        if not text.value.startswith(PAGE_TITLE):
-            owner = None
-        hr = _call(dialog, 3, (wintypes.HWND, owner))
+        hr = _call(dialog, 3, (wintypes.HWND, _viewer_in_front()))
         if hr & 0xFFFFFFFF == 0x800704C7:      # closed or Cancel
             return None
         _check(hr, "folder window")
