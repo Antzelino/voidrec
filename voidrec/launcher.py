@@ -20,6 +20,7 @@ The background part is a small supervisor that runs the actual app (voidrec/app.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -27,7 +28,6 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.request
 from pathlib import Path
 
 from . import update
@@ -105,15 +105,31 @@ def viewer_url() -> str:
     return f"http://{v['host']}:{int(v['port'])}"
 
 
+def ask_viewer(path: str, post: bool = False, timeout: float = 5.0) -> dict:
+    """Ask the Voidrec that is running (another process) something, or to do something (post). Not with urllib: if this PC is
+    set up with a proxy, that asks the proxy, which is for the internet and cannot reach this PC."""
+    c = http.client.HTTPConnection(viewer_url().removeprefix("http://"), timeout=timeout)
+    try:
+        if post:
+            c.request("POST", path, b"{}", {"X-Voidrec": "1", "Content-Type": "application/json"})
+        else:
+            c.request("GET", path)
+        r = c.getresponse()
+        answer = r.read().decode()
+    finally:
+        c.close()
+    if r.status != 200:
+        raise OSError(f"{r.status} {answer[:200]}")
+    return json.loads(answer)
+
+
 def viewer_up(timeout: float) -> bool:
     """Wait until Voidrec's viewer answers (its /api/status says it is Voidrec, not some other program on the port)."""
     deadline = time.monotonic() + timeout
-    url = viewer_url() + "/api/status"
     while True:
         try:
-            with urllib.request.urlopen(url, timeout=2) as r:
-                if json.loads(r.read().decode()).get("app") == "voidrec":
-                    return True
+            if ask_viewer("/api/status", timeout=2).get("app") == "voidrec":
+                return True
         except Exception:
             pass
         if time.monotonic() >= deadline:
@@ -291,9 +307,7 @@ class Supervisor:
     def _ask_app_to_update(self) -> None:
         """An update was downloaded here while the app is running: it has to close first, which it does when asked."""
         try:
-            req = urllib.request.Request(viewer_url() + "/api/update/apply", method="POST", data=b"{}",
-                                         headers={"X-Voidrec": "1", "Content-Type": "application/json"})
-            urllib.request.urlopen(req, timeout=5).read()
+            ask_viewer("/api/update/apply", post=True)
         except Exception as e:
             self.say(f"Update: the app could not be asked to close yet ({e}).")
 

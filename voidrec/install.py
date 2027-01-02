@@ -258,16 +258,12 @@ def _hand_over(src: Path, dest: Path, delete_original: bool) -> None:
 
 def _stop_running() -> bool:
     """Ask a running Voidrec to quit (it saves a game in progress first) and wait until it has. False if it would not."""
-    import json
     import time
-    import urllib.request
-    from .launcher import is_running, viewer_url
+    from .launcher import ask_viewer, is_running
     if not is_running():
         return True
     try:
-        req = urllib.request.Request(viewer_url() + "/api/quit", method="POST", data=b"{}",
-                                     headers={"X-Voidrec": "1", "Content-Type": "application/json"})
-        json.loads(urllib.request.urlopen(req, timeout=5).read().decode())
+        ask_viewer("/api/quit", post=True)
     except Exception as e:
         log(f"Uninstall: the running Voidrec could not be asked to quit ({e}).")
         return False

@@ -306,6 +306,51 @@ ok(sum(first, []) == ["Voidrec: games are not recorded"] and 1 <= sum(looks) <= 
 watcher.time, watcher.load_config, watcher.folder_problem = real
 status_mod.set_folder("", None); status_mod.set_state(None)
 
+# ---------------------------------------------------------------- a PC that is set up with a proxy: League and Voidrec itself are on this PC, so they are asked
+# directly. (The proxy is for the internet and cannot reach them: no game was ever recorded on such a PC.)
+import http.server      # noqa: E402
+from voidrec import launcher      # noqa: E402
+from voidrec.liveclient import LiveClient      # noqa: E402
+
+
+class Here(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_GET(self):
+        self.reply(200, {"gameTime": 5.0, "app": "voidrec"})
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        self.reply(200 if self.path == "/api/quit" else 409, {"asked": self.path, "header": self.headers.get("X-Voidrec")})
+
+    def reply(self, code, body):
+        data = json.dumps(body).encode()
+        self.send_response(code); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+
+
+here = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Here)
+threading.Thread(target=here.serve_forever, daemon=True).start()
+url = f"http://127.0.0.1:{here.server_address[1]}"
+proxies = {"HTTP_PROXY": "http://127.0.0.1:29993", "HTTPS_PROXY": "http://127.0.0.1:29993"}        # (nothing listens there)
+real_url, launcher.viewer_url = launcher.viewer_url, lambda: url
+os.environ.update(proxies)
+try:
+    answer = repr(LiveClient(url).game_stats())
+except Exception as e:
+    answer = repr(e)[:120]
+ok(answer == repr({"gameTime": 5.0, "app": "voidrec"}), f"with a proxy: the game is asked directly: {answer}")
+ok(launcher.viewer_up(1) and launcher.ask_viewer("/api/quit", post=True) == {"asked": "/api/quit", "header": "1"}, "... and so is a Voidrec that is already running (opened once more, updated, removed)")
+try:
+    launcher.ask_viewer("/api/update/apply", post=True); refused_by = None
+except OSError as e:
+    refused_by = str(e)
+ok(refused_by and refused_by.startswith("409") and "/api/update/apply" in refused_by, f"... what it refuses is an error that says why: {refused_by}")
+for name in proxies:
+    del os.environ[name]
+launcher.viewer_url = real_url
+here.shutdown()
+
 # ---------------------------------------------------------------- the tray menu names the version
 items = [m for m in app_mod.App()._menu() if m]
 line = [m for m in items if re.fullmatch(r"v0\.\d+\+?", m.text)]

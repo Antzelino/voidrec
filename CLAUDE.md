@@ -248,6 +248,8 @@ every point is answered (fixed, or explained why not).
   Security: Host must be localhost, everything that is not a GET needs header `X-Voidrec: 1` and a matching Origin, and nothing under
   `/api/` answers a page of another website (`Sec-Fetch-Site`). **A GET never looks at a folder that the request names**: any website can send
   one, and with `\\its-server\x` Windows signs in there with the user's password (scrambled). That is why `/api/folders`, which changes nothing, is a POST.
+- League, and a Voidrec that is already running, are on this PC: ask them without the PC's proxy (`trust_env = False`,
+  `launcher.ask_viewer`; never `urlopen` or plain `requests` for 127.0.0.1). Until Jan 2027 no game was recorded on a PC with a proxy.
 - `tools/ffmpeg-build/` - builds our own slim ffmpeg (~11 MB instead of 105 MB: only the filters/codecs/formats Voidrec uses; MSYS2,
   see its README) into `build/ffmpeg/ffmpeg.exe`; `build.py` prefers it. If Voidrec starts using a new ffmpeg feature, switch it on in
   `build.sh` and rebuild (symptom: "no such filter/decoder"). Env `VOIDREC_FFMPEG=<exe>` makes the app and the tests use a particular

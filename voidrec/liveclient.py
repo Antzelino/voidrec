@@ -12,6 +12,9 @@ class LiveClient:
     def __init__(self, base_url: str):
         self.base = base_url.rstrip("/")
         self.s = requests.Session()
+        # never through a proxy that this PC is set up with: that is for the internet, and the game is on this PC (until Jan 2027
+        # no game was recorded on such a PC). It also keeps certificate settings of the PC from overruling the next line.
+        self.s.trust_env = False
         self.s.verify = False
 
     def _get(self, path: str, timeout: float = 2.0):
