@@ -128,6 +128,10 @@ requests.post(B + "/api/settings", headers=H, json={"max_games": 0, "max_total_g
 # --- settings validation
 r = requests.post(B + "/api/settings", headers=H, json={"library_dir": UNWRITABLE})
 ok(r.status_code == 400 and "cannot write" in r.json()["error"], f"unwritable folder rejected: {r.json()}")
+# (it became a folder inside Voidrec's own data folder, which is deleted with the settings when Voidrec is removed)
+r = [requests.post(B + "/api/settings", headers=H, json=b) for b in ({"library_dir": "my games"}, {"library_dir": "D:"}, {"library_dir": "\\games"}, {"clips_dir": "clips"})]
+ok([(x.status_code, x.json()["error"]) for x in r] == [(400, "Games folder: type the whole path, with the drive")] * 3 + [(400, "Clips folder: type the whole path, with the drive")],
+   f"a folder without its drive is refused: {[x.json()['error'] for x in r]}")
 r = requests.post(B + "/api/settings", headers=H, json={"max_games": -3}); ok(r.status_code == 400, "negative limit rejected")
 r = requests.post(B + "/api/settings", headers=H, json={"start_with_windows": "yes"}); ok(r.status_code == 400, "a non-boolean start_with_windows is rejected")
 # --- smoothness and picture quality

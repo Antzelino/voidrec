@@ -623,6 +623,33 @@ r = subprocess.run([sys.executable, str(Path(__file__).with_name("own_clipboard.
 got = json.loads(r.stdout) if r.returncode == 0 else r.stderr[-500:]
 ok(got == [[f] for f in files] and str(longest) in files, f"Copy file: another program gets exactly that file, whatever its name ({len(files)} names)" + ("" if got == [[f] for f in files] else f": {got}"))
 
+# ---------------------------------------------------------------- Voidrec is removed, with its settings: never a video, wherever the games are. (A games folder
+# without a drive is one inside the data folder, and that was deleted as a whole, although the question says that the videos stay.)
+from voidrec import install as install_mod      # noqa: E402
+OWN = ["config.json", "config.json.12-3.tmp", "cache/window/Default/Preferences", "cache/champion/Ahri.png", "logs/voidrec.log", "reports/x.zip",
+       "library/games/g.json", "library/clips/c.json", "library/clips/c.jpg"]
+
+
+def left_of(*games):
+    data = PROJ / "data to delete"
+    for f in (*OWN, *games):
+        (data / f).parent.mkdir(parents=True, exist_ok=True)
+        (data / f).write_bytes(b"x")
+    install_mod.remove_data(data)
+    left = sorted(p.relative_to(data).as_posix() for p in data.rglob("*") if p.is_file())
+    for p in sorted(data.rglob("*"), reverse=True) if data.exists() else ():
+        p.rmdir() if p.is_dir() else p.unlink()
+    there = data.exists()
+    if there:
+        data.rmdir()
+    return left, there
+
+
+ok(left_of() == ([], False), "the data folder goes, with everything Voidrec made in it")
+for games in (["my games/a.mp4", "my games/clips/Penta.mp4", "my games/notes.txt", "my games/unfinished/x/video.mkv"], ["a.mp4", "clips/Penta.mp4"],
+              ["library/a.mp4", "library/clips/Penta.mp4"], ["cache/a.mp4", "logs/unfinished/x/audio.mka"]):
+    ok(left_of(*games) == (sorted(games), True), f"... but not the games in it: {games}")
+
 # ---------------------------------------------------------------- the viewer hears of the recorder's changes at once
 # (it asked every 3 s: a game that was just saved took up to 3 s to show up)
 seq = status_mod.snapshot()["seq"]

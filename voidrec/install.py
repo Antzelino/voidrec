@@ -19,6 +19,7 @@ VOIDREC_INSTALL_DIR names. VOIDREC_TEST_INSTALLABLE=1 lets a non-packaged copy (
 names the file that stands in for voidrec.exe."""
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import subprocess
@@ -278,6 +279,23 @@ def _stop_running() -> bool:
     return False
 
 
+def remove_data(data: Path) -> None:
+    """Delete what Voidrec itself keeps in its data folder - the settings, the lists of the games and clips, logs, caches -, and the
+    folder if nothing else is in it. Something else can be: the games folder itself (one without a drive in config.json is one in
+    here; until Jan 2027 so was one typed in Settings). So never a video either, whatever that folder is called ("library")."""
+    files, folders = [*data.glob("config.json*")], []
+    for name in ("cache", "logs", "reports", "library/games", "library/clips"):
+        for folder, _, names in os.walk(data / name, topdown=False):
+            files += [Path(folder, n) for n in names if not n.lower().endswith((".mp4", ".mkv", ".mka"))]
+            folders.append(folder)
+    for f in files:
+        with contextlib.suppress(OSError):        # (it is open somewhere)
+            os.unlink(f)
+    for d in (*folders, data / "library", data):
+        with contextlib.suppress(OSError):        # (something is left in it)
+            os.rmdir(d)
+
+
 def uninstall() -> int:
     """`voidrec.exe --uninstall` (Windows' Apps & features runs it). Returns the exit code."""
     from . import notifications, pins, winsys
@@ -305,7 +323,7 @@ def uninstall() -> int:
     notifications.forget()
     pins.forget()
     if wipe and not test_desktop("remove-data", str(DATA)):
-        shutil.rmtree(DATA, ignore_errors=True)
+        remove_data(DATA)
     running_here = FROZEN and _same(Path(sys.executable), exe)
     for f in sorted(here.glob("*"), key=lambda p: p.name):          # everything but this very program, if it is that one
         if running_here and _same(f, exe):

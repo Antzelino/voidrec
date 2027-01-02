@@ -432,8 +432,8 @@ def api_pick_folder():
 
 def _check_writable_dir(path_str, what):
     p = Path(path_str).expanduser()
-    if not p.is_absolute():
-        p = DATA / p
+    if not p.is_absolute():         # (it would be a folder inside Voidrec's own data folder, where nobody looks for videos)
+        raise ValueError(f"{what}: type the whole path, with the drive")
     try:
         p.mkdir(parents=True, exist_ok=True)
         probe_file = p / ".voidrec-write-test"
