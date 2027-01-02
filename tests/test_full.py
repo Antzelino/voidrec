@@ -7,6 +7,7 @@ in the page moved; Esc never reaches the page there.)
 Parts, so that run_all can run them side by side:
     py test_full.py bar        # the button, the bar and its strip, when the bar shows
     py test_full.py page       # clips, messages, a double click, other games, and the page behind it"""
+import re
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -66,8 +67,13 @@ def bar(b):
     ok(at["time"] and at["text"] == "0:10 / 0:16" and at["rows"] == 1, f"... with the time after the volume; the controls are the page's only ones: {at['text']}")
     looks = V("""(() => { const at = s => [...document.querySelectorAll(s + ' i')].map(i => i.style.cssText); return [at('#stripEvents'), at('#ovlayer'), S.shown.length]; })()""")
     ok(looks[0] == looks[1] and len(looks[0]) == looks[2] == 11, f"the strip has the events that the Show filters show ({looks[2]}), in the places and colours of the strip under the timeline")
-    see = V("[getComputedStyle(stripIn).backgroundColor, ...['#strip', '#stripIn', '#stripEvents', '#stripEvents i', '#stripClips', '#stripPlay'].map(s => getComputedStyle($(s)).opacity)]")
-    ok(see == ["rgba(18, 18, 20, 0.56)"] + ["1"] * 6, f"the strip's ground lets the game through, its events, clip marks and playhead are solid: {see}")
+    # (every mark is looked at, its own colour too: a clip is put on the strip for it)
+    see = V("""(() => { clipsCache.push({id: 'x', name: 'x', gameId: S.cur.id, videoStart: offset() + 9, videoEnd: offset() + 10}); clipsChanged();
+        const look = s => [...document.querySelectorAll(s)].map(e => { const c = getComputedStyle(e); return [c.opacity, c.backgroundColor]; }), out = {ground: getComputedStyle(stripIn).backgroundColor,
+          boxes: look('#strip, #stripIn, #stripEvents, #stripClips').map(x => x[0]), events: look('#stripEvents i'), clips: look('#stripClips i'), playhead: look('#stripPlay')}; clipsCache.pop(); clipsChanged(); return out; })()""")
+    solid = lambda marks: all(o == "1" and re.fullmatch(r"rgb\(\d+, \d+, \d+\)", c) for o, c in marks)
+    ok(see["ground"] == "rgba(18, 18, 20, 0.56)" and see["boxes"] == ["1"] * 4 and (len(see["events"]), len(see["clips"]), len(see["playhead"])) == (11, 1, 1) and solid(see["events"] + see["clips"] + see["playhead"]),
+       f"the strip's ground lets the game through; every event, the clip marks and the playhead are solid: {see}")
     ph = V("(() => { const p = $('#stripPlay').getBoundingClientRect(), s = stripIn.getBoundingClientRect(), [a, b] = domain(); return (p.left + p.width / 2 - s.left) / s.width - (currentG() - a) / (b - a); })()")
     ok(abs(ph) < 0.002, f"the playhead is where the video is ({ph:.4f} off)"); pg.mouse.move(960, 500); settle(pg); pg.screenshot(path=str(SHOTS / "full.png"))
 
