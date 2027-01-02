@@ -168,7 +168,8 @@ every point is answered (fixed, or explained why not).
   (0x4000); every version until Jan 2027 did, and said "moved to the Recycle Bin". Without it Windows asks; No = 1223 and "aborted"
   (`Declined`), a locked or protected file is another error (tried with `\\localhost\C$`, as `test_window.py` does). **The user's folders hold only videos**
   (`<games>/<id>.mp4`, `<clips>/<name>.mp4`); records and thumbnails are in `config.DATA/library/{games,clips}`. A record is
-  shown only while its video is in the current folder (found by name, else by size = renamed). `adopt_old_games` /
+  shown only while its video is in the current folder (found by name, else by size = renamed; then only among the files no other record
+  has, `VideoFolder`: clips of the same seconds are the same size to the byte). `adopt_old_games` /
   `clips.adopt_old_clips` move the pre-Dec-2026 layout (`<id>/game.json` + `video.mp4`; clip `.json`/`.jpg` beside the video).
 - `voidrec/move.py` - a new games/clips folder in Settings **moves Voidrec's own videos there** (never other files). Same drive:
   rename; another drive: copy all (`*.voidrec-move` until complete), then switch config.json, then delete the originals; a

@@ -668,6 +668,52 @@ r = subprocess.run([sys.executable, str(Path(__file__).with_name("own_clipboard.
 got = json.loads(r.stdout) if r.returncode == 0 else r.stderr[-500:]
 ok(got == [[f] for f in files] and str(longest) in files, f"Copy file: another program gets exactly that file, whatever its name ({len(files)} names)" + ("" if got == [[f] for f in files] else f": {got}"))
 
+# ---------------------------------------------------------------- clips of the very same seconds are the same size, to the byte: each keeps its own file, also
+# when they are renamed in Explorer. (Both rows then showed one of the two files, and the other one was in no list any more.)
+SAME = PROJ / "same size"
+SAME.mkdir()
+config.update_config({"clips_dir": str(SAME)})
+storage.CLIPS_DB.mkdir(parents=True, exist_ok=True)
+
+
+def clip_record(cid, file, **more):
+    write_json_atomic(storage.CLIPS_DB / f"{cid}.json", {"id": cid, "name": Path(file).stem, "file": file, "bytes": 5000, "createdAt": f"2026-12-01T10:00:0{len(cid)}", **more})
+
+
+def made(cid, file, **more):
+    (SAME / file).write_bytes(b"x" * 5000)
+    clip_record(cid, file, **more)
+
+
+def listed():
+    return {c["id"]: c["file"] for c in clips_mod.list_clips(config.load_config())}
+
+
+made("a", "Penta.mp4"); made("bb", "Penta (2).mp4")
+(SAME / "Penta.mp4").rename(SAME / "Zed.mp4")
+ok(listed() == {"a": "Zed.mp4", "bb": "Penta (2).mp4"} == listed(), f"two clips of the same size, one renamed in Explorer: each has its own file: {listed()}")
+(SAME / "Zed.mp4").rename(SAME / "1.mp4"); (SAME / "Penta (2).mp4").rename(SAME / "2.mp4")
+both = listed()
+ok(sorted(both.values()) == ["1.mp4", "2.mp4"] and listed() == both, f"... both renamed: still one each: {both}")
+# a deleted clip comes back when its file is restored, but not because a new clip has the name it had
+clip_record("old", "Ace.mp4", deleted=True); made("new1", "Ace.mp4")
+ok({k: v for k, v in listed().items() if v == "Ace.mp4"} == {"new1": "Ace.mp4"}, f"a clip is deleted and made again under the same name: it is there once: {listed()}")
+clip_record("new1", "Ace.mp4", deleted=True)
+ok(len([v for v in listed().values() if v == "Ace.mp4"]) == 1 and len(listed()) == 3, f"... deleted again and restored: once, too: {listed()}")
+
+# a clip of an early version has its data beside it, which cannot be removed for the moment: it is one clip all the same (it was one more
+# each time the list was looked at)
+(SAME / "early.mp4").write_bytes(b"y" * 4000); (SAME / "early.jpg").write_bytes(b"a picture")
+js = SAME / "early.json"; js.write_text(json.dumps({"id": "early", "name": "early", "videoStart": 1, "videoEnd": 2, "duration": 1}), encoding="utf-8")
+out = io.StringIO()
+with contextlib.redirect_stdout(out), open(js, "rb"):
+    seen = [len(listed()) for _ in range(4)]
+ok(seen == [4] * 4 and out.getvalue().count("could not move the data of clip early") == 1 and js.exists(), f"a file of an early clip cannot be removed: {seen} clips at each look, and the log says it once")
+ok(len(listed()) == 4 and sorted(f.name for f in SAME.iterdir() if f.stem == "early") == ["early.mp4"] and (storage.CLIPS_DB / "early.jpg").read_bytes() == b"a picture", "... it is removed as soon as it can be, and the clip's picture was kept")
+config.update_config({"clips_dir": ""})
+for f in storage.CLIPS_DB.iterdir():
+    f.unlink()
+
 # ---------------------------------------------------------------- Voidrec is removed, with its settings: never a video, wherever the games are. (A games folder
 # without a drive is one inside the data folder, and that was deleted as a whole, although the question says that the videos stay.)
 from voidrec import install as install_mod      # noqa: E402

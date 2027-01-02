@@ -14,8 +14,9 @@ from datetime import datetime
 from pathlib import Path
 
 from .ffmpegutil import find_ffmpeg, probe, run_ffmpeg
-from .storage import CLIPS_DB, MOVING, VideoFolder, find_game, library_path, name_room, open_folder, plain_name, utf16_len
-from .util import log, read_json, short_error, test_desktop, write_json_atomic
+from .storage import (CLIPS_DB, MOVING, VideoFolder, find_game, library_path, name_room, named_videos, open_folder, plain_name,
+                      utf16_len)
+from .util import Changes, log, read_json, short_error, test_desktop, write_json_atomic
 from .winsys import Declined, recycle
 
 JOBS: dict = {}
@@ -128,7 +129,7 @@ def clip_info(cfg, cid: str):
     if not plain_name(cid):
         return None
     adopt_old_clips(cfg)
-    hit = _locate(cid, VideoFolder(clips_dir(cfg)))
+    hit = _locate(cid, VideoFolder(clips_dir(cfg), CLIPS_DB))
     if not hit:
         return None
     meta, mp4 = hit
@@ -158,13 +159,18 @@ def clip_files(cfg, cid: str):
     if not plain_name(cid):
         return None
     adopt_old_clips(cfg)
-    hit = _locate(cid, VideoFolder(clips_dir(cfg)))
+    hit = _locate(cid, VideoFolder(clips_dir(cfg), CLIPS_DB))
     return (hit[1], _record(cid), _thumb(cid)) if hit else None
 
 
+_stuck = Changes()
+
+
 def adopt_old_clips(cfg) -> None:
-    """Clips made by earlier versions have their .json and .jpg next to them: move those to Voidrec's data folder."""
-    d = clips_dir(cfg)
+    """Clips made by earlier versions have their .json and .jpg next to them: move those to Voidrec's data folder. This is tried
+    at every look at the clips: a file that cannot be removed yet (something has it open, it is protected) must not make the clip
+    another one each time."""
+    d, known = clips_dir(cfg), None
     for js in d.glob("*.json"):
         mp4, jpg = js.with_suffix(".mp4"), js.with_suffix(".jpg")
         try:
@@ -173,14 +179,21 @@ def adopt_old_clips(cfg) -> None:
             meta = read_json(js)
             if "videoStart" not in meta:
                 continue          # some other program's file
-            cid = js.stem if not _record(js.stem).exists() else uuid.uuid4().hex[:12]
-            meta.update(id=cid, name=js.stem, file=mp4.name, bytes=mp4.stat().st_size)
-            _save(meta)
+            if known is None:
+                known = named_videos(CLIPS_DB)
+            cid = known.get(mp4.name.lower())
+            if cid is None:
+                cid = known[mp4.name.lower()] = js.stem if not _record(js.stem).exists() else uuid.uuid4().hex[:12]
+                meta.update(id=cid, name=js.stem, file=mp4.name, bytes=mp4.stat().st_size)
+                _save(meta)
             if jpg.is_file():
-                shutil.move(str(jpg), str(_thumb(cid)))
+                if _thumb(cid).is_file():
+                    jpg.unlink()
+                else:
+                    shutil.move(str(jpg), str(_thumb(cid)))
             js.unlink()
         except Exception as e:
-            log(f"(could not move the data of clip {js.stem} yet: {e})")
+            _stuck(js.stem, short_error(e), f"(could not move the data of clip {js.stem} yet: {e})")
 
 
 # ------------------------------------------------------------------ encoding
@@ -401,7 +414,7 @@ def busy() -> bool:
 
 def list_clips(cfg) -> list:
     adopt_old_clips(cfg)
-    videos = VideoFolder(clips_dir(cfg))
+    videos = VideoFolder(clips_dir(cfg), CLIPS_DB)
     out = []
     for js in CLIPS_DB.glob("*.json"):
         hit = _locate(js.stem, videos)

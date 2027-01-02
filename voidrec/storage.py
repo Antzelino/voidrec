@@ -78,19 +78,35 @@ def same_folder(a, b) -> bool:
     return bool(a) and bool(b) and os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
 
 
-class VideoFolder:
-    """Finds records' videos in one folder, also after a file was renamed there (same size = the same video)."""
+def named_videos(records: Path) -> dict:
+    """{file name in small letters: the id of its record} of all videos in GAMES_DB or CLIPS_DB that were not deleted."""
+    out = {}
+    for p in records.glob("*.json"):
+        try:
+            r = read_json(p)
+            if not r.get("deleted"):
+                out[((r.get("video") or r).get("file") or "").lower()] = p.stem
+        except (OSError, ValueError, AttributeError):
+            continue                  # (being written right now, or damaged)
+    return out
 
-    def __init__(self, folder: Path):
-        self.folder = Path(folder)
-        self._sizes = None
+
+class VideoFolder:
+    """Finds records' videos in one folder, also after a file was renamed there: a file of the same size that no other record
+    has. (Two clips made of the same seconds are the same size to the byte. Until Jan 2027 both were then taken for one file, and
+    the other one had no record any more.)"""
+
+    def __init__(self, folder: Path, records: Path):
+        """records: the folder with the records of all videos of this kind (GAMES_DB or CLIPS_DB)."""
+        self.folder, self.records = Path(folder), Path(records)
+        self._sizes = self._taken = None
 
     def find(self, name: str, size=None, exact=False):
         """exact: only the file of that name with that size, and no search under other names (for a video that was
         deleted in Voidrec: it is back when the Recycle Bin restores it, to its own name)."""
         if name:
             f = self.folder / name
-            if f.is_file() and not (exact and size and f.stat().st_size != size):
+            if f.is_file() and not (exact and size and f.stat().st_size != size) and not (exact and not self._take(name)):
                 return f
         if not size or exact:
             return None
@@ -99,11 +115,20 @@ class VideoFolder:
             try:
                 for e in os.scandir(self.folder):
                     if e.name.lower().endswith(".mp4") and e.is_file():
-                        self._sizes.setdefault(e.stat().st_size, e.name)
+                        self._sizes.setdefault(e.stat().st_size, []).append(e.name)
             except OSError:
                 pass
-        hit = self._sizes.get(size)
+        hit = next((n for n in self._sizes.get(size, ()) if self._take(n)), None)
         return self.folder / hit if hit else None
+
+    def _take(self, name: str) -> bool:
+        """Is this file nobody's yet? Then it is now the one's who asked."""
+        if self._taken is None:       # (only read when it matters, which is rare: a video that was renamed or deleted)
+            self._taken = set(named_videos(self.records))
+        if name.lower() in self._taken:
+            return False
+        self._taken.add(name.lower())
+        return True
 
 
 # ------------------------------------------------------------------ game records
@@ -153,7 +178,7 @@ def iter_games(lib: Path):
     """Yield (id, game_dict) of the games in this folder, newest first. Ids start with the timestamp."""
     lib = Path(lib)
     adopt_old_games(lib)
-    videos = VideoFolder(lib)
+    videos = VideoFolder(lib, GAMES_DB)
     for p in sorted(GAMES_DB.glob("*.json"), reverse=True):
         try:
             game = _load_game(p)
@@ -171,7 +196,7 @@ def find_game(lib: Path, gid: str):
         game = _load_game(game_record_path(gid))
     except Exception:
         return None
-    return game if _locate(game, VideoFolder(lib)) else None
+    return game if _locate(game, VideoFolder(lib, GAMES_DB)) else None
 
 
 def adopt_old_games(lib: Path) -> None:
