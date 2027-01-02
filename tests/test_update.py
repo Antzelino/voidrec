@@ -277,6 +277,7 @@ def swap_part():
     wait(in_place, 60, "the new version to be put in place")
     app_up()
     ok(True, "and the new version runs")
+    ok("Update: downloading " in log_text() and "passed its self-check" in log_text(), "what the launcher did for it is in the log (its own output goes nowhere)")
     cleanup()
     wait(lambda: status() is None, 30, "Voidrec to be gone")
 

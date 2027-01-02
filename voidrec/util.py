@@ -7,6 +7,7 @@ import re
 import sys
 import threading
 import time
+import traceback
 from pathlib import Path
 
 
@@ -24,8 +25,14 @@ def scrub(text: str) -> str:
     return _HOME.sub("~", text) if _HOME else text
 
 
+# the launcher's own way into the log: it has no output that goes there (launcher.Supervisor sets this to its say())
+log_to = None
+
+
 def log(msg: str) -> None:
     """One entry in Voidrec's log (the app's output goes to logs/voidrec.log, see voidrec/launcher.py)."""
+    if log_to is not None:
+        return log_to(str(msg))
     now = time.time()
     line = f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(now))}.{int(now * 1000) % 1000:03d} {scrub(str(msg))}\n"
     out = sys.stdout
@@ -53,6 +60,19 @@ class Changes:
         self.seen[key] = value
         log(message or f"{key}: {value}")
         return True
+
+
+class Failures:
+    """Errors that must not stop anything, but that the log has to say. Called in the except block, with what went wrong. The same
+    error is logged once, not every second."""
+
+    def __init__(self):
+        self.changes = Changes()
+
+    def __call__(self, what: str) -> None:
+        e = sys.exc_info()[1]
+        where = [type(e).__name__, *(f"{f.filename}:{f.lineno}" for f in traceback.extract_tb(e.__traceback__))]
+        self.changes(what, where, f"{what} failed:\n" + traceback.format_exc().rstrip())
 
 
 def short_error(e: BaseException) -> str:

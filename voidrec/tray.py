@@ -13,7 +13,7 @@ from ctypes import wintypes as W
 
 from . import icon, install, winsys
 from .procaudio import GUID, _call, _check, _guid, _release
-from .util import log
+from .util import Failures, log
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 shell32 = ctypes.WinDLL("shell32", use_last_error=True)
@@ -223,6 +223,7 @@ class Tray:
         self._qlock = threading.Lock()
         self._icons = {}
         self._window_icon = WindowIcon()
+        self._failed = Failures()
         self._proc = WNDPROC(self._wndproc)      # keep a reference: Windows calls it
         self._taskbar_created = user32.RegisterWindowMessageW("TaskbarCreated")
         self.ready = threading.Event()
@@ -315,7 +316,7 @@ class Tray:
             try:
                 fn()
             except Exception:
-                pass
+                self._failed("Something the tray icon was to do")
 
     def _show_menu(self) -> None:
         items = self.menu()
@@ -370,6 +371,6 @@ class Tray:
                 shell32.Shell_NotifyIconW(NIM_DELETE, ctypes.byref(self._nid(0)))
                 user32.PostQuitMessage(0)
                 return 0
-        except Exception:
-            pass
+        except Exception:        # (a menu entry, a click on the icon, the look at the window every second: the icon goes on)
+            self._failed(f"The tray icon's part in message {msg:#06x}")
         return user32.DefWindowProcW(hwnd, msg, wparam, lparam)

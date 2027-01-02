@@ -45,7 +45,8 @@ every point is answered (fixed, or explained why not).
   as administrator, which Windows' desktop cannot call), the tray icon's older kind is shown instead.
 - **Logs are how other people's problems get debugged** (`util.log`, `voidrec/diag.py`: PC description, crash hooks, the support zip).
   Anything that waits, gives up, retries or swallows an error must say so in the log (on change, or every so often - not on every
-  poll). Never log summoner names or the game's command line.
+  poll): an `except` that stops nothing calls a `util.Failures` (each error once), never `pass`. The launcher's own output goes nowhere:
+  `util.log_to` sends what update.py logs there into the log. Never log summoner names or the game's command line.
 - `voidrec/capture.py` - the built-in recorder (replaced OBS). Video: ffmpeg `gfxcapture` (Windows Graphics Capture) of the League
   window (found by process name with ctypes) -> hardware H.264 (NVENC -> AMF -> QSV -> libx264; the one that worked is
   remembered in `cache/encoder.txt`) -> `video.mkv`. Sound: only the game's own - Windows 10 2004+ "process loopback" of League's process tree (`voidrec/procaudio.py`,

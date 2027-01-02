@@ -422,6 +422,32 @@ for name in proxies:
 launcher.viewer_url = real_url
 here.shutdown()
 
+# ---------------------------------------------------------------- an error that stops nothing is in the log all the same, once. (It was nowhere: "the menu entry
+# does nothing" could not be looked into)
+from voidrec import tray as tray_mod, util as util_mod      # noqa: E402
+icon_ = tray_mod.Tray("test", lambda: [], lambda: [] + 1)
+heard = []
+broken = [lambda kind, data: 1 / 0, lambda kind, data: heard.append(kind)]
+status_mod._listeners += broken
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    for _ in range(3):
+        status_mod.notify("t", "x")
+        icon_._wndproc(None, tray_mod.WM_TRAY, 0, tray_mod.WM_LBUTTONUP)
+        icon_._queue.append(lambda: {}["nothing"]); icon_._drain()
+for fn in broken:
+    status_mod._listeners.remove(fn)
+text = out.getvalue()
+ok(len(heard) == 3 and [text.count(e) for e in ("ZeroDivisionError", "TypeError", "KeyError")] == [1, 1, 1] and "Showing a notification failed" in text and "message 0x8001 failed" in text,
+   f"errors in a notification, a click on the tray icon and its updates are logged once each, and nothing else stops: {[ln[24:110] for ln in text.splitlines() if 'failed:' in ln]}")
+# the launcher writes into the log itself: what update.py says there reaches it, too (its own output goes nowhere)
+lines, out = [], io.StringIO()
+util_mod.log_to = lines.append
+with contextlib.redirect_stdout(out):
+    util_mod.log("the download failed (no connection)")
+util_mod.log_to = None
+ok(lines == ["the download failed (no connection)"] and not out.getvalue(), f"the launcher's entries go where it writes them: {lines}")
+
 # ---------------------------------------------------------------- the tray menu names the version
 items = [m for m in app_mod.App()._menu() if m]
 line = [m for m in items if re.fullmatch(r"v0\.\d+\+?", m.text)]

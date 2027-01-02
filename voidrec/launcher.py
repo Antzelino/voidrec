@@ -30,7 +30,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import update
+from . import update, util
 from .config import DATA, FROZEN, ROOT
 from .util import scrub
 
@@ -332,6 +332,7 @@ class Supervisor:
     def run(self) -> int:
         from .winsys import launch_command
         self._open_log()
+        util.log_to = self.say          # (what update.py has to say: this process's own output goes nowhere)
         self.say(f"=== Voidrec launcher (process {os.getpid()}, {sys.executable}) ===")
         crashes = 0
         while True:

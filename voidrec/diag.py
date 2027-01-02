@@ -192,7 +192,7 @@ def _report_text() -> str:
     try:
         games = sorted((summarize(g) for _, g in iter_games(library_path(cfg))), key=lambda g: g["id"])[-20:]
         for g in games:
-            lines.append(f"  {g['id']}  {g.get('status')}  {g.get('gameMode')}  video={bool(g.get('hasVideo'))}")
+            lines.append(f"  {g['id']}  {g.get('status')}  {g.get('modeCode')}  video={bool(g.get('hasVideo'))}")
         if not games:
             lines.append("  (none)")
     except Exception as e:

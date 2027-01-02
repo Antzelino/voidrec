@@ -5,7 +5,7 @@ from __future__ import annotations
 import threading
 import time
 
-from .util import log
+from .util import Failures, log
 
 _lock = threading.Lock()
 _changed = threading.Condition(_lock)    # the viewer's page waits on this (see wait_change): it hears of a change at once
@@ -129,9 +129,12 @@ def subscribe(fn) -> None:
     _listeners.append(fn)
 
 
+_failed = Failures()
+
+
 def _emit(kind, data) -> None:
     for fn in list(_listeners):
         try:
             fn(kind, data)
-        except Exception:
-            pass
+        except Exception:        # (it must not stop the recorder)
+            _failed("Showing a notification" if kind == "notify" else "Showing what the recorder is doing")

@@ -98,6 +98,9 @@ ok("POST /api/clips was refused" in out.getvalue(), "a refused request is logged
 logs = PROJ / "logs"
 logs.mkdir(exist_ok=True)
 (logs / "voidrec.log").write_text(f"something in {home}{os.sep}AppData\n", encoding="utf-8")
+from voidrec import config, storage
+
+storage.save_game({"id": "2026-12-30_20-01-02_Ahri", "status": "complete", "folder": config.load_config()["library_dir"], "gameMode": "KIWI", "players": [], "markers": []})
 path = diag.save_report()
 with zipfile.ZipFile(path) as z:
     names = set(z.namelist())
@@ -109,6 +112,7 @@ for part in ("Voidrec:", "windows:", "graphics:", "screens:", "ffmpeg: ffmpeg ve
              "Files in unfinished:"):
     ok(part in report, f"the report has: {part}")
 ok("could not read" not in report, "every part of the report could be read")
+ok("  2026-12-30_20-01-02_Ahri  complete  KIWI  video=False" in report, "a game's line says which mode it was")
 ok(home.lower() not in everything.lower(), "the Windows user name is not in it")
 
 from voidrec.app import App
