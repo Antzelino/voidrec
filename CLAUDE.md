@@ -243,8 +243,9 @@ every point is answered (fixed, or explained why not).
   means "inside the games folder".
 - `voidrec/server.py` + `web/` (`index.html`, `style.css`, `app.js`, vanilla JS, no build step) - the viewer on
   http://127.0.0.1:8765 (`viewer.py` runs it alone, for development/tests).
-  Security: Host must be localhost, mutating requests need header `X-Voidrec: 1` and a matching Origin, paths go through
-  `safe_game_dir`.
+  Security: Host must be localhost, everything that is not a GET needs header `X-Voidrec: 1` and a matching Origin, and nothing under
+  `/api/` answers a page of another website (`Sec-Fetch-Site`). **A GET never looks at a folder that the request names**: any website can send
+  one, and with `\\its-server\x` Windows signs in there with the user's password (scrambled). That is why `/api/folders`, which changes nothing, is a POST.
 - `tools/ffmpeg-build/` - builds our own slim ffmpeg (~11 MB instead of 105 MB: only the filters/codecs/formats Voidrec uses; MSYS2,
   see its README) into `build/ffmpeg/ffmpeg.exe`; `build.py` prefers it. If Voidrec starts using a new ffmpeg feature, switch it on in
   `build.sh` and rebuild (symptom: "no such filter/decoder"). Env `VOIDREC_FFMPEG=<exe>` makes the app and the tests use a particular

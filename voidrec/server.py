@@ -44,13 +44,18 @@ def err(msg, code=400, **more):
 # ---------------------------------------------------------------- safety
 # This server can delete files and change settings, and any web page you visit could try to talk to
 # 127.0.0.1. So: only answer requests addressed to localhost, and require a custom header (which
-# other sites cannot send without a CORS preflight that this server never allows) on every change.
+# other sites cannot send without a CORS preflight that this server never allows) on everything that is not a GET.
+# A GET must therefore never change anything, nor look at a place on the PC or the network that the request names (a page could
+# have Windows sign in to a server of its own by naming a folder there: "/api/folders" was a GET until Jan 2027). What is
+# left is refused to other sites as well, as far as the browser says that it is for one (every current one does).
 
 @app.before_request
 def guard():
     c = cfg()["viewer"]
     hosts = {"127.0.0.1", "localhost", "[::1]", str(c["host"])}
     if request.host.rsplit(":", 1)[0] not in hosts and request.host not in hosts:
+        abort(403)
+    if request.path.startswith("/api/") and request.headers.get("Sec-Fetch-Site", "none") not in ("same-origin", "none"):
         abort(403)
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         if request.headers.get("X-Voidrec") != "1":
@@ -474,12 +479,13 @@ def _without_moving(c, lib) -> dict:
     return c | {"library_dir": str(lib), "clips_dir": str(Path(lib) / "clips") if c["clips_follow"] else c["clips_dir"]}
 
 
-@app.get("/api/folders")
+@app.post("/api/folders")
 def api_folders():
     """For Settings > Storage while you type or browse: the free space where the folders would be, and what saving them
-    would move there. "problem": why the games folder cannot be used; "stay": where games are that cannot be moved."""
-    c = cfg()
-    lib_v, clips_v = _typed_folder(request.args.get("library_dir")), _typed_folder(request.args.get("clips_dir"))
+    would move there. "problem": why the games folder cannot be used; "stay": where games are that cannot be moved.
+    (It changes nothing, but it is a POST: it looks at whatever folder it is given, see guard.)"""
+    b, c = request.get_json(silent=True) or {}, cfg()
+    lib_v, clips_v = _typed_folder(b.get("library_dir")), _typed_folder(b.get("clips_dir"))
     lib, clips = move.targets(c, lib_v or None, clips_v)
     out = {"drives": {"games": move.disk(lib), "clips": move.disk(clips)}, "move": move.status_now(), "plan": None, "stay": None}
     problem = folder_problem(c["library_dir"])

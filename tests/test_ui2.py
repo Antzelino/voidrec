@@ -184,6 +184,13 @@ with sync_playwright() as p:
     pg.click("#btnDelete"); pg.click("#askOk"); until(pg, "document.querySelectorAll('#glist .item[data-id]').length === 1"); settle(pg)
     ok(cur is None or not (PROJ / "games" / f"{cur}.mp4").exists(), f"deleting the currently open game works: {cur}")
 
+    # ---------- another website that is open in the browser: Voidrec does nothing for it, whatever it asks for (it only never saw the answers)
+    other = b.new_page(); other.goto(BASE.replace("127.0.0.1", "localhost") + "/licenses"); got = []
+    other.on("response", lambda r: got.append((r.url.split("/api/")[1], r.status)) if "127.0.0.1" in r.url else None)
+    shown = other.evaluate("""async u => { const picture = new Promise(r => { const i = new Image(); i.onload = () => r('shown'); i.onerror = () => r('refused'); i.src = u + '/api/icon/champion/Ahri'; });
+        await fetch(u + '/api/folders?library_dir=%5C%5C127.0.0.1%5Cnothing', {mode: 'no-cors'}).catch(() => 0); await fetch(u + '/api/games', {mode: 'no-cors'}).catch(() => 0); return picture; }""", BASE)
+    ok(shown == "refused" and {s for _, s in got} == {403} and len(got) >= 2, f"another website gets nothing out of Voidrec: {shown} {got}"); other.close()
+
     # ---------- settings
     pg.click("#btnSettings"); pg.wait_for_selector("#dlgSettings[open]"); settle(pg)
     ok(pg.input_value("#stLib").endswith("games"), f"settings show the games folder: {pg.input_value('#stLib')}")

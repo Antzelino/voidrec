@@ -20,6 +20,15 @@ ok(requests.get(B + "/api/games", headers={"Host": "evil.example:8799"}).status_
 ok((lib / (g[2]["id"] + ".mp4")).exists(), "nothing was deleted by the refused requests")
 ok(requests.get(B + "/api/games/..%2F..%2Fconfig.json").status_code == 404, "path traversal -> 404")
 ok(requests.delete(B + "/api/games/..", headers=H).status_code in (404, 405), "delete '..' refused")
+# a page of another website can send a request here as well (an <img> is enough), it only never sees the answer. So without our own header
+# Voidrec must not look at a place that the request names: with a folder on a stranger's server Windows would sign in there, with the
+# user's password (scrambled). And the browser says where a request comes from: nothing at all is done for another site.
+F = {"library_dir": r"\\127.0.0.1\nothing", "clips_dir": ""}
+r = [requests.get(B + "/api/folders", params=F), requests.post(B + "/api/folders", json=F), requests.post(B + "/api/folders", headers={**H, "Origin": "http://evil.example"}, json=F)]
+ok([x.status_code for x in r] == [405, 403, 403], f"another website cannot name a folder for Voidrec to look at: {[x.status_code for x in r]}")
+site = lambda s, path="/api/games": requests.get(B + path, headers={"Sec-Fetch-Site": s}).status_code
+r = [site("cross-site"), site("same-site"), site("cross-site", "/api/icon/champion/Ahri"), site("same-origin"), site("none"), site("cross-site", "/")]
+ok(r == [403, 403, 403, 200, 200, 200], f"... and gets nothing else; the page itself, an address that is typed and a link to Voidrec work: {r}")
 
 # --- what the recorder does reaches the page the moment it changes: a stream the page keeps open (it asked every 3 s)
 with requests.get(B + "/api/status/events", stream=True, timeout=(2, 30)) as r:
@@ -167,7 +176,7 @@ ok(st["clips_dir"] == "" and st["library_dir"] == str(lib), f"the clips folder i
 requests.post(B + "/api/settings", headers=H, json={"clips_dir": str(lib / "clips")})
 ok("clips_dir" not in json.loads(cf.read_text(encoding="utf-8")), "choosing the usual place does not fix it either")
 # a folder pasted from Explorer's "Copy as path" comes in quotes: it is that folder (it was a folder that "cannot be written")
-fo = requests.get(B + "/api/folders", params={"library_dir": f'"{lib}"', "clips_dir": ""}).json()
+fo = requests.post(B + "/api/folders", headers=H, json={"library_dir": f'"{lib}"', "clips_dir": ""}).json()
 r = requests.post(B + "/api/settings", headers=H, json={"library_dir": f' "{lib}" '})
 ok(fo["plan"] is None and r.status_code == 200 and r.json()["library_dir"] == str(lib),
    f"a folder pasted in quotes (Explorer's Copy as path) is that folder: {fo['plan']}, {r.status_code} {r.json().get('library_dir', r.json())}")
@@ -228,7 +237,7 @@ said = [ln for ln in (PROJ.parent / f"viewer{SLOT}.log").read_text(encoding="utf
 ok(len(said) == 1, f"... and the log says it once: {said}")
 
 # ... and Settings works all the same: it did not open, and nothing could be saved
-def folders(lib, clips=""): return requests.get(B + "/api/folders", params={"library_dir": lib, "clips_dir": clips}).json()
+def folders(lib, clips=""): return requests.post(B + "/api/folders", headers=H, json={"library_dir": lib, "clips_dir": clips}).json()
 def put(**b): r = requests.post(B + "/api/settings", headers=H, json=b); return r.status_code, r.json()
 s = requests.get(B + "/api/settings").json()
 ok(s["library_dir"] == NO_DRIVE and s["problem"] == "drive" and s["usage"]["away"] and s["drives"]["games"] == {"drive": NO_DRIVE[:2], "free": None, "total": None}, f"Settings opens, and knows that the drive is not there: {s['drives']['games']}")

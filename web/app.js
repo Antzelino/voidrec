@@ -2236,7 +2236,7 @@ function folderChanged() {      // (a moment after the last key, so that typing 
   clearTimeout(folderTimer);
   folderTimer = setTimeout(async () => {
     const f = stRead(), mine = ++folderAsk;
-    let r; try { r = await api(`/api/folders?library_dir=${enc(f.lib)}&clips_dir=${enc(f.clips)}`); } catch { return; }
+    let r; try { r = await api("/api/folders", {method: "POST", body: {library_dir: f.lib, clips_dir: f.clips}}); } catch { return; }
     if (mine !== folderAsk || !$("#dlgSettings").open) return;
     showDrives(r.drives); stPlan = r.plan;
     libNote(r.problem, r.stay, stSnap && f.lib === stSnap.lib);
