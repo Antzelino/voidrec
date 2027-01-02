@@ -41,7 +41,6 @@ SPACE_FULL = 3e9
 # The games folder cannot be used, most likely because its drive is not connected (seconds):
 FOLDER_GRACE = 10.0           # it is notified when it has been so for this long: some drives come a little after the PC has started
 FOLDER_AGAIN = 3600.0         # and again when League is opened another time, but not more often than this
-FOLDER_TEST = 60.0            # Windows does not let us write to it: try again this often (it may tell the user about every try)
 FOLDER_WAIT = 1.0             # a game is on and not being recorded: look this often whether it can be now
 
 
@@ -83,7 +82,6 @@ class Watcher:
         self.space_said = None       # the last warning about room on the drive ("low" / "full"), so it is not repeated
         self.trouble = None          # the games folder cannot be used: {"path", "problem", "since", "told": when it was notified}
         self.folder_tested = False   # a file has been put into it to see whether that works
-        self.write_failed = None     # ... and when that last failed (None: it did not)
         self.client_since = None     # when League's client was opened (None: it is not open)
         self.tidied = False          # tidy_up() has been done since the games folder could be opened
 
@@ -244,11 +242,7 @@ class Watcher:
         same = was is not None and same_folder(was["path"], folder)
         problem = folder_problem(folder, write=False)
         if problem is None and (was or opened or not self.folder_tested):       # it opens: can files be put into it, too?
-            if same and self.write_failed is not None and not opened and now - self.write_failed < FOLDER_TEST:
-                problem = "folder"
-            else:
-                problem, self.folder_tested = folder_problem(folder), True
-                self.write_failed = now if problem else None
+            problem, self.folder_tested = folder_problem(folder), True
         status.set_folder(folder, problem)
         if problem is None:
             if was:

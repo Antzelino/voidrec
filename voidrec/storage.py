@@ -29,10 +29,33 @@ SIZED_GAMES = 5                # game_sizes: go by this many games (few, so that
 SIZED_SECONDS = 300            # ... and not by shorter videos (a try in Practice Tool, a remake): mostly loading screen
 
 
+# Windows did not let us write to a folder: it is not tried again for a minute, whoever asks (the recorder every few seconds, Settings
+# at every letter typed there). Its "Controlled folder access" tells the user about every try.
+REFUSED_FOR = 60.0
+_refused: dict = {}       # folder -> (when that was, what OSError is made of)
+
+
+def _write_to(folder: Path, action) -> None:
+    """Put something into the folder, or make it. Raises OSError if Windows does not let us, for a minute without trying."""
+    key = os.path.normcase(os.path.abspath(folder))
+    when, error = _refused.pop(key, (0.0, None))
+    if error and time.monotonic() - when < REFUSED_FOR:
+        _refused[key] = when, error
+        raise OSError(*error)
+    try:
+        action()
+    except OSError as e:
+        # (not: the drive is full, or not there, or there is a file where a folder should be)
+        if e.errno != errno.ENOSPC and next((d.is_dir() for d in (folder, *folder.parents) if d.exists()), False):
+            _refused[key] = time.monotonic(), (e.errno, e.strerror, e.filename, getattr(e, "winerror", None))
+        raise
+
+
 def open_folder(folder) -> Path:
     """The folder, made if it is not there. Raises OSError if it cannot be opened (most likely its drive is not connected)."""
     p = Path(folder)
-    p.mkdir(parents=True, exist_ok=True)
+    if not p.is_dir():
+        _write_to(p, lambda: p.mkdir(parents=True, exist_ok=True))
     os.scandir(p).close()          # (one that Windows does not let us look into is not an empty one)
     return p
 
@@ -48,7 +71,8 @@ def folder_problem(folder, write=True):
     try:
         p = open_folder(folder)
         if write:      # (Windows deletes this file itself the moment it is closed: nothing can stay behind in the user's folder)
-            os.close(os.open(p / f".voidrec-{os.getpid()}-{threading.get_ident()}", os.O_CREAT | os.O_WRONLY | os.O_TEMPORARY))
+            f = p / f".voidrec-{os.getpid()}-{threading.get_ident()}"
+            _write_to(p, lambda: os.close(os.open(f, os.O_CREAT | os.O_WRONLY | os.O_TEMPORARY)))
         return None
     except OSError as e:
         if e.errno == errno.ENOSPC:

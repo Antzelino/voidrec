@@ -297,12 +297,34 @@ ok(look(5, True, problem=None) == ([BACK], "Waiting for a game") and texts == ["
 ok([look(5, True, problem="drive")[0], look(5, True, problem=None)[0]] == [[], []], "gone for five seconds: not worth a word")
 look(5, True, problem="drive"); ok([look(10, True)[0], look(5, True, folder="C:\\other")] == [[MISSING], ([], "Waiting for a game")], "another folder was chosen in Settings: no 'the drive is back'")
 at["folder"], at["problem"] = HERE, None
-# it opens, but no file can be put into it: said as well, and not tried all the time (Windows' protection of folders tells the user about every try)
-watcher.folder_problem = lambda folder, write=True: looks.append(write) or ("folder" if write else None)
-look(5, False); look(5, True); looks.clear()
-first = [look(5, True)[0] for _ in range(24)]
-ok(sum(first, []) == ["Voidrec: games are not recorded"] and 1 <= sum(looks) <= 3 and look(5, True)[1] == "Not recording: cannot write to the games folder",
-   f"no file can be written: said once, tried {sum(looks)} times in two minutes: {first[:3]}")
+# it opens, but no file can be put into it: said as well, and not tried all the time, whoever asks (the recorder every 5 s, Settings when it is
+# opened and at every letter typed there): Windows' protection of folders tells the user about every try
+from voidrec import server as server_mod      # noqa: E402
+viewer = server_mod.app.test_client()
+ask = lambda method, url, **k: getattr(viewer, method)(url, base_url="http://127.0.0.1", headers={"X-Voidrec": "1"}, **k)
+tries, blocked, real_open = [], [True], os.open
+
+
+def guarded_open(name, *a, **k):
+    if ".voidrec-" in str(name):
+        tries.append(at["now"])
+        if blocked[0]:
+            raise PermissionError(13, "Permission denied", str(name))
+    return real_open(name, *a, **k)
+
+
+watcher.folder_problem, at["folder"], os.open, storage.time = real[2], str(good), guarded_open, watcher.time
+config.update_config({"library_dir": str(good)})
+look(5, False); look(5, True); tries.clear()
+first, seen = [], set()
+for _ in range(24):
+    first += look(5, True)[0]
+    seen |= {ask("get", "/api/settings").get_json()["problem"], ask("post", "/api/folders", json={"library_dir": str(good), "clips_dir": "x"}).get_json()["problem"]}
+ok(first == ["Voidrec: games are not recorded"] and seen == {"folder"} and look(5, True)[1] == "Not recording: cannot write to the games folder"
+   and 1 <= len(tries) <= 2, f"no file can be written: said once, and tried {len(tries)} times in two minutes, with Settings open: {first} {seen}")
+blocked[0] = False
+ok(look(60, True) == (["Voidrec: the games folder can be used again"], "Waiting for a game") and ask("get", "/api/settings").get_json()["problem"] is None, f"... a minute after it works again that is noticed: {said}")
+os.open, storage.time = real_open, time
 watcher.time, watcher.load_config, watcher.folder_problem = real
 status_mod.set_folder("", None); status_mod.set_state(None)
 

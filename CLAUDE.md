@@ -189,9 +189,9 @@ every point is answered (fixed, or explained why not).
   let us in, or does not let us write). `Watcher.check_folder` looks every 5 s while League is open or something is wrong - never
   while nothing is going on, that would keep a sleeping disk or a network drive awake - and sets `status.set_folder` (the tray, the
   window's bottom-left line). Notifications: when League is open and it has been so for 10 s; when a game starts all the same
-  (`_start_capture` then waits for the folder as long as the game is on, and records the rest); when it is back. The test whether
-  files can be written is not repeated more than once a minute after it failed (Windows' "Controlled folder access" tells the
-  user about every try). The window: `showAway` in app.js (the lists' 503 answers carry `folder`), it goes back to the game that was
+  (`_start_capture` then waits for the folder as long as the game is on, and records the rest); when it is back. A folder that Windows
+  did not let us write to is not tried again for a minute, whoever asks - the recorder, Settings (`storage._write_to`): Windows'
+  "Controlled folder access" tells the user about every try. The window: `showAway` in app.js (the lists' 503 answers carry `folder`), it goes back to the game that was
   open. Settings opens all the same; another folder chosen then is simply used and the games in the old one stay there
   (`_without_moving` in server.py); choosing the first one again moves the new ones to them. **Voidrec never picks another
   drive by itself** (agreed with the owner: it could fill up the Windows drive unasked). Unplugged in the middle of a game:
