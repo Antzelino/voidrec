@@ -249,7 +249,8 @@ folder. Deleting a game never deletes its clips.
 - **Your games and clips folders** hold only videos (`<date>_<champion>.mp4`, and clips under their names). You can rename a
   video in Explorer and Voidrec still finds it. A video you move out of the folder disappears from voidrec until it is back.
 - **`%LOCALAPPDATA%\voidrec`** (paste that into Explorer's address bar) holds Voidrec's own files:
-  - `config.json`: your settings (only what differs from the defaults). You never need to edit it.
+  - `config.json`: your settings (only what differs from the defaults). You never need to edit it. If you do and make a
+    typing mistake, Voidrec goes on with the settings from before until it is corrected; the log says where the mistake is.
   - `library/`: what Voidrec knows about each game (players, events, markers) and clip.
   - `logs/voidrec.log`: what Voidrec did, with every error. The tray menu's *Open log* opens it.
   - `cache/`: pictures and small files. Safe to delete while Voidrec is not running.

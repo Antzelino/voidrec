@@ -22,7 +22,7 @@ from voidrec import clips as clipmod
 from voidrec import licenses as licensetext
 from voidrec import filedrag, icon, icons, install, move, quality, status, update, version, winsys
 from voidrec.capture import last_encoder
-from voidrec.config import BUNDLE, DATA, load_config, resolve, update_config
+from voidrec.config import BUNDLE, DATA, ConfigError, load_config, resolve, update_config
 from voidrec.ffmpegutil import find_ffmpeg, probe
 from voidrec.storage import (GAMES_DB, MOVING, delete_game, find_game, folder_problem, iter_games, library_path, plan_prune,
                             prune, same_folder, save_game, summarize, upgrade_games, usage)
@@ -95,6 +95,8 @@ def failed(e):
             status.set_folder(folder, problem)          # (the recorder itself only looks now and then: watcher.check_folder)
         why = ". Is its drive connected?" if problem == "drive" else f" ({e.strerror or short_error(e)})."
         return jsonify({"error": f"The {what} folder {folder} cannot be opened{why}", "folder": {"what": what, "problem": problem}}), 503
+    if isinstance(e, ConfigError):        # (nothing can be saved over a config.json that somebody is editing)
+        return err(str(e), 409)
     log(f"Viewer: {request.method} {request.path} failed:\n" + traceback.format_exc().rstrip())
     return jsonify({"error": "something went wrong - see the log"}), 500
 

@@ -111,7 +111,7 @@ class Watcher:
                     client = proc.client_running()
                     self.changes("client", client, f"League client is {'open' if client else 'not open'}.")
                 if self.check_folder(client) and not self.tidied:
-                    self.tidy_up(self._fresh(cfg))
+                    self.tidy_up(load_config())
             if now - last_alive >= (ALIVE_CLIENT_OPEN if client else ALIVE_IDLE):
                 last_alive = now
                 log(f"Still waiting for a game. League programs: {processes()}. Game API: {api}."
@@ -233,11 +233,7 @@ class Watcher:
         self.client_since = (now if opened else self.client_since) if client else None
         if not client and not playing and self.tidied and status.snapshot()["folder"] is None:
             return True                                 # (nothing is going on: a sleeping disk or a network drive is left alone)
-        try:
-            folder = load_config()["library_dir"]       # (another one may have been chosen in Settings meanwhile)
-        except SystemExit as e:                         # (config.json is being edited by hand)
-            self.changes("config", str(e), f"The games folder was not looked at: {e}")
-            return self.trouble is None
+        folder = load_config()["library_dir"]           # (another one may have been chosen in Settings meanwhile)
         was = self.trouble
         same = was is not None and same_folder(was["path"], folder)
         problem = folder_problem(folder, write=False)
@@ -268,15 +264,6 @@ class Watcher:
                               "Click to choose another folder.", "warning")
         return False
 
-    @staticmethod
-    def _fresh(cfg):
-        """The settings as they are now. (While somebody edits config.json by hand: those from before. It must not cost a game.)"""
-        try:
-            return load_config()
-        except SystemExit as e:
-            log(f"Going on with the settings from before: {e}")
-            return cfg
-
     def tidy_up(self, cfg) -> None:
         """What is done with the games folder once it can be opened: at the start, or when its drive is connected later."""
         self.tidied = True
@@ -299,7 +286,7 @@ class Watcher:
         while True:
             if self.check_folder(self.client_since is not None, playing=True):
                 if said:
-                    cfg = self._fresh(cfg)
+                    cfg = load_config()
                 cap = Capture(cfg, Path(cfg["library_dir"]) / ".recording" / time.strftime("%Y%m%d-%H%M%S"),
                               encoder_file=DATA / "cache" / "encoder.txt")
                 try:
@@ -391,10 +378,10 @@ class Watcher:
                 lc = LiveClient(cfg["live_client_url"])
                 status.set_state("waiting")
                 stats, via_process = self._wait_for_game(cfg, lc)
-                cfg = self._fresh(cfg)   # again: what was saved while waiting counts for this game too
+                cfg = load_config()      # again: what was saved while waiting counts for this game too
                 session = self._record_one(cfg, lc, stats, via_process)
                 if session is not None and session.id is not None:
-                    cfg = self._fresh(cfg)                # (the folder may have changed meanwhile)
+                    cfg = load_config()                   # (the folder may have changed meanwhile)
                     try:
                         for r in prune(cfg, protect={session.id}):
                             log(f"Clean-up: deleted old game {r['id']} ({r['size'] / 1e6:.0f} MB).")

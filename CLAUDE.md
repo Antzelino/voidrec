@@ -251,7 +251,8 @@ every point is answered (fixed, or explained why not).
   Nothing of Riot's is kept in the repo. `py tests/check_cdragon.py` (by hand, needs the internet) checks the paths still exist.
 - `voidrec/config.py` - defaults + migration (`CONFIG_VERSION`). `config.json` (in the data folder) is the user's file: never commit or overwrite it.
   It holds only what differs from `DEFAULTS` (plus `library_dir`), so changed defaults reach everyone; an empty `clips_dir`
-  means "inside the games folder".
+  means "inside the games folder". With a typing mistake in it `load_config()` gives the settings from before (and logs it once), so nothing
+  that uses it needs care of its own; saving is refused (`ConfigError`), and only a Voidrec that starts like that stops.
 - `voidrec/server.py` + `web/` (`index.html`, `style.css`, `app.js`, vanilla JS, no build step) - the viewer on
   http://127.0.0.1:8765 (`viewer.py` runs it alone, for development/tests).
   Security: Host must be localhost, everything that is not a GET needs header `X-Voidrec: 1` and a matching Origin, and nothing under

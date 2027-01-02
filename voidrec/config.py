@@ -12,7 +12,7 @@ import threading
 from pathlib import Path
 
 from . import quality
-from .util import read_text, write_text_atomic
+from .util import log, read_text, write_text_atomic
 
 FROZEN =bool(getattr(sys, "frozen", False))   # the packaged voidrec.exe (see build.py), not "py app.pyw"
 # The program's own folder: next to voidrec.exe when packaged, the project folder in a checkout.
@@ -97,13 +97,20 @@ def _merge(base: dict, over: dict) -> dict:
     return out
 
 
+class ConfigError(Exception):
+    """config.json cannot be understood: a typing mistake, it was edited by hand."""
+
+
 def _read_raw() -> dict:
     if not CONFIG_PATH.exists():
         return {}
     try:
-        return json.loads(read_text(CONFIG_PATH))
-    except json.JSONDecodeError as e:
-        raise SystemExit(f"config.json is not valid JSON: {e}\n(Tip: use / instead of \\ in paths.)")
+        raw = json.loads(read_text(CONFIG_PATH))
+    except ValueError as e:
+        raise ConfigError(f"There is a mistake in config.json: {e}. (In paths, write / instead of \\.)")
+    if not isinstance(raw, dict):
+        raise ConfigError("There is a mistake in config.json: it has to begin with { and end with }.")
+    return raw
 
 
 def resolve(p: str) -> Path:
@@ -174,16 +181,35 @@ def _migrate() -> None:
     _write(raw)
 
 
+_good: dict | None = None      # the settings when config.json could last be read
+_mistake = None                 # what is wrong with it now (None: nothing)
+
+
 def load_config() -> dict:
-    """Read config.json fresh (cheap), so both programs notice changes made in the viewer's settings."""
-    if not CONFIG_PATH.exists():
-        _write({"library_dir": DEFAULTS["library_dir"], "config_version": CONFIG_VERSION})
-    _migrate()
-    cfg = _merge(DEFAULTS, _read_raw())
+    """Read config.json fresh (cheap), so both programs notice changes made in the viewer's settings. With a typing mistake in it
+    the settings stay what they were until it is corrected: somebody is editing it by hand, and that must not cost a game.
+    Only a Voidrec that starts like that has none to go on with (ConfigError)."""
+    global _good, _mistake
+    try:
+        if not CONFIG_PATH.exists():
+            _write({"library_dir": DEFAULTS["library_dir"], "config_version": CONFIG_VERSION})
+        _migrate()
+        cfg = _merge(DEFAULTS, _read_raw())
+    except ConfigError as e:
+        if _good is None:
+            raise
+        if _mistake != str(e):
+            _mistake = str(e)
+            log(f"WARNING: {e} Until it is corrected, the settings stay as they were.")
+        return copy.deepcopy(_good)
+    if _mistake:
+        _mistake = None
+        log("config.json can be read again.")
     lib = _resolve(cfg["library_dir"])
     cfg["library_dir"] = str(lib)
     cfg["clips_follow"] = not cfg.get("clips_dir")      # no folder of their own: inside the games folder
     cfg["clips_dir"] = str(lib / "clips") if cfg["clips_follow"] else str(_resolve(cfg["clips_dir"]))
+    _good = copy.deepcopy(cfg)
     return cfg
 
 

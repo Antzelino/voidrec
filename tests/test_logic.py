@@ -143,14 +143,14 @@ config.update_config({"max_games": 0})
 record = PROJ / "busy.json"
 write_json_atomic(record, {"n": 1})
 for what, write, read_back in (("records", lambda: write_json_atomic(record, {"n": 1}), lambda: read_json(record)),
-                               ("the settings", lambda: config.update_config({"max_games": 1}), config.load_config)):
+                               ("the settings", lambda: config.update_config({"max_games": 1}), config._read_raw)):
     trouble, until = [], time.monotonic() + 0.8
 
     def keep_doing(action):
         while time.monotonic() < until and not trouble:
             try:
                 action()
-            except BaseException as e:      # (load_config ends the program for a half-written file: also trouble)
+            except Exception as e:
                 trouble.append(f"{type(e).__name__}: {e}"[:120])
 
     threads = [threading.Thread(target=keep_doing, args=(action,)) for action in (write, write, read_back, read_back)]
@@ -327,6 +327,55 @@ ok(look(60, True) == (["Voidrec: the games folder can be used again"], "Waiting 
 os.open, storage.time = real_open, time
 watcher.time, watcher.load_config, watcher.folder_problem = real
 status_mod.set_folder("", None); status_mod.set_state(None)
+
+# ---------------------------------------------------------------- a typing mistake in config.json while somebody edits it by hand: the settings stay what they
+# were until it is corrected. (The recorder stopped for good after the next game, until Voidrec was restarted, and nobody was told.)
+config.update_config({"max_games": 4})
+right, wrong = path.read_text(encoding="utf-8"), '{"library_dir": "C:\\games", "max_games": 3'
+was, out = config.load_config(), io.StringIO()
+with contextlib.redirect_stdout(out):
+    path.write_text(wrong, encoding="utf-8")
+    during = [config.load_config() for _ in range(3)]
+    answer = ask("post", "/api/settings", json={"seek_lead_seconds": 1})
+    untouched = path.read_text(encoding="utf-8") == wrong
+    path.write_text(right, encoding="utf-8")
+    after = config.load_config()
+ok(during == [was] * 3 and after == was and out.getvalue().count("WARNING: There is a mistake in config.json") == 1 and "config.json can be read again" in out.getvalue(),
+   f"a mistake in config.json: the settings stay, and the log says it once: {out.getvalue().splitlines()[0][24:160]}")
+ok(answer.status_code == 409 and "mistake in config.json" in answer.get_json()["error"] and untouched, f"... Settings says why it cannot save, and does not write over it: {answer.get_json()}")
+rounds = []
+
+
+class Rounds(watcher.Watcher):
+    """The recorder's loop without the games: after the first one there is a mistake in config.json, after the second it is corrected."""
+    def _wait_for_game(self, cfg, lc):
+        rounds.append(cfg["max_games"])
+        if len(rounds) == 4:
+            raise watcher.Stopped
+        return {}, True
+
+    def _record_one(self, *_):
+        return None
+
+    def _wait_until_gone(self, lc):
+        path.write_text(wrong if len(rounds) == 1 else right.replace('"max_games": 4', '"max_games": 5'), encoding="utf-8")
+
+
+real_catch_up, watcher.clientresult.catch_up = watcher.clientresult.catch_up, lambda *_: None
+try:
+    Rounds().run()
+except BaseException as e:      # (SystemExit, until Jan 2027)
+    rounds.append(repr(e))
+watcher.clientresult.catch_up = real_catch_up
+ok(rounds == [4, 4, 5, 5], f"... and the recorder goes on to the next game, with the settings from before, then with the new ones: {rounds}")
+path.write_text(wrong, encoding="utf-8"); config._good = None
+try:
+    config.load_config(); started = None
+except config.ConfigError as e:
+    started = str(e)
+path.write_text(right, encoding="utf-8")
+ok(started and "line 1 column" in started, f"a Voidrec that starts like that has no settings to go on with, and says where the mistake is: {started}")
+config.update_config({"max_games": 0})
 
 # ---------------------------------------------------------------- a PC that is set up with a proxy: League and Voidrec itself are on this PC, so they are asked
 # directly. (The proxy is for the internet and cannot reach them: no game was ever recorded on such a PC.)
