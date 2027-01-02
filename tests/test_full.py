@@ -89,7 +89,7 @@ def bar(b):
     pg.mouse.move(960, 400); settle(pg); ok(V("$('#stripTip').hidden && !stripIn.querySelector('.hot')"), "away from the strip nothing is said any more")
 
     # ---------- "Only the action": its parts are gold there as well, while its button is pointed at or it is on; so is the playhead then
-    pg.evaluate("video.pause(); Object.assign(ACTION, {before: .6, after: .4, gap: .3}); applyFilters(); video.currentTime = 0.2 + offset()"); settle(pg)
+    pg.evaluate("video.pause(); Object.assign(ACTION, {before: .6, after: .4, gap: .3, full: 0}); applyFilters(); video.currentTime = 0.2 + offset()"); settle(pg)
     GOLD = """(() => { const s = stripIn.getBoundingClientRect(), i = [...$('#stripGold').children].filter(e => getComputedStyle(e).visibility === 'visible').map(e => e.getBoundingClientRect()), [a, b] = domain(), g = x => a + (x - s.left) / s.width * (b - a);
         return {parts: i.length === action.parts.length && i.length > 1, off: Math.max(0, ...i.map((r, k) => Math.max(Math.abs(g(r.left) - action.parts[k].a), Math.abs(g(r.right) - action.parts[k].b)))), seen: i.length, head: getComputedStyle($('#stripPlay')).backgroundColor,
           dim: S.shown.filter((m, k) => +getComputedStyle($('#stripEvents').children[k]).opacity < .5).map(m => m.type), row: $('#btnAction').textContent}; })()"""

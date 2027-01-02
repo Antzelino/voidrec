@@ -539,7 +539,7 @@ async function goToGame(id) {
   return true;
 }
 
-function unloadVideo() { video.pause(); video.removeAttribute("src"); video.load(); }
+function unloadVideo() { stopAhead(); video.pause(); video.removeAttribute("src"); video.load(); }
 
 // Ask before deleting, in the app's own style. Resolves true only for the Delete button (Esc, Cancel, outside = no).
 function ask(title, text) {
@@ -1225,7 +1225,8 @@ function stepFrame(dir, v = video, f = fps()) {
    at the end of the next part it reaches. So a jump is only ever made from a place that was reached by playing, and never twice. */
 const ACTION = {types: ["kill", "death"],     // what counts
   before: 8, after: 5,                        // seconds that are played before and after each
-  gap: 5};                                    // less than this between two is played as well: not worth a jump
+  gap: 5,                                     // less than this between two is played as well: not worth a jump
+  full: 2};                                   // a recording has a complete picture every 2 seconds (capture.py: -g)
 // The parts to play, in game seconds and in order: [{a, b}, ...], from these markers, within the video (from, to).
 // A multikill counts from its first kill to its last.
 function actionParts(markers, [from, to]) {
@@ -1234,6 +1235,12 @@ function actionParts(markers, [from, to]) {
     const a = Math.max(from, m.t - ACTION.before), b = Math.min(to, end(m) + ACTION.after), last = parts.at(-1);
     if (last && a - last.b < ACTION.gap) last.b = Math.max(last.b, b); else parts.push({a, b});
   }
+  return parts;
+}
+// Each part starts at the complete picture nearest to its start (so up to a second earlier or later): to show any other picture the
+// browser first has to work through all since the last complete one, and the video stood still for up to half a second at a jump
+function startFull(parts, from, off = offset()) {
+  if (ACTION.full) for (const p of parts) if (p.a > from) p.a = Math.max(from, Math.round((p.a + off) / ACTION.full) * ACTION.full - off);
   return parts;
 }
 // on: the switch (not saved; it stays on for the next game). parts: those of the game that is open (none: nothing to skip to).
@@ -1249,7 +1256,7 @@ function drawParts(el, from, to) {
 // the parts, the button and the gold, whenever the game, the filters or the visible window of the timeline changed
 function syncAction() {
   const b = $("#btnAction"), playable = !$("#btnPlay").disabled, kinds = list => ACTION.types.filter(t => list.some(m => m.type === t)).map(t => meta(t).label);
-  action.parts = playable ? actionParts(S.shown, domain()) : [];
+  action.parts = playable ? startFull(actionParts(S.shown, domain()), domain()[0]) : [];
   const some = action.parts.length > 0;
   const text = "Only the action" + (some ? ` · ${fmtClock(action.parts.reduce((sum, p) => sum + p.b - p.a, 0))}` : "");
   b.title = text + (some ? ` - plays your ${kinds(S.shown).join(" and ").toLowerCase()}, and skips the rest (A)` : !S.cur ? " (A)" : !playable ? " - there is no video to play"
@@ -1266,6 +1273,18 @@ for (const type of ["pointerenter", "pointerleave", "focus", "blur"]) $("#btnAct
 const partAt = g => action.parts.find(p => g > p.a - 0.1 && g < p.b);     // (0.1: the picture a jump lands on can begin just before the part)
 const nextPart = g => action.parts.find(p => p.a > g);
 function goToPart(p) { video.currentTime = frameCenter(p.a + offset()); }
+// The next part is read from the disk ahead of time, by a second player that nobody sees: it waits at the start of that part, and what it
+// has read is in memory when the video jumps there. (A hard disk that is busy made a jump take up to a second)
+const ahead = document.createElement("video"); ahead.muted = true; ahead.preload = "auto";
+function readAhead(g) {
+  const src = skipping() && g != null && video.readyState >= 1 && video.getAttribute("src");
+  if (!src) return stopAhead();
+  if (video.seeking || S.drag) return;                 // (the disk is busy with what the user wants to see now)
+  const at = frameCenter((nextPart(g) || action.parts[0]).a + offset());        // (after the last part, Play starts at the first)
+  if (ahead.getAttribute("src") !== src) ahead.src = src; else if (ahead.__at === at) return;
+  ahead.__at = at; ahead.currentTime = at;
+}
+function stopAhead() { if (ahead.hasAttribute("src")) { ahead.removeAttribute("src"); ahead.load(); } }       // (and lets go of the file)
 // Play was pressed, or it was switched on while the video plays: outside the parts it goes to the next one (after the last one: to the first)
 function toAction() {
   const g = currentG();
@@ -1335,7 +1354,7 @@ function tick() {
     }
     placePlayhead(g); updateActive(g);
     if (previewEnd != null && video.currentTime >= previewEnd) { video.pause(); previewEnd = null; }
-    followAction();
+    followAction(); readAhead(g);
     if (!video.paused && !S.drag && zoomed()) {
       const w = S.v1 - S.v0;
       if (g > S.v1 - 0.05 * w || g < S.v0) { S.v0 = g - 0.1 * w; S.v1 = S.v0 + w; clampView(); renderTimeline(); }

@@ -21,7 +21,7 @@ GOLD, WHITE = "rgb(200, 170, 110)", "rgb(255, 255, 255)"
 MARKS = [("kill", 2.0), ("assist", 3.5), ("death", 5.0), ("kill", 8.0, 8.6, 2), ("assist", 10.5), ("kill_other", 11.0), ("death", 13.0)]
 PARTS = [[1.4, 2.4], [4.4, 5.4], [7.4, 9.0], [12.4, 13.4]]          # with 0.6 s before and 0.4 s after; at least 2 s between them
 LATE = 0.7       # so far over the end of a part still counts as "at its end": on a busy PC the page looks less often than at every picture
-SMALL = """([marks]) => { Object.assign(ACTION, {before: 0.6, after: 0.4, gap: 0.3}); video.muted = true;
+SMALL = """([marks]) => { Object.assign(ACTION, {before: 0.6, after: 0.4, gap: 0.3, full: 0}); video.muted = true;
   S.cur.markers = marks.map(([type, t, tEnd, tier]) => ({type, t, ...(tier ? {tEnd, tier} : {}), label: `${type} at ${t}`, data: {}})); applyFilters(); }"""
 # every picture of the playing video that was really shown (its game second), and how often it jumped
 FILM = """(() => { window.__at = []; window.__jumps = 0; video.addEventListener('seeking', () => window.__jumps++);
@@ -57,7 +57,11 @@ def looks(b):
     ok(parts(K(3, 90, 95, 200), (0, 98)) == [[0, 8], [82, 98]] and parts(K(20), (30, 98)) == [] and parts([["kill", 25, 33]], (30, 98)) == [[30, 38]],
        "never outside the video, and nothing for what is not in it")
     ok(parts(K(300, 100, 200)) == parts(K(100, 200, 300)), "in order, whatever the order of the markers")
-    ok(pg.evaluate("ACTION") == {"types": ["kill", "death"], "before": 8, "after": 5, "gap": 5}, "8 s before, 5 s after, joined under 5 s")
+    ok(pg.evaluate("ACTION") == {"types": ["kill", "death"], "before": 8, "after": 5, "gap": 5, "full": 2}, "8 s before, 5 s after, joined under 5 s, a complete picture every 2 s")
+    full = lambda a, off, start=0: pg.evaluate("([a, off, from]) => startFull([{a, b: a + 13}], from, off).map(p => [p.a, p.b])[0]", [a, off, start])
+    ok(full(92, 0) == [92, 105] and full(92.9, 0) == [92, 105.9] and full(93.1, 0) == [94, 106.1] and abs(full(92, 31.3)[0] - 92.7) < 1e-6,
+       "a part starts at the complete picture of the video that is nearest, and ends where it did")
+    ok(full(0, 31.3) == [0, 13] and abs(full(0.5, 31.3)[0] - 0.7) < 1e-6 and full(0.2, 32) == [0, 13.2], "... never before the game's start")
     c = look(pg); ok(c["text"] == "Only the action · 0:17" and not c["on"] and not c["off"], f"the button says how long that is: {c['text']!r} (this game is one part, 0 to 16.5 s)")
     ok("(A)" in c["tip"] and "kills and deaths" in c["tip"], f"... and its tooltip what it does, and its key: {c['tip']!r}")
 
@@ -130,6 +134,17 @@ def plays(b):
     ok(13.4 <= end < 13.4 + LATE, f"... and stops at the end of the last one ({end:.2f}, not {pg.evaluate('domain()[1]'):.2f})")
     clean(pg); pg.keyboard.press(" "); until(pg, "__at.length > 2"); pg.keyboard.press(" "); seen, jumps = film(pg)
     ok(1.35 < seen[0] < 2.4 and jumps == 1 and not inside(seen), f"Space there starts at the first part again ({seen[0]:.2f})")
+
+    # ---------- a jump goes to a complete picture, and that place was read ahead of time by the hidden player
+    pg.evaluate("ACTION.full = 2; applyFilters(); video.currentTime = action.parts[0].a + 0.3 + offset(); video.play()")
+    near = pg.evaluate("action.parts.map(p => Math.abs((p.a + offset()) / 2 - Math.round((p.a + offset()) / 2)))")
+    ok(len(near) > 1 and max(near) < 1e-6, f"every part starts at a complete picture ({near})")
+    ready = until(pg, "partAt(currentG()) === action.parts[0] && !ahead.seeking && ahead.readyState >= 2 && Math.abs(ahead.currentTime - action.parts[1].a - offset()) < 0.05")
+    ok(ready and pg.evaluate("ahead.paused && ahead.muted && !ahead.isConnected"), "while a part plays, the hidden player waits at the start of the next one, silent")
+    until(pg, "partAt(currentG()) === action.parts[1] && !video.seeking"); ok(until(pg, "!ahead.seeking && Math.abs(ahead.currentTime - (action.parts[2] || action.parts[0]).a - offset()) < 0.05"), "... and after the jump at the one after that")
+    pg.evaluate("video.pause()"); pg.keyboard.press("a"); gone = until(pg, "!ahead.hasAttribute('src')"); pg.keyboard.press("a"); back = until(pg, "ahead.hasAttribute('src') && ahead.readyState >= 1")
+    ok(gone and back and pg.evaluate("(() => { const s = video.src; unloadVideo(); const r = !ahead.hasAttribute('src'); video.src = s; return r; })()"), "switched off, or the video let go of (to delete or move it): it lets go of the file as well")
+    until(pg, "video.readyState >= 1"); pg.evaluate("ACTION.full = 0; applyFilters()"); settle(pg)
 
     # ---------- what the user does by hand wins
     box = pg.locator("#lanes").bounding_box(); X = lambda g: box["x"] + pg.evaluate("g => pct(g) / 100", g) * box["width"]

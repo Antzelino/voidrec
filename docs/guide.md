@@ -132,7 +132,7 @@ game's own report).
 and use the mouse wheel for 5% steps). The volume only affects the viewer, never your clips.
 
 **Only the action** (the button beside the volume, or `A`) plays one of your kills or deaths after the other and skips what lies
-between. The time on the button is how long that takes at normal speed. Each part starts 8 seconds before a kill or death and ends 5 seconds after
+between. The time on the button is how long that takes at normal speed. Each part starts about 8 seconds before a kill or death and ends 5 seconds after
 it; parts with less than 5 seconds between them are played as one. While it is on, these parts are gold on the timeline and so is
 the playhead; point at the button to see them before you switch it on. It plays the kills and deaths that **Show** shows: switch
 *Deaths* off there for only your kills. Switched on while the video is paused, it waits for **Play**. After the last part it stops, and Play starts at the first one again.

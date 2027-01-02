@@ -282,6 +282,7 @@ def _encoder_args(enc: str, cfg: dict, size=(1920, 1080)):
         return ["-c:v", enc, "-preset", "medium", *rate], ",hwmap=derive_device=qsv,format=qsv"
     # no usable graphics-card encoder: the processor does it (more work for it, so a lighter setting)
     return (["-c:v", "libx264", "-preset", "veryfast", "-crf", str(max(1, level - 4)), *peak,
+             "-sc_threshold", "0",          # a complete picture every 2 s and nowhere else, as the others do ("Only the action" counts on it)
              "-threads", str(_x264_threads(size[1])), "-pix_fmt", "yuv420p"],
             ",hwdownload,format=bgra,scale=out_color_matrix=smpte170m:out_range=tv,format=yuv420p")
 

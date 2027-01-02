@@ -312,6 +312,13 @@ every point is answered (fixed, or explained why not).
   not the user's (`openGame`) is named (`action.opened`). A jump takes as long as a click on the timeline, and at most one picture past
   the end of a part is shown (measured with a 4 GB 1440p file). The gold while the button is pointed at is a class set by app.js, not a
   `#main:has(...:hover)`: with that rule every picture of a playing video took four times as long to style (13 -> 52 ms a second).
+  **Why a jump is instant** (2027-01-02; the owner saw it stand still): recordings have a complete picture every 2 s exactly (`-g`; all of the
+  owner's 75), and the browser works through everything since the last one, also from memory: up to 440 ms at 1440p, 490 from the hard disk, 1.1 s
+  with that disk busy. So `startFull` moves each part's start to the nearest complete picture (7-9 s before the kill instead of 8): at most 49 ms. And
+  `ahead`, a second, unseen `<video>`, waits at the start of the next part, so that it is in memory: with the disk busy 14 ms instead of 75.
+  libx264 gets `-sc_threshold 0`, or it would put complete pictures elsewhere (its older recordings just jump as slowly as before). Whatever lets go of the
+  video (`unloadVideo`) must let go of `ahead`, or Windows cannot delete or move the file. To measure: a real Edge, and a recording not read
+  lately (also the disk has a memory of its own). Tests with parts of a second set `ACTION.full` to 0.
 - **Full screen** (Dec 2026; the owner's pick was a slim bar; the clip window's player does the same with the same code, `#dcPlayer`): `#vidcol` goes full screen, and `#fsbar` in it, which is no box at all in
   the window (`display: contents`), is the bar then: the events on a strip, and under it the page's one and only Play row. So whatever is
   added to `#transport` is there as well; nothing is copied or moved. The strip is drawn only while it can be seen (`drawStrip`,

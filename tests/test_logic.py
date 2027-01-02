@@ -380,6 +380,7 @@ for enc in capture.ENCODERS:
 owner = asked("h264_nvenc", (2560, 1440), video_fps=50, video_quality=25, video_bitrate_mbps=20)
 ok((owner["-cq"], owner["-maxrate"], owner["-bufsize"], owner["-g"], owner["-r"]) == ("25", 35.6, 71.2, "100", "50"),
    f"the owner's own numbers give the same numbers as before there were choices")
+ok(asked("libx264")["-sc_threshold"] == "0", "the processor, too, writes a complete picture every 2 s and nowhere else")
 ok(asked("libx264", video_fps=24)["-r"] == "24", "fewer than 30 stays fewer, also on the processor")
 
 # what Settings is told: the pictures a second that are really recorded, and sizes only where they hold

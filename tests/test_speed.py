@@ -156,7 +156,7 @@ def slider(b):
     ok(not errs, f"no script errors: {errs}"); pg.close()
 
 
-SMALL = """([marks]) => { Object.assign(ACTION, {before: 0.6, after: 0.4, gap: 0.3}); video.muted = true;
+SMALL = """([marks]) => { Object.assign(ACTION, {before: 0.6, after: 0.4, gap: 0.3, full: 0}); video.muted = true;
   S.cur.markers = marks.map(([type, t]) => ({type, t, label: `${type} at ${t}`, data: {}})); applyFilters(); }"""
 # every picture of the playing video that was really shown (its game second), and the longest the page itself was kept from looking (a busy PC)
 FILM = """(() => { window.__at = []; window.__held = 0; let last = 0; (function look(t) { if (!video.paused && last) __held = Math.max(__held, (t - last) / 1000); last = t; requestAnimationFrame(look); })(0); (function next() { video.requestVideoFrameCallback((_, picture) => { if (!video.paused) __at.push(v2g(picture.mediaTime)); next(); }); })(); })()"""
