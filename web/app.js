@@ -1266,7 +1266,7 @@ for (const type of ["pointerenter", "pointerleave", "focus", "blur"]) $("#btnAct
 const partAt = g => action.parts.find(p => g > p.a - 0.1 && g < p.b);     // (0.1: the picture a jump lands on can begin just before the part)
 const nextPart = g => action.parts.find(p => p.a > g);
 function goToPart(p) { video.currentTime = frameCenter(p.a + offset()); }
-// Play was pressed, or it was just switched on: outside the parts it goes to the next one (after the last one: to the first)
+// Play was pressed, or it was switched on while the video plays: outside the parts it goes to the next one (after the last one: to the first)
 function toAction() {
   const g = currentG();
   // (a game that is still loading: the video says that it was moved only when it has loaded)
@@ -1290,13 +1290,14 @@ video.addEventListener("seeking", () => {
 });
 video.addEventListener("play", toAction);                // (a keyboard's own Play key does not come through togglePlay)
 video.addEventListener("timeupdate", followAction);      // (a few times a second, also while the window is covered or minimised: tick rests then)
-// Switching it on plays, like a click on an event does
+// It is a way of watching, like the speed, and no Play button: a paused video stays paused, where it is. Play then goes to the next part
 function toggleAction() {
   const b = $("#btnAction");
   if (b.disabled) { if (S.cur) toast(b.title); return; }
   action.on = !action.on; syncAction();
   if (!action.on) return;
-  previewEnd = null; action.free = false; toAction(); video.play().catch(() => {});
+  previewEnd = null; action.free = false;
+  if (!video.paused) toAction();
 }
 $("#btnAction").onclick = toggleAction;
 

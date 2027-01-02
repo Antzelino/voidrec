@@ -95,10 +95,10 @@ def bar(b):
           dim: S.shown.filter((m, k) => +getComputedStyle($('#stripEvents').children[k]).opacity < .5).map(m => m.type), row: $('#btnAction').textContent}; })()"""
     c = V(GOLD); pg.hover("#btnAction"); h = V(GOLD); pg.screenshot(path=str(SHOTS / "full_action.png")); pg.mouse.move(960, 400)
     ok(c["seen"] == 0 and c["dim"] == [] and h["parts"] and h["off"] < .02 and "assist" in h["dim"] and "kill" not in h["dim"] and h["head"] == "rgb(255, 255, 255)", f"pointing at Only the action: what it plays is gold on the strip, the marks outside are dim ({h})")
-    pg.keyboard.press("a"); until(pg, "!video.paused && !video.seeking"); g = game(); c = V(GOLD); pg.evaluate("video.pause()"); ok(c["parts"] and c["head"] == "rgb(200, 170, 110)" and abs(g - V("action.parts[0].a")) < 1, f"A switches it on: it plays from its first part ({g:.2f} s), and the playhead is gold ({c['head']})")
+    pg.keyboard.press("a"); settle(pg); waits = V("video.paused"); pg.keyboard.press(" "); until(pg, "!video.paused && !video.seeking"); g = game(); c = V(GOLD); pg.evaluate("video.pause()"); ok(waits and c["parts"] and c["head"] == "rgb(200, 170, 110)" and abs(g - V("action.parts[0].a")) < 1, f"A switches it on, Space plays from its first part ({g:.2f} s), and the playhead is gold ({c['head']})")
     pg.evaluate("video.currentTime = 10.2 + offset()"); settle(pg); pg.evaluate("action.free = false"); a = [game(), V("action.free")]; pg.set_viewport_size({"width": 1400, "height": 900}); settle(pg); pg.mouse.dblclick(700, 300, delay=60); until(pg, "!fsHeld && !video.seeking"); settle(pg); pg.mouse.dblclick(700, 300, delay=60); until(pg, "inFull() && !video.seeking"); settle(pg); z = [game(), V("action.free")]
     ok(V("!partAt(currentG())") and abs(a[0] - z[0]) < .01 and z[1] is False and V("video.paused"), f"... and a double click while it is paused between two parts leaves it there, and Play still goes to the next part ({a}, {z})")
-    pg.keyboard.press("a"); pg.evaluate("video.pause()"); c = V(GOLD); ok(c["seen"] == 0 and c["head"] == "rgb(255, 255, 255)", "... and off: no gold"); pg.set_viewport_size({"width": 1920, "height": 1080}); settle(pg)
+    pg.keyboard.press("a"); c = V(GOLD); ok(c["seen"] == 0 and c["head"] == "rgb(255, 255, 255)", "... and off: no gold"); pg.set_viewport_size({"width": 1920, "height": 1080}); settle(pg)
 
     # ---------- the bar goes away while the video plays, and comes back
     loop = "video.loop = true; video.play(); 0"          # (the test's video is shorter than all of this)

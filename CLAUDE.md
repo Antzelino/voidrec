@@ -305,8 +305,9 @@ every point is answered (fixed, or explained why not).
 - **"Only the action"** (Dec 2026, `ACTION` in app.js; key A): plays from one of my kills / deaths to the next. `actionParts` (pure: markers +
   length of the video -> parts) works from the marks the Show filters let through, so every gold part belongs to a mark one can see;
   `drawParts(el, from, to)` draws them on any strip. 8 s before, 5 s after, joined under 5 s: with the clip margins most
-  parts were under 10 s and it felt chopped (the owner's 76 newest games: 21 parts, 5.5 of 22 minutes). Switching it on plays, as a click on an
-  event does. **What the user does by hand wins**: every seek sets `action.free`, and nothing is skipped until the video is in a part again;
+  parts were under 10 s and it felt chopped (the owner's 76 newest games: 21 parts, 5.5 of 22 minutes). It is a way of
+  watching, like the speed and the volume (the owner's choice, 2027-01-02): it stays on for the next game, and switching it on never
+  starts a paused video or moves it (until then it did both); Play then goes to the next part. While the video plays it jumps at once. **What the user does by hand wins**: every seek sets `action.free`, and nothing is skipped until the video is in a part again;
   so a jump is never made twice either, however slow the disk. New code that moves the video needs nothing extra; only a move that is
   not the user's (`openGame`) is named (`action.opened`). A jump takes as long as a click on the timeline, and at most one picture past
   the end of a part is shown (measured with a 4 GB 1440p file). The gold while the button is pointed at is a class set by app.js, not a

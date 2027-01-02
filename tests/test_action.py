@@ -71,7 +71,7 @@ def looks(b):
     pg.focus("#vol"); pg.keyboard.press("Tab"); ok(pg.evaluate("document.activeElement.id") == "btnAction" and is_(look(pg), SHOWN), "the same when Tab gets to it")
     pg.evaluate("document.activeElement.blur()"); ok(pg.evaluate("video.paused") and is_(look(pg), CALM), "... and nothing plays yet")
 
-    pg.click("#btnAction"); pg.evaluate("video.pause()"); away(pg)
+    pg.click("#btnAction"); away(pg)
     box = pg.locator("#lanes").bounding_box(); X = lambda g: box["x"] + pg.evaluate("g => pct(g) / 100", g) * box["width"]
 
     # ---------- the filters: the parts belong to marks one can see
@@ -116,11 +116,15 @@ def plays(b):
     # ---------- switched on, from the quiet start of the game: part after part, to the end of the last one
     inside = lambda seen: [x for x in seen if not any(a - 0.05 <= x <= z + LATE for a, z in PARTS)]
     stopped = lambda: until(pg, "video.paused && !video.seeking")
-    clean(pg); pg.click("#btnAction"); away(pg); until(pg, "__at.length > 3"); c = look(pg)
+    still = lambda: (settle(pg, 3), pg.evaluate("[video.paused && !video.seeking, video.currentTime, __jumps, __at.length]"))[1]
+    clean(pg); was = still(); pg.click("#btnAction"); away(pg); now = still(); c = look(pg)
     ok(is_(c, {**SHOWN, "on": True, "head": GOLD, "head2": GOLD, "frame": GOLD}), f"a click switches it on: gold frame, parts and playhead ({c})")
+    ok(was[0] and now == was, f"... and a paused video stays paused, where it is ({was}, {now})")
+    pg.click("#btnAction"); away(pg); ok(still() == was and is_(look(pg), CALM), "switched off again: as if nothing had happened")
+    pg.click("#btnAction"); away(pg); pg.keyboard.press(" "); until(pg, "__at.length > 3")          # (Space right after the click is Play, not the button again)
     pg.screenshot(path=str(SHOTS / "action_on.png"))
     stopped(); seen, jumps = film(pg); end = at(pg)
-    ok(len(seen) > 40 and not inside(seen), f"it plays, and only the parts: {len(seen)} pictures from {min(seen):.2f} to {max(seen):.2f}, outside: {[round(x, 2) for x in inside(seen)][:5]}")
+    ok(len(seen) > 40 and not inside(seen), f"Space then plays, and only the parts: {len(seen)} pictures from {min(seen):.2f} to {max(seen):.2f}, outside: {[round(x, 2) for x in inside(seen)][:5]}")
     ok(all(any(a <= x <= a + 0.5 for x in seen) and any(z - 0.5 <= x for x in seen if a <= x <= z + LATE) for a, z in PARTS), "... each from its start to its end")
     ok(jumps == 4, f"... with one jump to each of the four parts ({jumps})")
     ok(13.4 <= end < 13.4 + LATE, f"... and stops at the end of the last one ({end:.2f}, not {pg.evaluate('domain()[1]'):.2f})")
@@ -149,13 +153,20 @@ def plays(b):
     plays_on("paused, moved to a quiet spot, a few single frames, then Space", 6.1, steps, 9.0, playing=False)
     away(pg)
 
-    # paused and played on in a quiet part that was chosen: still from there. But switched on there, it goes to the next part
+    # paused in a quiet part that was chosen: switched off and on there, it waits there, and Play goes to the next part
     pg.mouse.click(X(6.0), box["y"] + 55); settle(pg); pg.evaluate("video.pause()"); was = at(pg); clean(pg)
-    pg.keyboard.press("a"); off = look(pg)["on"]; pg.keyboard.press("a"); until(pg, "!video.paused && !video.seeking && __at.length > 1"); seen, jumps = film(pg); pg.evaluate("video.pause()"); away(pg)
-    ok(not off and 5.9 < was < 7 and 7.3 < seen[0] < 9 and jumps == 1, f"the A key switches it off and on; switched on at a quiet spot ({was:.2f}) it goes to the next part ({seen[0]:.2f})")
+    pg.keyboard.press("a"); off = look(pg)["on"]; pg.keyboard.press("a"); now = still(); there = at(pg); pg.keyboard.press(" "); until(pg, "!video.paused && !video.seeking && __at.length > 1"); seen, jumps = film(pg); pg.evaluate("video.pause()"); away(pg)
+    ok(not off and 5.9 < was < 7 and now[0] and there == was and 7.3 < seen[0] < 9 and jumps == 1, f"the A key switches it off and on; switched on while paused at a quiet spot ({was:.2f}) it stays there ({there:.2f}), and Play goes to the next part ({seen[0]:.2f})")
+    # ... paused inside a part: Play goes on from right there
+    pg.keyboard.press("a"); pg.evaluate("video.currentTime = 8.2 + offset()"); settle(pg); clean(pg); pg.keyboard.press("a"); pg.click("#btnPlay"); until(pg, "__at.length > 1"); seen, jumps = film(pg); pg.evaluate("video.pause()"); away(pg)
+    ok(8.1 < seen[0] < 8.9 and jumps == 0, f"switched on while paused inside a part: Play goes on from right there ({seen[0]:.2f}, {jumps} jumps)")
+    # ... while it plays: to the next part at once, and it plays on; switched off, it plays on as well
+    pg.keyboard.press("a"); pg.evaluate("video.currentTime = 9.6 + offset(); video.play()"); until(pg, "!video.seeking && !video.paused"); clean(pg); pg.keyboard.press("a"); until(pg, "__jumps === 1 && !video.seeking && currentG() > 12.3"); on = pg.evaluate("[video.paused, currentG()]")
+    pg.keyboard.press("a"); off = pg.evaluate("[video.paused, action.on]"); pg.evaluate("video.pause()"); pg.keyboard.press("a")
+    ok(not on[0] and 12.3 < on[1] < 13.4 + LATE and off == [False, False], f"switched on while it plays at a quiet spot: to the next part at once ({on[1]:.2f}), and it plays on, also when switched off")
     # switched on after the last part: from the first one
-    pg.keyboard.press("a"); pg.evaluate("video.currentTime = 15 + offset()"); settle(pg); clean(pg); pg.keyboard.press("a"); until(pg, "!video.paused && !video.seeking && __at.length > 1"); seen, _ = film(pg); pg.evaluate("video.pause()")
-    ok(1.35 < seen[0] < 2.4, f"switched on after the last part: from the first one ({seen[0]:.2f})")
+    pg.keyboard.press("a"); pg.evaluate("video.currentTime = 15 + offset()"); settle(pg); clean(pg); pg.keyboard.press("a"); pg.keyboard.press(" "); until(pg, "!video.paused && !video.seeking && __at.length > 1"); seen, _ = film(pg); pg.evaluate("video.pause()")
+    ok(1.35 < seen[0] < 2.4, f"switched on after the last part: Play starts at the first one ({seen[0]:.2f})")
     # played to the very end of the video by hand: Play starts at the first part, not in the loading screen
     pg.evaluate("video.currentTime = video.duration - 0.3; video.play()"); until(pg, "video.ended"); clean(pg); pg.keyboard.press(" "); until(pg, "__at.length > 1"); seen, jumps = film(pg); pg.evaluate("video.pause()")
     ok(1.35 < seen[0] < 2.4 and not inside(seen), f"the video was played to its very end: Play starts at the first part ({seen[0]:.2f})")
